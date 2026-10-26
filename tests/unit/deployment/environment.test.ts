@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+
+import { parseEnvironment } from "@/domain/deployment/environment";
+
+const base = {
+  DATABASE_URL: "postgresql://app:secret@db.example/health?sslmode=verify-full",
+  BETTER_AUTH_URL: "https://health.example",
+  BETTER_AUTH_SECRET: "a-secure-random-secret-with-more-than-32-characters",
+  SMTP_HOST: "smtp.example",
+  SMTP_PORT: "587",
+  SMTP_SECURE: "false",
+  MAIL_FROM: "health@example.invalid",
+  PRIVACY_NOTICE_VERSION: "approved-v1",
+  PRIVATE_STORAGE_ROOT: "/var/lib/health-app/evidence",
+};
+
+describe("deployment environment gates", () => {
+  it("allows synthetic development without claiming production verification", () => {
+    expect(parseEnvironment({ ...base, NODE_ENV: "development" })).toMatchObject({ APP_DATA_MODE: "synthetic", OFFICIAL_ACTIVATION_ENABLED: false, STORAGE_ENCRYPTION_VERIFIED: false });
+  });
+
+  it("fails closed when production transport, proxy, storage or backup verification is absent", () => {
+    expect(() => parseEnvironment({ ...base, NODE_ENV: "production", DEPLOYMENT_ENVIRONMENT: "production", BETTER_AUTH_URL: "http://health.example", PRIVATE_STORAGE_ROOT: "/tmp/evidence" }))
+      .toThrowError(/Production authentication URL must use HTTPS|must be verified in production/);
+  });
+
+  it("accepts a verified synthetic production deployment", () => {
+    expect(parseEnvironment({
+      ...base,
+      NODE_ENV: "production",
+      DEPLOYMENT_ENVIRONMENT: "production",
+      TRUSTED_PROXY_CONFIGURED: "true",
+      TRANSPORT_SECURITY_VERIFIED: "true",
+      STORAGE_ENCRYPTION_VERIFIED: "true",
+      BACKUP_RESTORE_VERIFIED: "true",
+    })).toMatchObject({ NODE_ENV: "production", DEPLOYMENT_ENVIRONMENT: "production", APP_DATA_MODE: "synthetic" });
+  });
+
+  it("requires the complete legal/operational set for real data and prevents synthetic official mode", () => {
+    const infrastructure = { ...base, DEPLOYMENT_ENVIRONMENT: "production", TRUSTED_PROXY_CONFIGURED: "true", TRANSPORT_SECURITY_VERIFIED: "true", STORAGE_ENCRYPTION_VERIFIED: "true", BACKUP_RESTORE_VERIFIED: "true" };
+    expect(() => parseEnvironment({ ...infrastructure, APP_DATA_MODE: "real" })).toThrowError(/LEGAL_READINESS_VERIFIED/);
+    expect(() => parseEnvironment({ ...infrastructure, OFFICIAL_ACTIVATION_ENABLED: "true" })).toThrowError(/Official activation requires real data mode/);
+    expect(parseEnvironment({ ...infrastructure, APP_DATA_MODE: "real", LEGAL_READINESS_VERIFIED: "true", INCIDENT_RESPONSE_VERIFIED: "true", RETENTION_POLICY_VERIFIED: "true", RETENTION_POLICY_VERSION: "approved-v1", PROCESSOR_AGREEMENTS_VERIFIED: "true", OPERATIONAL_OWNERS_VERIFIED: "true", PRIVACY_NOTICE_APPROVED: "true", CLINICAL_REVIEW_VERIFIED: "true", LIVE_PARITY_VERIFIED: "true", POLICY_APPROVALS_VERIFIED: "true", OFFICIAL_ACTIVATION_ENABLED: "true" }))
+      .toMatchObject({ APP_DATA_MODE: "real", OFFICIAL_ACTIVATION_ENABLED: true });
+  });
+});

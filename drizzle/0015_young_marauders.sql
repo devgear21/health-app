@@ -1,0 +1,1 @@
+ALTER TABLE "disputes" ADD CONSTRAINT "dispute_resolution_state" CHECK (("disputes"."state" = 'resolved' and "disputes"."resolved_at" is not null) or ("disputes"."state" <> 'resolved' and "disputes"."resolved_at" is null));

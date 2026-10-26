@@ -1,0 +1,1 @@
+ALTER TABLE "evidence_reviews" ADD CONSTRAINT "evidence_reviews_reviewer_id_user_id_fk" FOREIGN KEY ("reviewer_id") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;

@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { type ScoringConfig, validateConfig, withoutBodyFat } from "@/domain/policies/config";
+
+const draft: ScoringConfig = {
+  version: "draft-v1", state: "draft", activation: "simulation_only", approvalsComplete: false,
+  weights: { vo2: "25", waist_height: "20", hba1c: "15", blood_pressure: "15", body_fat: "15", sleep: "10" },
+  activeMarkers: ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"],
+  healthShare: "70", improvementShare: "30", progressMode: "protected", progressGap: "20", maintenanceCredit: "25",
+};
+
+describe("ADM-02 configuration validation", () => {
+  it("accepts a draft simulation config while preserving draft state", () => expect(validateConfig(draft)).toEqual(draft));
+  it("rejects weights or overall shares that do not total 100", () => {
+    expect(() => validateConfig({ ...draft, weights: { ...draft.weights, sleep: "9" } })).toThrow(/weights/);
+    expect(() => validateConfig({ ...draft, healthShare: "60" })).toThrow(/shares/);
+  });
+  it("blocks official activation until approvals are recorded", () => {
+    expect(() => validateConfig({ ...draft, state: "frozen", activation: "official" })).toThrow(/approval/);
+  });
+});
+
+describe("SCR-11 group-wide body-fat exclusion", () => {
+  it("renormalizes the five remaining weights once using high precision", () => {
+    const five = withoutBodyFat(draft);
+    expect(five.activeMarkers).not.toContain("body_fat");
+    expect(five.weights).toEqual({
+      vo2: "29.411764705882", waist_height: "23.529411764706", hba1c: "17.647058823529",
+      blood_pressure: "17.647058823529", body_fat: "0", sleep: "11.764705882354",
+    });
+    expect(validateConfig(five)).toEqual(five);
+  });
+});

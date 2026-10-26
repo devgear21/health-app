@@ -1,0 +1,60 @@
+{
+  "name": "health-leaderboard",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "packageManager": "pnpm@10.20.0",
+  "scripts": {
+    "dev": "next dev",
+    "dev:synthetic": "node scripts/dev-synthetic.mjs",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
+    "test:parity": "vitest run tests/parity",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed:synthetic": "tsx scripts/seed-synthetic.ts",
+    "db:reset:synthetic": "tsx scripts/reset-synthetic.ts",
+    "export:reference": "tsx scripts/export-reference.ts",
+    "worker": "NODE_OPTIONS=--conditions=react-server tsx src/server/jobs/worker.ts",
+    "backup:create": "tsx scripts/backup-create.ts",
+    "backup:verify": "tsx scripts/backup-verify.ts",
+    "backup:restore:staging": "tsx scripts/backup-restore.ts",
+    "launch:audit": "tsx scripts/launch-audit.ts"
+  },
+  "dependencies": {
+    "better-auth": "1.7.12",
+    "decimal.js": "10.6.0",
+    "drizzle-orm": "0.45.2",
+    "next": "16.4.2",
+    "nodemailer": "10.2.0",
+    "pg": "8.16.3",
+    "pino": "10.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.1.12"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@types/node": "24.10.0",
+    "@types/pg": "8.15.6",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitest/coverage-v8": "4.0.7",
+    "drizzle-kit": "0.31.7",
+    "eslint": "9.39.1",
+    "eslint-config-next": "16.4.2",
+    "fast-check": "4.3.0",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "vitest": "4.0.7"
+  }
+}

@@ -1,0 +1,65 @@
+import path from "node:path";
+
+import { z } from "zod";
+
+const booleanFlag = z.enum(["true", "false"]).default("false").transform((value) => value === "true");
+
+export const environmentSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DEPLOYMENT_ENVIRONMENT: z.enum(["local", "production"]).default("local"),
+  APP_DATA_MODE: z.enum(["synthetic", "real"]).default("synthetic"),
+  DATABASE_URL: z.string().url(),
+  BETTER_AUTH_URL: z.string().url(),
+  BETTER_AUTH_SECRET: z.string().min(32),
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: z.coerce.number().int().positive().max(65_535),
+  SMTP_SECURE: booleanFlag,
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  MAIL_FROM: z.string().min(3),
+  PRIVACY_NOTICE_VERSION: z.string().min(1),
+  PRIVATE_STORAGE_ROOT: z.string().min(1),
+  UPLOAD_MAX_BYTES: z.coerce.number().int().positive().max(50 * 1024 * 1024).default(10 * 1024 * 1024),
+  OFFICIAL_ACTIVATION_ENABLED: booleanFlag,
+  TRUSTED_PROXY_CONFIGURED: booleanFlag,
+  TRANSPORT_SECURITY_VERIFIED: booleanFlag,
+  STORAGE_ENCRYPTION_VERIFIED: booleanFlag,
+  BACKUP_RESTORE_VERIFIED: booleanFlag,
+  INCIDENT_RESPONSE_VERIFIED: booleanFlag,
+  LEGAL_READINESS_VERIFIED: booleanFlag,
+  RETENTION_POLICY_VERIFIED: booleanFlag,
+  RETENTION_POLICY_VERSION: z.string().min(1).optional(),
+  PROCESSOR_AGREEMENTS_VERIFIED: booleanFlag,
+  OPERATIONAL_OWNERS_VERIFIED: booleanFlag,
+  PRIVACY_NOTICE_APPROVED: booleanFlag,
+  CLINICAL_REVIEW_VERIFIED: booleanFlag,
+  LIVE_PARITY_VERIFIED: booleanFlag,
+  POLICY_APPROVALS_VERIFIED: booleanFlag,
+}).superRefine((value, context) => {
+  if (Boolean(value.SMTP_USER) !== Boolean(value.SMTP_PASSWORD)) context.addIssue({ code: "custom", message: "SMTP_USER and SMTP_PASSWORD must be provided together" });
+  if (value.DEPLOYMENT_ENVIRONMENT === "production") {
+    if (new URL(value.BETTER_AUTH_URL).protocol !== "https:") context.addIssue({ code: "custom", path: ["BETTER_AUTH_URL"], message: "Production authentication URL must use HTTPS" });
+    if (!new Set(["require", "verify-ca", "verify-full"]).has(new URL(value.DATABASE_URL).searchParams.get("sslmode") ?? "")) context.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "Production database URL must require TLS" });
+    if (!path.isAbsolute(value.PRIVATE_STORAGE_ROOT) || path.resolve(value.PRIVATE_STORAGE_ROOT).startsWith("/tmp/")) context.addIssue({ code: "custom", path: ["PRIVATE_STORAGE_ROOT"], message: "Production private storage must be an absolute non-temporary path" });
+    for (const key of ["TRUSTED_PROXY_CONFIGURED", "TRANSPORT_SECURITY_VERIFIED", "STORAGE_ENCRYPTION_VERIFIED", "BACKUP_RESTORE_VERIFIED"] as const) {
+      if (!value[key]) context.addIssue({ code: "custom", path: [key], message: `${key} must be verified in production` });
+    }
+  }
+  if (value.APP_DATA_MODE === "real") {
+    for (const key of ["LEGAL_READINESS_VERIFIED", "INCIDENT_RESPONSE_VERIFIED", "TRANSPORT_SECURITY_VERIFIED", "STORAGE_ENCRYPTION_VERIFIED", "BACKUP_RESTORE_VERIFIED", "RETENTION_POLICY_VERIFIED", "PROCESSOR_AGREEMENTS_VERIFIED", "OPERATIONAL_OWNERS_VERIFIED", "PRIVACY_NOTICE_APPROVED"] as const) {
+      if (!value[key]) context.addIssue({ code: "custom", path: [key], message: `${key} is required before real-person data mode` });
+    }
+  }
+  if (value.OFFICIAL_ACTIVATION_ENABLED && value.APP_DATA_MODE !== "real") context.addIssue({ code: "custom", path: ["OFFICIAL_ACTIVATION_ENABLED"], message: "Official activation requires real data mode and its launch gates" });
+  if (value.OFFICIAL_ACTIVATION_ENABLED) {
+    for (const key of ["CLINICAL_REVIEW_VERIFIED", "LIVE_PARITY_VERIFIED", "POLICY_APPROVALS_VERIFIED"] as const) {
+      if (!value[key]) context.addIssue({ code: "custom", path: [key], message: `${key} is required before official activation` });
+    }
+  }
+  if (value.RETENTION_POLICY_VERIFIED && !value.RETENTION_POLICY_VERSION) context.addIssue({ code: "custom", path: ["RETENTION_POLICY_VERSION"], message: "A verified retention policy requires an exact version" });
+});
+
+export type Environment = z.infer<typeof environmentSchema>;
+export function parseEnvironment(input: Record<string, string | undefined>): Environment {
+  return environmentSchema.parse(input);
+}

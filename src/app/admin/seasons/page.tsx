@@ -1,0 +1,27 @@
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { auth } from "@/server/auth/auth";
+import { db } from "@/server/db";
+import { calculationRuns, groups, memberships, publications, roleGrants, scoringConfigs, seasons } from "@/server/db/schema";
+import { SeasonAdmin } from "./season-admin";
+
+export default async function SeasonAdminPage() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect("/sign-in");
+  const scopes = await db.select({ groupId: groups.id, groupName: groups.name, role: roleGrants.role }).from(memberships)
+    .innerJoin(groups, eq(groups.id, memberships.groupId))
+    .innerJoin(roleGrants, and(eq(roleGrants.groupId, memberships.groupId), eq(roleGrants.userId, memberships.userId), inArray(roleGrants.role, ["competition_admin", "product_owner"]), isNull(roleGrants.revokedAt)))
+    .where(and(eq(memberships.userId, session.user.id), eq(memberships.status, "active")));
+  const scope = scopes[0];
+  if (!scope) return <main className="auth-shell"><section className="auth-card"><p className="eyebrow">Access restricted</p><h1>Season manager role required</h1></section></main>;
+  const roles = [...new Set(scopes.filter((row) => row.groupId === scope.groupId).map((row) => row.role))];
+  const [configs, seasonRows, runRows, publicationRows] = await Promise.all([
+    db.select({ id: scoringConfigs.id, version: scoringConfigs.version, state: scoringConfigs.state, activation: scoringConfigs.rules, frozenAt: scoringConfigs.frozenAt, effectiveFrom: scoringConfigs.effectiveFrom, createdAt: scoringConfigs.createdAt }).from(scoringConfigs).where(eq(scoringConfigs.groupId, scope.groupId)).orderBy(desc(scoringConfigs.createdAt)),
+    db.select({ id: seasons.id, name: seasons.name, mode: seasons.mode, state: seasons.state, configId: seasons.configId, configVersion: scoringConfigs.version, startsOn: seasons.startsOn, endsOn: seasons.endsOn, baselineStartsOn: seasons.baselineStartsOn, baselineEndsOn: seasons.baselineEndsOn, endpointStartsOn: seasons.endpointStartsOn, endpointEndsOn: seasons.endpointEndsOn, currentPublicationId: seasons.currentPublicationId, activatedAt: seasons.activatedAt }).from(seasons).innerJoin(scoringConfigs, eq(scoringConfigs.id, seasons.configId)).where(eq(seasons.groupId, scope.groupId)).orderBy(desc(seasons.createdAt)),
+    db.select({ id: calculationRuns.id, seasonId: calculationRuns.seasonId, state: calculationRuns.state, cutoffAt: calculationRuns.cutoffAt, configVersion: calculationRuns.configVersion, engineVersion: calculationRuns.engineVersion, createdAt: calculationRuns.createdAt, completedAt: calculationRuns.completedAt }).from(calculationRuns).innerJoin(seasons, eq(seasons.id, calculationRuns.seasonId)).where(eq(seasons.groupId, scope.groupId)).orderBy(desc(calculationRuns.createdAt)),
+    db.select({ id: publications.id, seasonId: publications.seasonId, runId: publications.runId, sequence: publications.sequence, state: publications.state, manifestHash: publications.manifestHash, reason: publications.reason, publishedAt: publications.publishedAt, unpublishedAt: publications.unpublishedAt }).from(publications).innerJoin(seasons, eq(seasons.id, publications.seasonId)).where(eq(seasons.groupId, scope.groupId)).orderBy(desc(publications.publishedAt)),
+  ]);
+  return <SeasonAdmin groupId={scope.groupId} groupName={scope.groupName} roles={roles} configs={configs.map((row) => ({ ...row, activation: (row.activation as { activation?: string }).activation ?? "unknown", frozenAt: row.frozenAt?.toISOString() ?? null, effectiveFrom: row.effectiveFrom?.toISOString() ?? null, createdAt: row.createdAt.toISOString() }))} seasons={seasonRows.map((row) => ({ ...row, activatedAt: row.activatedAt?.toISOString() ?? null }))} runs={runRows.map((row) => ({ ...row, cutoffAt: row.cutoffAt.toISOString(), createdAt: row.createdAt.toISOString(), completedAt: row.completedAt?.toISOString() ?? null }))} publications={publicationRows.map((row) => ({ ...row, publishedAt: row.publishedAt.toISOString(), unpublishedAt: row.unpublishedAt?.toISOString() ?? null }))}/>;
+}

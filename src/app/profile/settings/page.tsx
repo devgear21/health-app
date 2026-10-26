@@ -1,0 +1,131 @@
+import { and, desc, eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { latestConsentDecisions } from "@/domain/profiles/consent";
+import { auth } from "@/server/auth/auth";
+import { db } from "@/server/db";
+import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups, measurements, memberships, participants, publications, scoreSnapshots, scoringProfiles, seasons } from "@/server/db/schema";
+import { env } from "@/server/env";
+
+import { ProfileSettings } from "./profile-settings";
+
+export default async function ProfileSettingsPage() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect("/sign-in");
+
+  const [profile] = await db.select({
+    id: participants.id,
+    groupId: participants.groupId,
+    groupName: groups.name,
+    alias: participants.alias,
+    timeZone: participants.timeZone,
+    privacyPreset: participants.privacyPreset,
+    hasPhoto: participants.photoStorageKey,
+    membershipStatus: memberships.status,
+  }).from(participants)
+    .innerJoin(groups, eq(groups.id, participants.groupId))
+    .innerJoin(memberships, and(
+      eq(memberships.groupId, participants.groupId),
+      eq(memberships.userId, participants.userId),
+    ))
+    .where(eq(participants.userId, session.user.id))
+    .limit(1);
+
+  if (!profile || profile.membershipStatus !== "active") {
+    return (
+      <main className="auth-shell">
+        <section className="auth-card">
+          <p className="eyebrow">Profile unavailable</p>
+          <h1>No active membership</h1>
+          <p>Your profile settings are available only while your group membership is active.</p>
+          <Link className="button ghost" href="/">Return home</Link>
+        </section>
+      </main>
+    );
+  }
+
+  const [events, currentScoringProfile, measurementRows, reviewRows, correctionRows, fileRows, seasonRows, deletionRows] = await Promise.all([
+    db.select({
+      purpose: consentEvents.purpose,
+      decision: consentEvents.decision,
+      occurredAt: consentEvents.occurredAt,
+    }).from(consentEvents).where(eq(consentEvents.participantId, profile.id)),
+    db.select({
+      version: scoringProfiles.version,
+      ageBand: scoringProfiles.ageBand,
+      referenceCategory: scoringProfiles.referenceCategory,
+      verifiedHeightCm: scoringProfiles.verifiedHeightCm,
+      effectiveFrom: scoringProfiles.effectiveFrom,
+    }).from(scoringProfiles)
+      .where(eq(scoringProfiles.participantId, profile.id))
+      .orderBy(desc(scoringProfiles.version))
+      .limit(1),
+    db.select({
+      id: measurements.id,
+      marker: measurements.marker,
+      originalPayload: measurements.originalPayload,
+      originalUnit: measurements.originalUnit,
+      capturedAt: measurements.capturedAt,
+      source: measurements.source,
+    }).from(measurements).where(eq(measurements.participantId, profile.id))
+      .orderBy(desc(measurements.capturedAt)).limit(8),
+    db.select({ measurementId: evidenceReviews.measurementId, decision: evidenceReviews.decision })
+      .from(evidenceReviews).innerJoin(measurements, eq(measurements.id, evidenceReviews.measurementId))
+      .where(eq(measurements.participantId, profile.id)).orderBy(desc(evidenceReviews.createdAt)),
+    db.select({ supersedesId: measurements.supersedesId }).from(measurements)
+      .where(eq(measurements.participantId, profile.id)),
+    db.select({
+      id: evidenceFiles.id,
+      fileName: evidenceFiles.originalFileName,
+      mediaType: evidenceFiles.mediaType,
+      byteSize: evidenceFiles.byteSize,
+      createdAt: evidenceFiles.createdAt,
+    }).from(evidenceFiles).where(and(
+      eq(evidenceFiles.participantId, profile.id), eq(evidenceFiles.state, "available"),
+    )).orderBy(desc(evidenceFiles.createdAt)).limit(10),
+    db.select({ name: seasons.name, mode: seasons.mode, state: seasons.state, startsOn: seasons.startsOn, endsOn: seasons.endsOn, publicationId: publications.id, publishedAt: publications.publishedAt, eligibility: scoreSnapshots.eligibility })
+      .from(seasons).leftJoin(publications, eq(publications.id, seasons.currentPublicationId)).leftJoin(scoreSnapshots, and(eq(scoreSnapshots.runId, publications.runId), eq(scoreSnapshots.participantId, profile.id)))
+      .where(eq(seasons.groupId, profile.groupId)).orderBy(desc(seasons.createdAt)).limit(1),
+    db.select({ id: deletionRequests.id, state: deletionRequests.state, outcome: deletionRequests.outcome, createdAt: deletionRequests.createdAt, resolvedAt: deletionRequests.resolvedAt })
+      .from(deletionRequests).where(eq(deletionRequests.participantId, profile.id)).orderBy(desc(deletionRequests.createdAt)).limit(1),
+  ]);
+
+  const decisions = latestConsentDecisions(events);
+  const scoring = currentScoringProfile[0];
+  const latestReviews = new Map<string, string>();
+  for (const review of reviewRows) if (!latestReviews.has(review.measurementId)) latestReviews.set(review.measurementId, review.decision);
+  const superseded = new Set(correctionRows.flatMap(({ supersedesId }) => supersedesId ? [supersedesId] : []));
+  const displayValue = (payload: unknown, unit: string) => {
+    if (!payload || typeof payload !== "object") return unit;
+    const values = payload as Record<string, unknown>;
+    if (typeof values.systolic === "string" && typeof values.diastolic === "string") return `${values.systolic}/${values.diastolic} ${unit}`;
+    const value = values.value ?? values.duration;
+    return typeof value === "string" ? `${value} ${unit}` : unit;
+  };
+  return <ProfileSettings
+    groupName={profile.groupName}
+    email={session.user.email}
+    participantId={profile.id}
+    initialHasPhoto={Boolean(profile.hasPhoto)}
+    initialProfile={{ alias: profile.alias, timeZone: profile.timeZone, privacyPreset: profile.privacyPreset }}
+    initialDecisions={decisions}
+    noticeVersion={env.PRIVACY_NOTICE_VERSION}
+    scoringProfile={scoring ? {
+      ...scoring,
+      effectiveFrom: scoring.effectiveFrom.toISOString(),
+    } : null}
+    seasonStatus={seasonRows[0] ? { ...seasonRows[0], publishedAt: seasonRows[0].publishedAt?.toISOString() ?? null } : null}
+    recentEvidence={measurementRows.map((row) => ({
+      id: row.id,
+      marker: row.marker,
+      value: displayValue(row.originalPayload, row.originalUnit),
+      source: row.source,
+      capturedAt: row.capturedAt.toISOString(),
+      status: superseded.has(row.id) ? "superseded" : latestReviews.get(row.id) ?? "provisional",
+    }))}
+    evidenceFiles={fileRows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }))}
+    deletionRequest={deletionRows[0] ? { ...deletionRows[0], createdAt: deletionRows[0].createdAt.toISOString(), resolvedAt: deletionRows[0].resolvedAt?.toISOString() ?? null } : null}
+  />;
+}
