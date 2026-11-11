@@ -1,0 +1,59 @@
+import "server-only";
+
+import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+
+import { requireActorGroupAction } from "@/server/auth/group-access";
+import { db } from "@/server/db";
+import { session } from "@/server/db/auth-schema";
+import { auditEvents, memberships, participants, roleGrants } from "@/server/db/schema";
+
+const removeMemberInput = z.object({
+  groupId: z.string().uuid(),
+  userId: z.string().uuid(),
+  reason: z.string().trim().min(1).max(500),
+  correlationId: z.string().uuid(),
+});
+
+export class MembershipRemovalError extends Error {
+  constructor(readonly code: "not_found" | "already_removed") {
+    super(code);
+    this.name = "MembershipRemovalError";
+  }
+}
+
+export async function removeMember(actorId: string, rawInput: z.input<typeof removeMemberInput>, now = new Date()) {
+  const input = removeMemberInput.parse(rawInput);
+  await requireActorGroupAction(actorId, input.groupId, "manage_members");
+  return db.transaction(async (tx) => {
+    const [membership] = await tx.select().from(memberships).where(and(
+      eq(memberships.groupId, input.groupId),
+      eq(memberships.userId, input.userId),
+    )).for("update").limit(1);
+    if (!membership) throw new MembershipRemovalError("not_found");
+    if (membership.status === "removed") throw new MembershipRemovalError("already_removed");
+
+    await tx.update(memberships).set({ status: "removed", removedAt: now }).where(eq(memberships.id, membership.id));
+    await tx.update(roleGrants).set({ revokedAt: now, revokedBy: actorId }).where(and(
+      eq(roleGrants.groupId, input.groupId),
+      eq(roleGrants.userId, input.userId),
+      isNull(roleGrants.revokedAt),
+    ));
+    await tx.update(participants).set({ participationStatus: "removed" }).where(and(
+      eq(participants.groupId, input.groupId),
+      eq(participants.userId, input.userId),
+    ));
+    await tx.delete(session).where(eq(session.userId, input.userId));
+    await tx.insert(auditEvents).values({
+      actorId,
+      action: "membership.removed",
+      entityType: "membership",
+      entityId: membership.id,
+      revision: 1,
+      reason: input.reason,
+      correlationId: input.correlationId,
+      metadata: { groupId: input.groupId, userId: input.userId },
+    });
+    return { membershipId: membership.id, removedAt: now };
+  });
+}

@@ -1,0 +1,4 @@
+ALTER TABLE "invitations" ADD COLUMN "revoked_by" uuid;--> statement-breakpoint
+ALTER TABLE "invitations" ADD CONSTRAINT "invitations_revoked_by_user_id_fk" FOREIGN KEY ("revoked_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "invitations" ADD CONSTRAINT "invitation_revocation" CHECK (("invitations"."revoked_at" is null and "invitations"."revoked_by" is null) or ("invitations"."revoked_at" is not null and "invitations"."revoked_by" is not null));--> statement-breakpoint
+ALTER TABLE "invitations" ADD CONSTRAINT "invitation_terminal_state" CHECK ("invitations"."accepted_at" is null or "invitations"."revoked_at" is null);

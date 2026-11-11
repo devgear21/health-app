@@ -1,0 +1,28 @@
+import { z } from "zod";
+
+const decimal = z.string().regex(/^\d+(?:\.\d+)?$/);
+const measurement = z.discriminatedUnion("marker", [
+  z.object({ marker: z.literal("vo2_max"), value: decimal, unit: z.literal("ml/kg/min") }),
+  z.object({ marker: z.literal("waist_circumference"), value: decimal, unit: z.enum(["cm", "in"]) }),
+  z.object({ marker: z.literal("hba1c"), value: decimal, unit: z.enum(["%", "mmol/mol"]), labContext: z.object({ withinLabRange: z.boolean(), reliable: z.boolean(), knownDiabetes: z.boolean().optional(), pregnant: z.boolean().optional() }).optional() }),
+  z.object({ marker: z.literal("blood_pressure"), systolic: decimal, diastolic: decimal, unit: z.literal("mmHg") }),
+  z.object({ marker: z.literal("body_fat"), value: decimal, unit: z.literal("%"), conditionKey: z.string().trim().min(1).max(100).optional() }),
+  z.object({ marker: z.literal("sleep"), duration: decimal, unit: z.enum(["minutes", "hours"]), sleepDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), onsetMinute: z.number().int().min(0).max(1439).optional(), wakeMinute: z.number().int().min(0).max(1439).optional(), timezoneOffsetMinutes: z.number().int().min(-840).max(840).optional(), shiftWork: z.boolean().optional() }),
+]);
+
+const timeZone = z.string().trim().min(1).max(100).refine((value) => {
+  try { new Intl.DateTimeFormat("en", { timeZone: value }).format(); return true; } catch { return false; }
+}, "Invalid IANA time zone");
+
+export const submitMeasurementInput = z.object({
+  measurement,
+  capturedAt: z.string().datetime({ offset: true }),
+  sourceTimeZone: timeZone,
+  method: z.string().trim().min(1).max(100),
+  deviceModel: z.string().trim().min(1).max(120).optional(),
+  sourceEventId: z.string().trim().min(1).max(200),
+  supersedesId: z.string().uuid().optional(),
+  correlationId: z.string().uuid(),
+});
+
+export type SubmitMeasurementInput = z.infer<typeof submitMeasurementInput>;

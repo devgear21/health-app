@@ -1,0 +1,1 @@
+ALTER TABLE "seasons" ADD CONSTRAINT "seasons_current_publication_id_publications_id_fk" FOREIGN KEY ("current_publication_id") REFERENCES "public"."publications"("id") ON DELETE no action ON UPDATE no action;

@@ -1,0 +1,43 @@
+# Retention and controlled erasure runbook
+
+Status: implementation draft. This document is not an approved retention schedule and does not authorize real-person intake or destructive execution. `RETENTION_POLICY_VERIFIED` must remain `false` until the controller records an approved version, lawful bases, owners, time periods and jurisdiction-specific advice.
+
+## Decision boundary
+
+A participant deletion request has three review outcomes:
+
+- `approved_for_execution`: no applicable retention exception remains; the controlled executor may proceed only under the approved policy version.
+- `retained_under_exception`: some or all requested data must be retained; the operator records the specific category, lawful basis and expiry/review date in the rationale.
+- `request_invalid`: the request cannot be matched or is otherwise invalid; the operator records why and how the participant can correct it.
+
+An approval record is not itself deletion. Destructive execution must be separately confirmed, idempotent, audited and independently verified.
+
+## Required inventory before execution
+
+The executor must inventory, at minimum:
+
+1. account identity, credentials, sessions and provider tokens;
+2. membership, role grants, profile attributes and optional photo;
+3. consent and scoring-profile history;
+4. measurements, reviews, correction lineage, imports and private evidence objects;
+5. disputes and their event history;
+6. calculation snapshots, badges and published leaderboard history;
+7. audit records, notification records and encrypted backup copies.
+
+Open disputes, published snapshots, active legal holds, or an unapproved retention policy must block automatic erasure and require `retained_under_exception` or a narrower recorded execution plan. The system must not mutate a published manifest and continue claiming that its old hash is valid.
+
+## Execution invariants
+
+- Recheck the request under a database lock and require `approved_for_execution`.
+- Require the exact approved retention-policy version and a one-time execution correlation ID.
+- Revoke sessions and provider credentials before removing other eligible data.
+- Remove private objects with path-safe storage operations and verify absence.
+- Delete or irreversibly pseudonymize eligible database fields in dependency order.
+- Preserve only records covered by the approved exception; minimize retained content and record the basis without copying health values into audit metadata.
+- Record counts, category outcomes, policy version and verification result in the deletion-request audit history.
+- Make retries safe; a repeated correlation ID must return the original outcome rather than perform a second mutation.
+- Account for backup expiry separately. Do not rewrite immutable encrypted backups; record the maximum residual lifetime and prevent ordinary restoration from reactivating erased identities.
+
+## Verification and closeout
+
+An independent operator verifies that sign-in fails, direct identity is no longer retrievable, private objects are absent, participant/export endpoints deny access, retained records match the approved exception, and published/audit integrity remains valid. Only then may the request be marked executed. Any mismatch remains an incident and the request stays incomplete.

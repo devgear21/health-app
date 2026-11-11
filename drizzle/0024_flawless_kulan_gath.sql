@@ -1,0 +1,8 @@
+ALTER TABLE "deletion_requests" ADD COLUMN "execution_policy_version" text;--> statement-breakpoint
+ALTER TABLE "deletion_requests" ADD COLUMN "execution_correlation_id" uuid;--> statement-breakpoint
+ALTER TABLE "deletion_requests" ADD COLUMN "execution_summary" jsonb;--> statement-breakpoint
+ALTER TABLE "deletion_requests" ADD COLUMN "executed_by" uuid;--> statement-breakpoint
+ALTER TABLE "deletion_requests" ADD COLUMN "executed_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "deletion_requests" ADD CONSTRAINT "deletion_requests_executed_by_user_id_fk" FOREIGN KEY ("executed_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "deletion_requests" ADD CONSTRAINT "deletion_requests_execution_correlation_id_unique" UNIQUE("execution_correlation_id");--> statement-breakpoint
+ALTER TABLE "deletion_requests" ADD CONSTRAINT "deletion_request_execution" CHECK (("deletion_requests"."executed_at" is null and "deletion_requests"."executed_by" is null and "deletion_requests"."execution_policy_version" is null and "deletion_requests"."execution_correlation_id" is null and "deletion_requests"."execution_summary" is null) or ("deletion_requests"."outcome" = 'approved_for_execution' and "deletion_requests"."executed_at" is not null and "deletion_requests"."executed_by" is not null and "deletion_requests"."execution_policy_version" is not null and "deletion_requests"."execution_correlation_id" is not null and "deletion_requests"."execution_summary" is not null));
