@@ -1,0 +1,143 @@
+# Health Leaderboard
+
+A private, invitation-only competition in which participants earn game scores from a fixed set of health markers over a season. The scores are a research-informed game mechanic, not a clinical assessment.
+
+## Scoring
+
+**Marker**:
+One of the health measures that contributes to a score: VO₂ max, waist-to-height ratio, HbA1c, blood pressure, body fat percentage, and sleep.
+_Avoid_: Metric, biomarker, measure
+
+**Marker Score**:
+A 0–100 game score for one marker, derived from that marker's evidence and reference targets.
+_Avoid_: Points, rating
+
+**Weight**:
+A marker's share of the total score. The weights of the active markers sum to 100% and are fixed for the season.
+
+**Current Health Score**:
+The weighted sum of a participant's marker scores at the end of the season.
+_Avoid_: Health Score (in prose), fitness score
+
+**Progress**:
+How far a marker score moved from baseline towards 100, measured using the protected-gap formula.
+_Avoid_: Delta, change score
+
+**Maintenance Credit**:
+Fixed improvement credit for a marker where the participant stayed inside its healthy band at both baseline and endpoint. A high baseline on its own does not qualify.
+
+**Healthy Band**:
+The approved range of values for a marker that counts as already healthy, used only to decide maintenance credit.
+
+**Improvement Score**:
+The weighted sum, across markers, of the larger of progress and maintenance credit. It is never negative.
+_Avoid_: Progress Score, Most Improved Score
+
+**Overall Score**:
+The season's headline score: a fixed blend of Current Health Score and Improvement Score (70/30 by default).
+_Avoid_: Total, final score
+
+**Reference Table**:
+An approved, versioned table of targets for a marker, keyed by context such as age band and sex category. A participant whose context it does not cover is outside scope, and no target is guessed for them.
+
+## Seasons
+
+**Competition**:
+A standing, invitation-only community of participants that runs a sequence of seasons. An invitation binds a person to exactly one competition.
+_Avoid_: Group, cohort, league
+
+**Season**:
+A fixed-length period within a competition, with a baseline window at the start and an endpoint window at the end.
+
+**Scoring Configuration**:
+The versioned set of marker weights, score split, formulas and policies that applies to a season. It is frozen when the season starts and never edited afterwards.
+_Avoid_: Rules, settings
+
+**Simulation**:
+A season run with draft policy for testing and comparison. Its results are never official.
+_Avoid_: Test season, dry run
+
+**Official**:
+A season mode whose results count for real. It is only possible once every required policy approval has been recorded.
+
+## Results
+
+**Board**:
+One of a season's leaderboards: Overall, Current Health, or Most Improved.
+_Avoid_: Table, ranking (as a noun for the board)
+
+**Ranked**:
+A participant is ranked on a board when they have the evidence coverage that board requires and so receive a position on it.
+_Avoid_: Eligible, qualified
+
+**Unranked**:
+A participant who has no position on a board, together with the reasons why: for example, missing evidence, being outside scope, or joining late. It says nothing about whether they will be ranked later.
+_Avoid_: Provisional (for participants), excluded, zero
+
+**Calculation Run**:
+A single, reproducible evaluation of a season's evidence under its frozen scoring configuration.
+_Avoid_: Recalculation, job
+
+**Snapshot**:
+One participant's scores, ranks and reasons as produced by a calculation run. It is internal and never edited.
+_Avoid_: Using it for what participants see; that is a publication
+
+**Publication**:
+A calculation run's results as released to participants: the leaderboard "as of" a date. A later publication can supersede it, but it is never overwritten.
+_Avoid_: Snapshot (participant-facing), release, results
+
+## Evidence
+
+**Measurement**:
+A single submitted reading for a marker, together with when and how it was captured and who submitted it. It is never edited or deleted.
+_Avoid_: Entry, data point, reading (as the noun for the record)
+
+**Correction**:
+A new measurement that supersedes an earlier one. The original and its review history are kept.
+_Avoid_: Edit, update
+
+**Provenance**:
+Where a measurement came from: self-reported, report-supported, or verified import. It describes the source and makes no claim about medical accuracy.
+_Avoid_: Verification status, accuracy
+
+**Eligible**:
+Evidence that has passed review and the timing and comparability checks, so it may be scored. Only evidence is described this way, never participants.
+_Avoid_: Valid, approved
+
+**Provisional**:
+Evidence, or a marker score, that cannot be scored yet because something is pending or incomplete. It is never treated as a zero.
+_Avoid_: Using it for participants; use Unranked
+
+**Outside Scope**:
+Evidence or a participant context that no approved reference table covers. It cannot be scored, and no target is inferred for it.
+_Avoid_: Unsupported, invalid
+
+**Comparable**:
+Two measurements of a marker are comparable when they share method, device, unit basis, profile and reference context, so a change between them reflects real change.
+
+**Evidence Review**:
+A reviewer's reasoned decision about a measurement. Reviews are only ever added, never changed.
+
+## People and privacy
+
+**Participant**:
+A person taking part in a competition, identified on leaderboards only by their alias.
+_Avoid_: User, player, member (when meaning a competitor)
+
+**Alias**:
+The name a participant chooses to appear under on shared leaderboards, in place of their legal name.
+_Avoid_: Username, display name
+
+**Reviewer**:
+A role that may inspect evidence and decide on its eligibility.
+
+**Privacy Preset**:
+A participant's choice of how much peers can see: score and rank only; marker scores too; or their full approved measurements.
+_Avoid_: Visibility setting, sharing level
+
+**Consent**:
+A participant's recorded decision on one purpose: participation, health-data processing, or evidence files. It can be withdrawn.
+
+**Dispute**:
+A participant's formal challenge to a measurement or review decision, or their request to correct one.
+_Avoid_: Complaint, appeal
