@@ -7,6 +7,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { scoringRulesInput } from "@/contracts/seasons";
 import { calculateParticipant, type CalculationMeasurement } from "@/domain/calculation/participant";
 import { deriveBadgeAwards } from "@/domain/engagement/badges";
+import { countsTowardScore } from "@/domain/evidence/review-policy";
 import type { ScoringConfig } from "@/domain/policies/config";
 import { ageBandOn } from "@/domain/profiles/scoring-attributes";
 import { rankCompetition } from "@/domain/scoring/ranking";
@@ -27,7 +28,7 @@ type ParticipantRow = { participant_id: string; profile_version: number | null; 
 type MeasurementRow = {
   id: string; participant_id: string; marker: string; captured_at: Date | string; created_at: Date | string;
   normalized_payload: Record<string, unknown>; original_payload: Record<string, unknown>; original_unit: string;
-  method: string; device_model: string | null; source_time_zone: string | null; decision: string | null; superseded: boolean;
+  method: string; device_model: string | null; source_time_zone: string | null; intake_flags: unknown; decision: string | null; superseded: boolean;
 };
 type PreviousScoreRow = { participant_id:string; overall_score:string };
 
@@ -94,7 +95,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
   `);
   const measurementResult = await db.execute<MeasurementRow>(sql`
     select m.id, m.participant_id, m.marker, m.captured_at, m.created_at, m.normalized_payload,
-      m.original_payload, m.original_unit, m.method, m.device_model, m.source_time_zone,
+      m.original_payload, m.original_unit, m.method, m.device_model, m.source_time_zone, m.intake_flags,
       review.decision, exists(select 1 from measurements successor where successor.supersedes_id = m.id) superseded
     from measurements m
     join participants p on p.id = m.participant_id
@@ -127,7 +128,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
       normalizedPayload: measurement.normalized_payload, originalPayload: measurement.original_payload,
       normalizedUnit: normalizedUnit(measurement.marker), method: measurement.method,
       deviceModel: measurement.device_model ?? undefined, sourceTimeZone: measurement.source_time_zone ?? undefined,
-      reviewEligible: measurement.decision === "eligible", superseded: measurement.superseded,
+      reviewEligible: countsTowardScore({ latestDecision: measurement.decision, flags: Array.isArray(measurement.intake_flags) ? measurement.intake_flags.map(String) : [] }), superseded: measurement.superseded,
     }));
     const calculation = calculateParticipant({
       participantId: participant.participant_id, config, referenceVersion: run.reference_version, profile,

@@ -7,8 +7,11 @@ import { z } from "zod";
 
 import { submitMeasurementInput } from "@/contracts/measurements";
 import { normalizeManualMeasurement } from "@/domain/evidence/manual-normalization";
+import { reviewState } from "@/domain/evidence/review-policy";
 import { db } from "@/server/db";
 import { auditEvents, consentEvents, measurements, memberships, participants } from "@/server/db/schema";
+
+import { largeChangeFlags } from "./previous-reading";
 
 export class MeasurementSubmissionError extends Error {
   constructor(readonly code: "profile_not_found" | "inactive_membership" | "consent_required" | "invalid_correction" | "idempotency_conflict") {
@@ -73,6 +76,7 @@ export async function submitOwnMeasurement(userId: string, rawInput: z.input<typ
       if (existingCorrection) throw new MeasurementSubmissionError("invalid_correction");
     }
 
+    const flags = [...normalized.flags, ...await largeChangeFlags(tx, { participantId: profile.id, marker: normalized.marker, capturedAt: new Date(input.capturedAt), normalizedPayload: normalized.normalizedPayload, supersedesId: input.supersedesId })];
     const idempotencyKey = `manual:${profile.id}:${input.sourceEventId}`;
     const [created] = await tx.insert(measurements).values({
       groupId: profile.groupId,
@@ -85,7 +89,7 @@ export async function submitOwnMeasurement(userId: string, rawInput: z.input<typ
       originalUnit: input.measurement.unit,
       normalizedPayload: normalized.normalizedPayload,
       normalizationVersion: "manual-v1",
-      intakeFlags: normalized.flags,
+      intakeFlags: flags,
       capturedAt: new Date(input.capturedAt),
       sourceTimeZone: input.sourceTimeZone,
       method: input.method,
@@ -98,10 +102,10 @@ export async function submitOwnMeasurement(userId: string, rawInput: z.input<typ
       .returning({ id: measurements.id, createdAt: measurements.createdAt });
 
     if (!created) {
-      const [existing] = await tx.select({ id: measurements.id, payloadHash: measurements.payloadHash }).from(measurements).where(and(
+      const [existing] = await tx.select({ id: measurements.id, payloadHash: measurements.payloadHash, intakeFlags: measurements.intakeFlags }).from(measurements).where(and(
         eq(measurements.groupId, profile.groupId), eq(measurements.idempotencyKey, idempotencyKey),
       )).limit(1);
-      if (existing?.payloadHash === payloadHash) return { id: existing.id, replay: true, status: "provisional" as const };
+      if (existing?.payloadHash === payloadHash) return { id: existing.id, replay: true, status: reviewState({ latestDecision: null, flags: Array.isArray(existing.intakeFlags) ? existing.intakeFlags.map(String) : [] }) };
       throw new MeasurementSubmissionError("idempotency_conflict");
     }
 
@@ -119,9 +123,9 @@ export async function submitOwnMeasurement(userId: string, rawInput: z.input<typ
         marker: normalized.marker,
         source: "manual",
         supersedesId: input.supersedesId ?? null,
-        intakeFlags: normalized.flags,
+        intakeFlags: flags,
       },
     });
-    return { id: created.id, replay: false, status: "provisional" as const, flags: normalized.flags, createdAt: created.createdAt };
+    return { id: created.id, replay: false, status: reviewState({ latestDecision: null, flags }), flags, createdAt: created.createdAt };
   });
 }

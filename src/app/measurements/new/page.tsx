@@ -25,9 +25,9 @@ export default async function NewMeasurementPage() {
     <main className="auth-shell measurement-shell">
       <Link className="wordmark" href="/">Health Leaderboard</Link>
       <section className="auth-card wide measurement-card">
-        <p className="eyebrow">Self-reported evidence</p>
+        <p className="eyebrow">Self-reported</p>
         <h1>Add a measurement</h1>
-        <p>New entries stay provisional until the evidence rules and, where required, an authorized reviewer accept them.</p>
+        <p>Readings count towards your score straight away. Unusual values or big jumps are checked by a reviewer first.</p>
         {consent?.decision === "granted"
           ? <MeasurementForm initialTimeZone={profile.timeZone} />
           : <div className="empty-state"><strong>Health-data consent required</strong><p>Grant health-data processing consent in your privacy settings before submitting measurements.</p><Link className="button primary" href="/profile/settings">Review privacy settings</Link></div>}
