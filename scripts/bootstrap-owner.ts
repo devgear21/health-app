@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { hashPassword } from "better-auth/crypto";
 import pg from "pg";
 
 // Creates the one group and its owner on a fresh real-data deployment. Everyone else joins by invitation from the owner.
+// Values come from the environment, or as arguments: pnpm owner:bootstrap "<group>" "<your name>" <email> "<password>".
+if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
+const [argGroup, argName, argEmail, argPassword] = process.argv.slice(2);
+const fromArgs: Record<string, string | undefined> = { GROUP_NAME: argGroup, OWNER_NAME: argName, OWNER_EMAIL: argEmail, OWNER_PASSWORD: argPassword };
 const required = (key: string) => {
-  const value = process.env[key]?.trim();
+  const value = (process.env[key] ?? fromArgs[key])?.trim();
   if (!value) throw new Error(`${key} is required`);
   return value;
 };

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:synthetic": "node scripts/dev-synthetic.mjs",
+    "local": "node scripts/local.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
