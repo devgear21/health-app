@@ -17,19 +17,21 @@ const LEASE_MS = 5 * 60_000;
 
 type ClaimedJob = { id: string; payload: unknown; attempts: number };
 type RunRow = {
-  id: string; season_id: string; cutoff_at: Date; config_version: string; reference_version: string;
+  id: string; season_id: string; cutoff_at: Date | string; config_version: string; reference_version: string;
   state: "pending" | "running" | "completed" | "failed"; group_id: string; mode: "simulation" | "official";
   baseline_starts_on: string; baseline_ends_on: string; endpoint_starts_on: string; endpoint_ends_on: string;
   rules: unknown;
 };
 type ParticipantRow = { participant_id: string; profile_version: number | null; age_band: string | null; reference_category: string | null; verified_height_cm: string | null };
 type MeasurementRow = {
-  id: string; participant_id: string; marker: string; captured_at: Date; created_at: Date;
+  id: string; participant_id: string; marker: string; captured_at: Date | string; created_at: Date | string;
   normalized_payload: Record<string, unknown>; original_payload: Record<string, unknown>; original_unit: string;
   method: string; device_model: string | null; source_time_zone: string | null; decision: string | null; superseded: boolean;
 };
 type PreviousScoreRow = { participant_id:string; overall_score:string };
 
+// Raw `db.execute` rows can carry timestamps as text rather than Date, depending on the driver's type parsers.
+const toIso = (value: Date | string) => new Date(value).toISOString();
 const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 function asConfig(run: RunRow, rules: ReturnType<typeof scoringRulesInput.parse>): ScoringConfig {
@@ -118,7 +120,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
       heightVersion: String(participant.profile_version), referenceVersion: run.reference_version,
     } : null;
     const measurements: CalculationMeasurement[] = measurementResult.rows.filter((measurement) => measurement.participant_id === participant.participant_id).map((measurement) => ({
-      id: measurement.id, marker: measurement.marker, capturedAt: measurement.captured_at.toISOString(), submittedAt: measurement.created_at.toISOString(),
+      id: measurement.id, marker: measurement.marker, capturedAt: toIso(measurement.captured_at), submittedAt: toIso(measurement.created_at),
       normalizedPayload: measurement.normalized_payload, originalPayload: measurement.original_payload,
       normalizedUnit: normalizedUnit(measurement.marker), method: measurement.method,
       deviceModel: measurement.device_model ?? undefined, sourceTimeZone: measurement.source_time_zone ?? undefined,
