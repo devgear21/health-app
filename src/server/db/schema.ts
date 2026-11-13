@@ -75,7 +75,7 @@ export const deletionRequests = pgTable("deletion_requests", {
 ]);
 
 export const scoringProfiles = pgTable("scoring_profiles", {
-  id: uuid("id").primaryKey().defaultRandom(), participantId: uuid("participant_id").notNull().references(() => participants.id), version: integer("version").notNull(), ageBand: text("age_band").notNull(), referenceCategory: text("reference_category").notNull(), verifiedHeightCm: numeric("verified_height_cm", { precision: 8, scale: 3 }).notNull(), effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull(), effectiveTo: timestamp("effective_to", { withTimezone: true }), correctionOfId: uuid("correction_of_id"), createdBy: uuid("created_by").notNull().references(() => user.id), createdAt: createdAt(),
+  id: uuid("id").primaryKey().defaultRandom(), participantId: uuid("participant_id").notNull().references(() => participants.id), version: integer("version").notNull(), ageBand: text("age_band").notNull(), dateOfBirth: date("date_of_birth"), referenceCategory: text("reference_category").notNull(), verifiedHeightCm: numeric("verified_height_cm", { precision: 8, scale: 3 }).notNull(), effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull(), effectiveTo: timestamp("effective_to", { withTimezone: true }), correctionOfId: uuid("correction_of_id"), createdBy: uuid("created_by").notNull().references(() => user.id), createdAt: createdAt(),
 }, (t) => [
   unique("scoring_profile_participant_version").on(t.participantId, t.version),
   foreignKey({ columns: [t.correctionOfId], foreignColumns: [t.id], name: "scoring_profile_correction_fk" }),

@@ -6,9 +6,11 @@ import { redirect } from "next/navigation";
 
 import { guidanceForReasons } from "@/domain/dashboard/guidance";
 import { displayScore } from "@/domain/leaderboard/projection";
+import { latestConsentDecisions } from "@/domain/profiles/consent";
+import { onboardingStep } from "@/domain/profiles/scoring-attributes";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
-import { badgeAwards, calculationRuns, groups, measurements, memberships, participants, publications, scoreSnapshots, scoringConfigs, seasons } from "@/server/db/schema";
+import { badgeAwards, calculationRuns, consentEvents, groups, measurements, memberships, participants, publications, scoreSnapshots, scoringConfigs, scoringProfiles, seasons } from "@/server/db/schema";
 
 const markerKeys=["vo2","waist_height","hba1c","blood_pressure","body_fat","sleep"] as const;
 const markerLabels:Record<string,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",blood_pressure:"Blood pressure",body_fat:"Body fat",sleep:"Sleep"};
@@ -24,6 +26,7 @@ function originalLabel(payload:unknown):string{const row=record(payload);if(type
 export default async function DashboardPage(){
   const session=await auth.api.getSession({headers:await headers()});if(!session)redirect("/sign-in");
   const [scope]=await db.select({participantId:participants.id,alias:participants.alias,hasPhoto:participants.photoStorageKey,groupId:groups.id,groupName:groups.name}).from(participants).innerJoin(groups,eq(groups.id,participants.groupId)).innerJoin(memberships,and(eq(memberships.groupId,participants.groupId),eq(memberships.userId,participants.userId))).where(and(eq(participants.userId,session.user.id),eq(memberships.status,"active"),eq(participants.participationStatus,"active"))).limit(1);
+  if(scope){const [events,profiles]=await Promise.all([db.select({purpose:consentEvents.purpose,decision:consentEvents.decision,occurredAt:consentEvents.occurredAt}).from(consentEvents).where(eq(consentEvents.participantId,scope.participantId)),db.select({id:scoringProfiles.id}).from(scoringProfiles).where(eq(scoringProfiles.participantId,scope.participantId)).limit(1)]);if(onboardingStep({decisions:latestConsentDecisions(events),hasScoringProfile:profiles.length>0})!=="complete")redirect("/welcome");}
   if(!scope)return <main className="auth-shell"><section className="auth-card"><p className="eyebrow">Profile unavailable</p><h1>Active participant profile required</h1></section></main>;
   const [published]=await db.select({seasonId:seasons.id,seasonName:seasons.name,mode:seasons.mode,startsOn:seasons.startsOn,endsOn:seasons.endsOn,publicationId:publications.id,runId:publications.runId,sequence:publications.sequence,publishedAt:publications.publishedAt,rules:scoringConfigs.rules}).from(seasons).innerJoin(publications,eq(publications.id,seasons.currentPublicationId)).innerJoin(scoringConfigs,eq(scoringConfigs.id,seasons.configId)).where(and(eq(seasons.groupId,scope.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)).limit(1);
   if(!published)return <main className="settings-shell dashboard-shell"><header className="settings-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><p className="eyebrow">{scope.groupName}</p><h1>Your score is not published yet</h1><p className="lede">You can continue submitting evidence while the competition administrator prepares the first simulation snapshot.</p></div></header><div className="actions"><Link className="button primary" href="/measurements/new">Add measurement</Link><Link className="button ghost" href="/profile/settings">Review evidence</Link></div></main>;

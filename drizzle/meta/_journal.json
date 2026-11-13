@@ -183,6 +183,13 @@
       "when": 1792744391726,
       "tag": "0025_fuzzy_enchantress",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794554209180,
+      "tag": "0026_ancient_metal_master",
+      "breakpoints": true
     }
   ]
 }
