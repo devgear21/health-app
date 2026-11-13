@@ -34,9 +34,11 @@ export function ProfileSettings(props: {
   initialProfile: { alias: string; timeZone: string; privacyPreset: PrivacyPreset };
   initialDecisions: Partial<Record<ConsentPurpose, ConsentDecision>>;
   noticeVersion: string;
+  canEditScoring: boolean;
   scoringProfile: null | {
     version: number;
     ageBand: string;
+    dateOfBirth: string | null;
     referenceCategory: string;
     verifiedHeightCm: string;
     effectiveFrom: string;
@@ -78,6 +80,24 @@ export function ProfileSettings(props: {
       return;
     }
     setMessage("Profile settings saved and recorded in the audit trail.");
+  }
+
+  async function saveScoringProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setPending("scoring");
+    const response = await fetch("/api/profile/scoring-profile", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dateOfBirth: form.get("dateOfBirth"), referenceCategory: form.get("referenceCategory"), heightCm: form.get("heightCm") }),
+    });
+    setPending(null);
+    if (!response.ok) {
+      setMessage(response.status === 409 ? "Your details are locked while a season is running. Request a correction instead." : "Your details could not be saved. Check the values and try again.");
+      return;
+    }
+    setMessage("Your details were saved. The earlier version is kept in your history.");
+    router.refresh();
   }
 
   async function recordDecision(purpose: ConsentPurpose, decision: ConsentDecision) {
@@ -172,12 +192,17 @@ export function ProfileSettings(props: {
           <p className="eyebrow">Private</p>
           <h2 id="scoring-heading">Scoring profile</h2>
           {props.scoringProfile ? <dl className="detail-list">
-            <div><dt>Age band</dt><dd>{props.scoringProfile.ageBand}</dd></div>
-            <div><dt>Reference category</dt><dd>{props.scoringProfile.referenceCategory}</dd></div>
-            <div><dt>Verified height</dt><dd>{Number(props.scoringProfile.verifiedHeightCm)} cm</dd></div>
-            <div><dt>Profile version</dt><dd>{props.scoringProfile.version}</dd></div>
-            <div><dt>Effective since</dt><dd>{new Date(props.scoringProfile.effectiveFrom).toLocaleDateString()}</dd></div>
-          </dl> : <div className="empty-state"><strong>Not configured yet</strong><p>An authorized reviewer must verify these attributes before reference-based scoring can run.</p></div>}
+            <div><dt>Date of birth</dt><dd>{props.scoringProfile.dateOfBirth ?? `Age band ${props.scoringProfile.ageBand}`}</dd></div>
+            <div><dt>Sex</dt><dd>{props.scoringProfile.referenceCategory}</dd></div>
+            <div><dt>Height</dt><dd>{Number(props.scoringProfile.verifiedHeightCm)} cm</dd></div>
+            <div><dt>Since</dt><dd>{new Date(props.scoringProfile.effectiveFrom).toLocaleDateString()}</dd></div>
+          </dl> : <div className="empty-state"><strong>Not set yet</strong><p>Add your date of birth, sex and height so your targets can be worked out.</p></div>}
+          {props.canEditScoring ? <form className="form-stack" onSubmit={saveScoringProfile}>
+            <label>Date of birth<input name="dateOfBirth" type="date" required defaultValue={props.scoringProfile?.dateOfBirth ?? ""} /></label>
+            <label>Sex<select name="referenceCategory" required defaultValue={props.scoringProfile?.referenceCategory ?? ""}><option value="" disabled>Choose…</option><option value="Female">Female</option><option value="Male">Male</option></select></label>
+            <label>Height (cm)<input name="heightCm" inputMode="decimal" required defaultValue={props.scoringProfile ? String(Number(props.scoringProfile.verifiedHeightCm)) : ""} /></label>
+            <button className="button ghost" disabled={pending === "scoring"} type="submit">{pending === "scoring" ? "Saving…" : "Save details"}</button>
+          </form> : <p className="quiet">Locked while the season is running. <Link href="/disputes">Request a correction</Link> if something is wrong.</p>}
           <p className="privacy-note">These attributes are never included in the peer-facing profile, regardless of your sharing preset.</p>
         </section>
 

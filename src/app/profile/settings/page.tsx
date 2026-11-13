@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { latestConsentDecisions } from "@/domain/profiles/consent";
+import { canSelfDeclareScoringProfile } from "@/domain/profiles/scoring-attributes";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups, measurements, memberships, participants, publications, scoreSnapshots, scoringProfiles, seasons } from "@/server/db/schema";
@@ -55,6 +56,7 @@ export default async function ProfileSettingsPage() {
     db.select({
       version: scoringProfiles.version,
       ageBand: scoringProfiles.ageBand,
+      dateOfBirth: scoringProfiles.dateOfBirth,
       referenceCategory: scoringProfiles.referenceCategory,
       verifiedHeightCm: scoringProfiles.verifiedHeightCm,
       effectiveFrom: scoringProfiles.effectiveFrom,
@@ -94,6 +96,7 @@ export default async function ProfileSettingsPage() {
 
   const decisions = latestConsentDecisions(events);
   const scoring = currentScoringProfile[0];
+  const canEditScoring = canSelfDeclareScoringProfile({ hasProfile: Boolean(scoring), seasonActive: seasonRows[0]?.state === "active" });
   const latestReviews = new Map<string, string>();
   for (const review of reviewRows) if (!latestReviews.has(review.measurementId)) latestReviews.set(review.measurementId, review.decision);
   const superseded = new Set(correctionRows.flatMap(({ supersedesId }) => supersedesId ? [supersedesId] : []));
@@ -112,6 +115,7 @@ export default async function ProfileSettingsPage() {
     initialProfile={{ alias: profile.alias, timeZone: profile.timeZone, privacyPreset: profile.privacyPreset }}
     initialDecisions={decisions}
     noticeVersion={env.PRIVACY_NOTICE_VERSION}
+    canEditScoring={canEditScoring}
     scoringProfile={scoring ? {
       ...scoring,
       effectiveFrom: scoring.effectiveFrom.toISOString(),
