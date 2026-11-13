@@ -1,5 +1,6 @@
 import { canonical, Decimal } from "@/domain/scoring/decimal";
 import { combineSleepScores, scoreSleepConsistency, scoreSleepDuration } from "@/domain/scoring/sleep";
+import { vo2SingleTestMethods } from "./methods";
 
 export type TimedReading = { id: string; capturedAt: string; value: string; method: string; deviceModel?: string };
 export type AggregateResult = { status: "eligible"; value: string; selectedIds: string[] } | { status: "provisional"; value: null; reasons: string[] };
@@ -26,8 +27,10 @@ export function aggregateBodyFat(readings: Array<{ id: string; capturedAt: strin
 const provisional = (reason: string): AggregateResult => ({ status: "provisional", value: null, reasons: [reason] });
 const mean = (values: Decimal[]): Decimal => Decimal.sum(...values).div(values.length);
 
-export function aggregateVo2(readings: TimedReading[]): AggregateResult {
-  if (readings.length < 3) return provisional("vo2_minimum_three_readings");
+export function aggregateVo2(all: TimedReading[]): AggregateResult {
+  const tests = all.filter((reading) => vo2SingleTestMethods.includes(reading.method));
+  const readings = tests.length ? tests : all;
+  if (!tests.length && readings.length < 3) return provisional("vo2_minimum_three_readings");
   const ordered = [...readings].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
   if (new Date(ordered.at(-1)!.capturedAt).getTime() - new Date(ordered[0]!.capturedAt).getTime() > 14 * 24 * 60 * 60 * 1000) return provisional("vo2_window_exceeds_fourteen_days");
   const signature = `${ordered[0]!.method}|${ordered[0]!.deviceModel ?? ""}`;

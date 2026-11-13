@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const decimal = z.string().regex(/^\d+(?:\.\d+)?$/);
 const measurement = z.discriminatedUnion("marker", [
-  z.object({ marker: z.literal("vo2_max"), value: decimal, unit: z.literal("ml/kg/min") }),
+  z.object({ marker: z.literal("vo2_max"), value: decimal.optional(), treadmill: z.object({ speed: decimal, speedUnit: z.enum(["km/h", "mph"]), gradePercent: decimal }).optional(), unit: z.literal("ml/kg/min") }),
   z.object({ marker: z.literal("waist_circumference"), value: decimal, unit: z.enum(["cm", "in"]) }),
   z.object({ marker: z.literal("hba1c"), value: decimal, unit: z.enum(["%", "mmol/mol"]), labContext: z.object({ withinLabRange: z.boolean(), reliable: z.boolean(), knownDiabetes: z.boolean().optional(), pregnant: z.boolean().optional() }).optional() }),
   z.object({ marker: z.literal("blood_pressure"), systolic: decimal, diastolic: decimal, unit: z.literal("mmHg") }),
