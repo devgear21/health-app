@@ -38,6 +38,7 @@ export type ParticipantCalculationInput = {
   evidencePolicy: EvidencePolicy;
   healthyBands: Partial<Record<MarkerKey, HealthyBand>>;
   measurements: CalculationMeasurement[];
+  healthDataWithdrawn?: boolean;
   baselineWindow: { start: string; endExclusive: string };
   currentWindow: { start: string; endExclusive: string };
 };
@@ -143,6 +144,9 @@ function reduceMarker(marker: MarkerKey, all: CalculationMeasurement[], window: 
 }
 
 export function calculateParticipant(input: ParticipantCalculationInput): ParticipantCalculation {
+  if (input.healthDataWithdrawn) {
+    return { baseline: {}, current: {}, trace: { configVersion: input.config.version, status: "provisional", reasons: ["health_data_consent_withdrawn"], markers: {}, healthScore: null, improvementScore: null, overallScore: null } };
+  }
   const baseline: Partial<Record<MarkerKey, Reduced>> = {};
   const current: Partial<Record<MarkerKey, Reduced>> = {};
   for (const marker of input.config.activeMarkers) {
