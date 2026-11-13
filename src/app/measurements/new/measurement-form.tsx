@@ -2,90 +2,119 @@
 
 import { useState, type FormEvent } from "react";
 
-const markerOptions = [
-  ["vo2_max", "VO₂ max"],
-  ["waist_circumference", "Waist circumference"],
-  ["hba1c", "HbA1c"],
-  ["blood_pressure", "Blood pressure"],
-  ["body_fat", "Body fat"],
-  ["sleep", "Sleep duration"],
-] as const;
+import { acceptedMethods, bodyFatConditions } from "@/domain/evidence/methods";
 
-type Marker = (typeof markerOptions)[number][0];
-
-function measurementFrom(form: FormData, marker: Marker) {
-  if (marker === "blood_pressure") return {
-    marker, systolic: String(form.get("systolic") ?? ""), diastolic: String(form.get("diastolic") ?? ""), unit: "mmHg",
-  };
-  if (marker === "sleep") return { marker, duration: String(form.get("value") ?? ""), unit: String(form.get("unit") ?? "minutes") };
-  return { marker, value: String(form.get("value") ?? ""), unit: String(form.get("unit") ?? "") };
-}
-
-function unitOptions(marker: Marker) {
-  if (marker === "waist_circumference") return ["cm", "in"];
-  if (marker === "hba1c") return ["%", "mmol/mol"];
-  if (marker === "sleep") return ["minutes", "hours"];
-  if (marker === "vo2_max") return ["ml/kg/min"];
-  return ["%"];
-}
+import { guidance, markerOptions, nowLocal, submissions, type Marker, type Submission } from "./form-entries";
 
 export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }) {
   const [marker, setMarker] = useState<Marker>("vo2_max");
+  const [method, setMethod] = useState<string>(acceptedMethods.vo2_max[0]);
   const [pending, setPending] = useState(false);
-  const [complete, setComplete] = useState(false);
+  const [saved, setSaved] = useState<number | null>(null);
   const [message, setMessage] = useState("");
+
+  function chooseMarker(next: Marker) { setMarker(next); setMethod(acceptedMethods[next][0]); setMessage(""); }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
     setMessage("");
-    const form = new FormData(event.currentTarget);
-    const captured = new Date(String(form.get("capturedAt") ?? ""));
-    if (Number.isNaN(captured.getTime())) {
-      setPending(false);
-      setMessage("Enter a valid capture date and time.");
-      return;
+    let entries: Submission[];
+    try { entries = submissions(new FormData(event.currentTarget), marker); } catch { setMessage("Check the dates and times."); return; }
+    setPending(true);
+    for (const entry of entries) {
+      const response = await fetch("/api/measurements", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...entry, sourceTimeZone: initialTimeZone, sourceEventId: crypto.randomUUID() }),
+      });
+      if (!response.ok) {
+        setPending(false);
+        const body = await response.json().catch(() => ({})) as { error?: string };
+        setMessage(body.error === "consent_required" ? "Health-data consent is required." : "That couldn't be saved. Check each value and try again.");
+        return;
+      }
     }
-    const response = await fetch("/api/measurements", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        measurement: measurementFrom(form, marker),
-        capturedAt: captured.toISOString(),
-        sourceTimeZone: form.get("sourceTimeZone"),
-        method: form.get("method"),
-        deviceModel: form.get("deviceModel") || undefined,
-        sourceEventId: crypto.randomUUID(),
-      }),
-    });
     setPending(false);
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({})) as { error?: string };
-      setMessage(body.error === "consent_required" ? "Health-data consent is required." : "The measurement could not be submitted. Check each value and unit.");
-      return;
-    }
-    setComplete(true);
+    setSaved(entries.length);
   }
 
-  if (complete) return <div className="success-panel" role="status"><h2>Measurement submitted</h2><p>It is marked provisional and its original value and unit have been preserved.</p><button className="button primary" onClick={() => setComplete(false)} type="button">Add another</button></div>;
+  if (saved !== null) return <div className="success-panel" role="status"><h2>{saved === 1 ? "Reading saved" : `${saved} readings saved`}</h2><p>Your original values and units are kept exactly as entered.</p><button className="button primary" onClick={() => setSaved(null)} type="button">Add another</button></div>;
 
-  const units = unitOptions(marker);
+  const methods: readonly string[] = acceptedMethods[marker];
   return (
-    <form className="form-stack" onSubmit={submit}>
-      <label>Marker<select name="marker" value={marker} onChange={(event) => setMarker(event.target.value as Marker)}>{markerOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-      {marker === "blood_pressure" ? <div className="field-pair">
-        <label>Systolic (mmHg)<input name="systolic" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
-        <label>Diastolic (mmHg)<input name="diastolic" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
-      </div> : <div className="field-pair">
-        <label>{marker === "sleep" ? "Duration" : "Value"}<input name="value" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
-        <label>Original unit<select name="unit" key={marker}>{units.map((unit) => <option value={unit} key={unit}>{unit}</option>)}</select></label>
-      </div>}
-      <label>Captured at<input name="capturedAt" type="datetime-local" required /></label>
-      <label>Time zone<input name="sourceTimeZone" defaultValue={initialTimeZone} required /></label>
-      <label>Measurement method<input name="method" placeholder="e.g. validated wearable estimate" maxLength={100} required /></label>
-      <label>Device or instrument (optional)<input name="deviceModel" maxLength={120} /></label>
-      <div className="submission-note"><strong>Before submitting</strong><span>Use the value and unit shown by the source. Conversion happens server-side and never replaces the original.</span></div>
-      <button className="button primary" disabled={pending} type="submit">{pending ? "Submitting…" : "Submit provisional measurement"}</button>
+    <form className="form-stack" onSubmit={submit} key={marker}>
+      <label>What are you logging?<select name="marker" value={marker} onChange={(event) => chooseMarker(event.target.value as Marker)}>{markerOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+      <p className="submission-note"><span>{guidance[marker]}</span></p>
+      {methods.length > 1 && <label>How was it measured?<select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>{methods.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>}
+      {methods.length === 1 && <input type="hidden" name="method" value={methods[0]} />}
+
+      {marker === "vo2_max" && (method === "Treadmill test (FRIEND)" ? <>
+        <div className="field-pair">
+          <label>Final speed<input name="speed" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
+          <label>Unit<select name="speedUnit"><option value="km/h">km/h</option><option value="mph">mph</option></select></label>
+        </div>
+        <label>Final incline (%)<input name="grade" inputMode="decimal" pattern="\d+(\.\d+)?" defaultValue="0" required /></label>
+      </> : <label>VO₂ max (ml/kg/min)<input name="value" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>)}
+
+      {marker === "waist_circumference" && <>
+        <details className="submission-note" open><summary><strong>How to measure your waist</strong></summary><ol>
+          <li>Stand up straight with your feet together, wearing no more than a thin layer.</li>
+          <li>Find the midpoint between the bottom of your lowest rib and the top of your hip bone.</li>
+          <li>Wrap the tape around your waist at that point, level all the way round, snug but not squeezing.</li>
+          <li>Breathe out normally and read the tape at the end of the breath.</li>
+        </ol></details>
+        <div className="field-pair">
+          <label>First reading<input name="value" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
+          <label>Second reading<input name="value2" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
+        </div>
+        <label>Unit<select name="unit"><option value="cm">cm</option><option value="in">inches</option></select></label>
+      </>}
+
+      {marker === "hba1c" && <>
+        <div className="field-pair">
+          <label>Result<input name="value" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
+          <label>Unit<select name="unit"><option value="%">%</option><option value="mmol/mol">mmol/mol</option></select></label>
+        </div>
+        <fieldset className="choice-group"><legend>Did the lab flag this result as below its range?</legend>
+          <label className="choice-card"><input type="radio" name="flaggedLow" value="no" defaultChecked /><span><strong>No</strong></span></label>
+          <label className="choice-card"><input type="radio" name="flaggedLow" value="yes" /><span><strong>Yes</strong></span></label>
+        </fieldset>
+        <fieldset className="choice-group"><legend>Tick any that apply</legend>
+          <label className="choice-card"><input type="checkbox" name="reliabilityConcern" /><span><strong>Something may affect this result</strong><small>For example anaemia, recent blood loss or a transfusion, or a haemoglobin variant.</small></span></label>
+          <label className="choice-card"><input type="checkbox" name="knownDiabetes" /><span><strong>I have diabetes</strong></span></label>
+          <label className="choice-card"><input type="checkbox" name="pregnant" /><span><strong>I&apos;m pregnant</strong></span></label>
+        </fieldset>
+        <p className="quiet">If any of these apply, your HbA1c is kept out of the competition score. It isn&apos;t counted as zero.</p>
+      </>}
+
+      {marker === "blood_pressure" && <>
+        <div className="field-pair">
+          <label>First: systolic<input name="systolic" inputMode="numeric" pattern="\d+(\.\d+)?" required /></label>
+          <label>First: diastolic<input name="diastolic" inputMode="numeric" pattern="\d+(\.\d+)?" required /></label>
+        </div>
+        <div className="field-pair">
+          <label>Second: systolic<input name="systolic2" inputMode="numeric" pattern="\d+(\.\d+)?" required /></label>
+          <label>Second: diastolic<input name="diastolic2" inputMode="numeric" pattern="\d+(\.\d+)?" required /></label>
+        </div>
+      </>}
+
+      {marker === "body_fat" && <>
+        <label>Body fat (%)<input name="value" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
+        <label>When did you measure?<select name="conditionKey">{bodyFatConditions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+      </>}
+
+      {marker === "sleep" ? <>
+        <label>Date you woke up<input name="wakeDate" type="date" required defaultValue={nowLocal().slice(0, 10)} /></label>
+        <div className="field-pair">
+          <label>Fell asleep<input name="asleepAt" type="time" required /></label>
+          <label>Woke up<input name="wokeAt" type="time" required /></label>
+        </div>
+        <label>Total sleep in hours (optional)<input name="totalSleep" inputMode="decimal" pattern="\d+(\.\d+)?" placeholder="Leave blank to use the times above" /></label>
+      </> : <label>When<input name="capturedAt" type="datetime-local" required defaultValue={nowLocal()} /></label>}
+
+      {(marker === "vo2_max" || marker === "body_fat" || marker === "blood_pressure" || marker === "sleep") && <label>Device (optional)<input name="deviceModel" maxLength={120} placeholder="e.g. Garmin Forerunner 265" /></label>}
+
+      <button className="button primary" disabled={pending} type="submit">{pending ? "Saving…" : "Save"}</button>
       <p className="form-message" aria-live="polite">{message}</p>
     </form>
   );

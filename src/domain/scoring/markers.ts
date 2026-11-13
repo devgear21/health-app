@@ -31,6 +31,16 @@ export function scoreVo2(value: string, target: string): ScoreResult {
   return eligible(v.div(t).times(100));
 }
 
+// FRIEND treadmill equation: VO₂ max = speed (m/min) × (0.17 + fractional grade × 0.79) + 3.5.
+export function vo2FromFriendTreadmill(speed: string, speedUnit: "km/h" | "mph", gradePercent: string): string {
+  const raw = new Decimal(speed);
+  const grade = new Decimal(gradePercent);
+  if (!raw.isFinite() || raw.lte(0)) throw new RangeError("treadmill speed must be positive");
+  if (!grade.isFinite() || grade.lt(0)) throw new RangeError("treadmill grade cannot be negative");
+  const metresPerMinute = raw.times(speedUnit === "mph" ? "1609.344" : "1000").div(60);
+  return canonical(metresPerMinute.times(new Decimal("0.17").plus(grade.div(100).times("0.79"))).plus("3.5"));
+}
+
 export function scoreWaistHeight(waistCm: string, heightCm: string): ScoreResult {
   const waist = new Decimal(waistCm);
   const height = new Decimal(heightCm);

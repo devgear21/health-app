@@ -1,8 +1,8 @@
 import { canonical, Decimal } from "@/domain/scoring/decimal";
-import { convertHba1cMmolMolToPercent } from "@/domain/scoring/markers";
+import { convertHba1cMmolMolToPercent, vo2FromFriendTreadmill } from "@/domain/scoring/markers";
 
 export type ManualMeasurementInput =
-  | { marker: "vo2_max"; value: string; unit: "ml/kg/min" }
+  | { marker: "vo2_max"; value?: string; treadmill?: { speed: string; speedUnit: "km/h" | "mph"; gradePercent: string }; unit: "ml/kg/min" }
   | { marker: "waist_circumference"; value: string; unit: "cm" | "in" }
   | { marker: "hba1c"; value: string; unit: "%" | "mmol/mol" }
   | { marker: "blood_pressure"; systolic: string; diastolic: string; unit: "mmHg" }
@@ -28,7 +28,10 @@ function outside(value: Decimal, minimum: Decimal.Value, maximum: Decimal.Value)
 
 export function normalizeManualMeasurement(input: ManualMeasurementInput): NormalizedManualMeasurement {
   if (input.marker === "vo2_max") {
-    const value = positive(input.value, "VO2 max");
+    if ((input.value === undefined) === (input.treadmill === undefined)) throw new RangeError("VO2 max needs either a value or treadmill inputs");
+    const value = input.treadmill
+      ? new Decimal(vo2FromFriendTreadmill(input.treadmill.speed, input.treadmill.speedUnit, input.treadmill.gradePercent))
+      : positive(input.value!, "VO2 max");
     return {
       marker: input.marker,
       normalizedPayload: { value: canonical(value) },
