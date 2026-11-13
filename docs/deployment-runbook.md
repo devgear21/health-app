@@ -12,6 +12,16 @@ GROUP_NAME="Friends" OWNER_NAME="Your name" OWNER_EMAIL=you@example.com OWNER_PA
 
 The owner gets every role, signs in, completes the welcome steps like any participant, and invites friends from Admin → Members. The script refuses to run if a group already exists.
 
+## Running it on your own PC
+
+For a private group run from one PC: Docker Desktop running (`docker compose up -d` starts Postgres and Mailpit), a gitignored `.env.local` with the real-data settings (database `health_app_local`, kept apart from the test database), then:
+
+```
+pnpm local
+```
+
+It migrates, builds when the code has changed (`pnpm local --rebuild` forces it), and serves the app plus the job worker on `PORT` (3001). Emails, including invitations, land in Mailpit at http://localhost:8025; copy the link from there to the person you invited. To share outside this PC, point an ngrok tunnel at the port, set `APP_BASE_URL` and `BETTER_AUTH_URL` to the https ngrok address, and restart; everyone, including you, then uses that address.
+
 ## Launch-gate audit
 
 Run `pnpm launch:audit` with the exact deployment environment before enabling real-person intake or official competition. The command emits only bounded gate names and statuses and exits non-zero unless every gate for both phases is verified. A green dry run with invented values is a software test, not approval evidence.
