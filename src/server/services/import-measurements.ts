@@ -10,6 +10,8 @@ import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
 import { auditEvents, consentEvents, importBatches, importRows, measurements, participants } from "@/server/db/schema";
 
+import { largeChangeFlags } from "./previous-reading";
+
 type RowErrorCode = "participant_not_found" | "inactive_participant" | "consent_required" | "idempotency_conflict" | "persistence_error";
 
 function canonicalJson(value: unknown): string {
@@ -88,6 +90,7 @@ export async function importStructuredMeasurements(actorId: string, input: {
         const normalized = normalizeManualMeasurement(row.input.measurement);
         const hash = payloadHash({ participantId: participant.id, ...row.input });
         const idempotencyKey = `structured_csv:${participant.id}:${row.sourceEventId}`;
+        const flags = [...normalized.flags, ...await largeChangeFlags(tx, { participantId: participant.id, marker: normalized.marker, capturedAt: new Date(row.input.capturedAt), normalizedPayload: normalized.normalizedPayload })];
         const [measurement] = await tx.insert(measurements).values({
           groupId: input.groupId,
           participantId: participant.id,
@@ -99,7 +102,7 @@ export async function importStructuredMeasurements(actorId: string, input: {
           originalUnit: row.input.measurement.unit,
           normalizedPayload: normalized.normalizedPayload,
           normalizationVersion: "structured-csv-v1",
-          intakeFlags: normalized.flags,
+          intakeFlags: flags,
           capturedAt: new Date(row.input.capturedAt),
           sourceTimeZone: row.input.sourceTimeZone,
           method: row.input.method,
@@ -123,7 +126,7 @@ export async function importStructuredMeasurements(actorId: string, input: {
           revision: 1,
           reason: "structured_csv_v1",
           correlationId: input.correlationId,
-          metadata: { groupId: input.groupId, participantId: participant.id, batchId: createdBatch.id, line: row.line, source: "structured_csv", provenance: "verified_import", intakeFlags: normalized.flags },
+          metadata: { groupId: input.groupId, participantId: participant.id, batchId: createdBatch.id, line: row.line, source: "structured_csv", provenance: "verified_import", intakeFlags: flags },
         });
         return { id: measurement.id, replay: false as const };
       });

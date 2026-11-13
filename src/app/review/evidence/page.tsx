@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { reviewState } from "@/domain/evidence/review-policy";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -80,7 +81,7 @@ export default async function EvidenceReviewPage() {
         intakeFlags: Array.isArray(row.intakeFlags) ? row.intakeFlags.map(String) : [],
         capturedAt: row.capturedAt.toISOString(),
         submittedAt: row.submittedAt.toISOString(),
-        currentDecision: history[0]?.decision ?? "provisional",
+        currentDecision: reviewState({ latestDecision: history[0]?.decision ?? null, flags: Array.isArray(row.intakeFlags) ? row.intakeFlags.map(String) : [] }),
         files: fileRows.filter((file) => file.measurementId === row.id).map((file) => ({
           id: file.id, fileName: file.fileName, mediaType: file.mediaType, byteSize: file.byteSize,
         })),

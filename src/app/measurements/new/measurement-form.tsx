@@ -11,6 +11,7 @@ export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }
   const [method, setMethod] = useState<string>(acceptedMethods.vo2_max[0]);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
+  const [flagged, setFlagged] = useState(false);
   const [message, setMessage] = useState("");
 
   function chooseMarker(next: Marker) { setMarker(next); setMethod(acceptedMethods[next][0]); setMessage(""); }
@@ -21,6 +22,7 @@ export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }
     let entries: Submission[];
     try { entries = submissions(new FormData(event.currentTarget), marker); } catch { setMessage("Check the dates and times."); return; }
     setPending(true);
+    let anyFlagged = false;
     for (const entry of entries) {
       const response = await fetch("/api/measurements", {
         method: "POST",
@@ -33,12 +35,15 @@ export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }
         setMessage(body.error === "consent_required" ? "Health-data consent is required." : "That couldn't be saved. Check each value and try again.");
         return;
       }
+      const body = await response.json().catch(() => ({})) as { status?: string };
+      if (body.status === "needs_review") anyFlagged = true;
     }
     setPending(false);
+    setFlagged(anyFlagged);
     setSaved(entries.length);
   }
 
-  if (saved !== null) return <div className="success-panel" role="status"><h2>{saved === 1 ? "Reading saved" : `${saved} readings saved`}</h2><p>Your original values and units are kept exactly as entered.</p><button className="button primary" onClick={() => setSaved(null)} type="button">Add another</button></div>;
+  if (saved !== null) return <div className="success-panel" role="status"><h2>{saved === 1 ? "Reading saved" : `${saved} readings saved`}</h2><p>{flagged ? "One or more values looked unusual, so a reviewer will check them before they count." : "It counts towards your score from the next update."}</p><button className="button primary" onClick={() => setSaved(null)} type="button">Add another</button></div>;
 
   const methods: readonly string[] = acceptedMethods[marker];
   return (

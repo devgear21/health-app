@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { latestConsentDecisions } from "@/domain/profiles/consent";
 import { canSelfDeclareScoringProfile } from "@/domain/profiles/scoring-attributes";
+import { reviewState } from "@/domain/evidence/review-policy";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups, measurements, memberships, participants, publications, scoreSnapshots, scoringProfiles, seasons } from "@/server/db/schema";
@@ -71,6 +72,7 @@ export default async function ProfileSettingsPage() {
       originalUnit: measurements.originalUnit,
       capturedAt: measurements.capturedAt,
       source: measurements.source,
+      intakeFlags: measurements.intakeFlags,
     }).from(measurements).where(eq(measurements.participantId, profile.id))
       .orderBy(desc(measurements.capturedAt)).limit(8),
     db.select({ measurementId: evidenceReviews.measurementId, decision: evidenceReviews.decision })
@@ -127,7 +129,7 @@ export default async function ProfileSettingsPage() {
       value: displayValue(row.originalPayload, row.originalUnit),
       source: row.source,
       capturedAt: row.capturedAt.toISOString(),
-      status: superseded.has(row.id) ? "superseded" : latestReviews.get(row.id) ?? "provisional",
+      status: superseded.has(row.id) ? "superseded" : reviewState({ latestDecision: latestReviews.get(row.id) ?? null, flags: Array.isArray(row.intakeFlags) ? row.intakeFlags.map(String) : [] }).replaceAll("_", " "),
     }))}
     evidenceFiles={fileRows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }))}
     deletionRequest={deletionRows[0] ? { ...deletionRows[0], createdAt: deletionRows[0].createdAt.toISOString(), resolvedAt: deletionRows[0].resolvedAt?.toISOString() ?? null } : null}

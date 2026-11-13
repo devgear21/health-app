@@ -29,7 +29,7 @@ export function EvidenceQueue(props: { groupId: string; groupName: string; initi
   const [filter, setFilter] = useState<"pending" | "all">("pending");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [message, setMessage] = useState("Decisions are append-only and require a reason.");
-  const visible = useMemo(() => filter === "all" ? items : items.filter((item) => item.currentDecision === "provisional"), [filter, items]);
+  const visible = useMemo(() => filter === "all" ? items : items.filter((item) => item.currentDecision === "needs_review"), [filter, items]);
 
   async function review(event: FormEvent<HTMLFormElement>, measurementId: string) {
     event.preventDefault();
@@ -60,7 +60,7 @@ export function EvidenceQueue(props: { groupId: string; groupName: string; initi
   }
 
   return <main className="admin-shell">
-    <header className="admin-header"><div><p className="eyebrow">Evidence review</p><h1>{props.groupName}</h1></div><div className="filter-switch" role="group" aria-label="Queue filter"><button className={`button ${filter === "pending" ? "primary" : "ghost"}`} onClick={() => setFilter("pending")}>Pending</button><button className={`button ${filter === "all" ? "primary" : "ghost"}`} onClick={() => setFilter("all")}>All</button></div></header>
+    <header className="admin-header"><div><p className="eyebrow">Evidence review</p><h1>{props.groupName}</h1></div><div className="filter-switch" role="group" aria-label="Queue filter"><button className={`button ${filter === "pending" ? "primary" : "ghost"}`} onClick={() => setFilter("pending")}>Flagged</button><button className={`button ${filter === "all" ? "primary" : "ghost"}`} onClick={() => setFilter("all")}>All</button></div></header>
     <p className="notice" aria-live="polite">{message}</p>
     <div className="review-list">
       {visible.map((item) => <article className="panel review-card" key={item.id}>
