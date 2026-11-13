@@ -1,6 +1,16 @@
 # Deployment and recovery runbook
 
-This runbook does not authorize real-person intake or official competition mode. Those remain blocked until the policy register, jurisdiction, privacy, security and operational approvals are recorded.
+For this private friends-only competition the owner self-attests the launch gates (docs/adr/0002); `docs/policy-register.md` lists the basis for each flag and when to set it.
+
+## First owner
+
+On a fresh real-data database, after migrations, create the group and the owner's account once:
+
+```
+GROUP_NAME="Friends" OWNER_NAME="Your name" OWNER_EMAIL=you@example.com OWNER_PASSWORD='at-least-12-chars' pnpm owner:bootstrap
+```
+
+The owner gets every role, signs in, completes the welcome steps like any participant, and invites friends from Admin → Members. The script refuses to run if a group already exists.
 
 ## Launch-gate audit
 
