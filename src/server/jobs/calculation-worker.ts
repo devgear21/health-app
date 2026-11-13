@@ -8,6 +8,7 @@ import { scoringRulesInput } from "@/contracts/seasons";
 import { calculateParticipant, type CalculationMeasurement } from "@/domain/calculation/participant";
 import { deriveBadgeAwards } from "@/domain/engagement/badges";
 import type { ScoringConfig } from "@/domain/policies/config";
+import { ageBandOn } from "@/domain/profiles/scoring-attributes";
 import { rankCompetition } from "@/domain/scoring/ranking";
 import { db } from "@/server/db";
 import { auditEvents, badgeAwards, calculationRuns, jobs, scoreSnapshots } from "@/server/db/schema";
@@ -22,7 +23,7 @@ type RunRow = {
   baseline_starts_on: string; baseline_ends_on: string; endpoint_starts_on: string; endpoint_ends_on: string;
   rules: unknown;
 };
-type ParticipantRow = { participant_id: string; profile_version: number | null; age_band: string | null; reference_category: string | null; verified_height_cm: string | null };
+type ParticipantRow = { participant_id: string; profile_version: number | null; age_band: string | null; date_of_birth: string | null; reference_category: string | null; verified_height_cm: string | null };
 type MeasurementRow = {
   id: string; participant_id: string; marker: string; captured_at: Date | string; created_at: Date | string;
   normalized_payload: Record<string, unknown>; original_payload: Record<string, unknown>; original_unit: string;
@@ -75,15 +76,17 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
   if (run.mode === "official") throw new Error("official_calculation_disabled");
   await db.update(calculationRuns).set({ state: "running" }).where(and(eq(calculationRuns.id, run.id), eq(calculationRuns.state, "pending")));
 
+  // The scoring profile in effect when the baseline window closes, so participants who join during that window can still be ranked.
+  const profileAt = new Date(`${dayAfter(run.baseline_ends_on)}T00:00:00Z`);
   const participantResult = await db.execute<ParticipantRow>(sql`
-    select p.id participant_id, sp.version profile_version, sp.age_band, sp.reference_category, sp.verified_height_cm
+    select p.id participant_id, sp.version profile_version, sp.age_band, sp.date_of_birth, sp.reference_category, sp.verified_height_cm
     from participants p
     left join lateral (
-      select version, age_band, reference_category, verified_height_cm
+      select version, age_band, date_of_birth, reference_category, verified_height_cm
       from scoring_profiles
       where participant_id = p.id
-        and effective_from <= ${new Date(`${run.baseline_starts_on}T00:00:00Z`)}
-        and (effective_to is null or effective_to > ${new Date(`${run.baseline_starts_on}T00:00:00Z`)})
+        and effective_from <= ${profileAt}
+        and (effective_to is null or effective_to > ${profileAt})
       order by effective_from desc, version desc limit 1
     ) sp on true
     where p.group_id = ${run.group_id}::uuid and p.participation_status = 'active'
@@ -115,7 +118,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
   const calculations = participantResult.rows.map((participant) => {
     const validCategory = participant.reference_category === "Male" || participant.reference_category === "Female";
     const profile = participant.profile_version !== null && participant.age_band && validCategory && participant.verified_height_cm ? {
-      profileVersion: String(participant.profile_version), ageBand: participant.age_band,
+      profileVersion: String(participant.profile_version), ageBand: participant.date_of_birth ? ageBandOn(String(participant.date_of_birth).slice(0, 10), run.baseline_starts_on) : participant.age_band,
       referenceCategory: participant.reference_category as "Male" | "Female", verifiedHeightCm: participant.verified_height_cm,
       heightVersion: String(participant.profile_version), referenceVersion: run.reference_version,
     } : null;
