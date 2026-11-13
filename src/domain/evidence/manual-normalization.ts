@@ -7,6 +7,7 @@ export type ManualMeasurementInput =
   | { marker: "hba1c"; value: string; unit: "%" | "mmol/mol" }
   | { marker: "blood_pressure"; systolic: string; diastolic: string; unit: "mmHg" }
   | { marker: "body_fat"; value: string; unit: "%" }
+  | { marker: "body_weight"; value: string; unit: "kg" | "lb" }
   | { marker: "sleep"; duration: string; unit: "minutes" | "hours" };
 
 export type NormalizedManualMeasurement = {
@@ -80,6 +81,16 @@ export function normalizeManualMeasurement(input: ManualMeasurementInput): Norma
       normalizedPayload: { value: canonical(value) },
       normalizedUnit: "%",
       flags: outside(value, 1, 75) ? ["value_outside_plausible_range"] : [],
+    };
+  }
+  if (input.marker === "body_weight") {
+    const source = positive(input.value, "Body weight");
+    const value = input.unit === "lb" ? source.times("0.45359237") : source;
+    return {
+      marker: input.marker,
+      normalizedPayload: { value: canonical(value) },
+      normalizedUnit: "kg",
+      flags: outside(value, 25, 350) ? ["value_outside_plausible_range"] : [],
     };
   }
   const source = positive(input.duration, "Sleep duration");

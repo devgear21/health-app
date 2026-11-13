@@ -7,6 +7,7 @@ const measurement = z.discriminatedUnion("marker", [
   z.object({ marker: z.literal("hba1c"), value: decimal, unit: z.enum(["%", "mmol/mol"]), labContext: z.object({ withinLabRange: z.boolean(), reliable: z.boolean(), knownDiabetes: z.boolean().optional(), pregnant: z.boolean().optional() }).optional() }),
   z.object({ marker: z.literal("blood_pressure"), systolic: decimal, diastolic: decimal, unit: z.literal("mmHg") }),
   z.object({ marker: z.literal("body_fat"), value: decimal, unit: z.literal("%"), conditionKey: z.string().trim().min(1).max(100).optional() }),
+  z.object({ marker: z.literal("body_weight"), value: decimal, unit: z.enum(["kg", "lb"]) }),
   z.object({ marker: z.literal("sleep"), duration: decimal, unit: z.enum(["minutes", "hours"]), sleepDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), onsetMinute: z.number().int().min(0).max(1439).optional(), wakeMinute: z.number().int().min(0).max(1439).optional(), timezoneOffsetMinutes: z.number().int().min(-840).max(840).optional(), shiftWork: z.boolean().optional() }),
 ]);
 

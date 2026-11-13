@@ -7,6 +7,7 @@ export const markerOptions = [
   ["blood_pressure", "Blood pressure"],
   ["body_fat", "Body fat"],
   ["sleep", "Sleep"],
+  ["body_weight", "Body weight (not scored)"],
 ] as const;
 
 export type Marker = (typeof markerOptions)[number][0];
@@ -19,6 +20,7 @@ export const guidance: Record<Marker, string> = {
   blood_pressure: "Sit quietly for 5 minutes, then take two readings a minute apart. Do this on 4 days in a row (day 1 is practice and isn't counted).",
   body_fat: "Use the same method, device and time of day every time. At least 3 readings in each window.",
   sleep: "Log at least 10 nights within 2 weeks. Use the times your wearable shows, or your best estimate.",
+  body_weight: "Shown on your profile to track trends. It doesn't affect your score.",
 };
 
 export const nowLocal = () => { const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset()); return now.toISOString().slice(0, 16); };
@@ -55,6 +57,7 @@ export function submissions(form: FormData, marker: Marker): Submission[] {
     // Readings a minute apart get distinct capture times so neither replaces the other.
     return readings.map(([systolic, diastolic], index) => ({ measurement: { marker, systolic: text(form, systolic!), diastolic: text(form, diastolic!), unit: "mmHg" }, capturedAt: new Date(Date.parse(capturedAt) + index * 60_000).toISOString(), method, deviceModel }));
   }
+  if (marker === "body_weight") return [{ measurement: { marker, value: text(form, "value"), unit: text(form, "unit") }, capturedAt, method, deviceModel }];
   return [{ measurement: { marker, value: text(form, "value"), unit: "%", conditionKey: text(form, "conditionKey") }, capturedAt, method, deviceModel }];
 }
 

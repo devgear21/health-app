@@ -32,7 +32,7 @@ export const structuredImportRow = z.object({
   source_event_id: z.string().trim().min(1).max(200),
   captured_at: z.string().datetime({ offset: true }),
   source_time_zone: timeZone,
-  marker: z.enum(["vo2_max", "waist_circumference", "hba1c", "blood_pressure", "body_fat", "sleep"]),
+  marker: z.enum(["vo2_max", "waist_circumference", "hba1c", "blood_pressure", "body_fat", "body_weight", "sleep"]),
   value: z.string().trim(),
   unit: z.string().trim(),
   systolic: z.string().trim(),

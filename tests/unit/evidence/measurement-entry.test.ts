@@ -62,3 +62,15 @@ describe("sleep duration from bedtime and wake time", () => {
     expect(() => sleepHoursBetween(420, 420)).toThrow(RangeError);
   });
 });
+
+describe("body weight", () => {
+  it("is stored in kilograms, converting from pounds, and keeps the original", () => {
+    expect(normalizeManualMeasurement({ marker: "body_weight", value: "72.4", unit: "kg" }))
+      .toEqual({ marker: "body_weight", normalizedPayload: { value: "72.4" }, normalizedUnit: "kg", flags: [] });
+    expect(normalizeManualMeasurement({ marker: "body_weight", value: "160", unit: "lb" }).normalizedPayload).toEqual({ value: "72.5747792" });
+  });
+
+  it("flags implausible values without rejecting them", () => {
+    expect(normalizeManualMeasurement({ marker: "body_weight", value: "900", unit: "kg" }).flags).toEqual(["value_outside_plausible_range"]);
+  });
+});

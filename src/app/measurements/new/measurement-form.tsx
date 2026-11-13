@@ -43,7 +43,7 @@ export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }
     setSaved(entries.length);
   }
 
-  if (saved !== null) return <div className="success-panel" role="status"><h2>{saved === 1 ? "Reading saved" : `${saved} readings saved`}</h2><p>{flagged ? "One or more values looked unusual, so a reviewer will check them before they count." : "It counts towards your score from the next update."}</p><button className="button primary" onClick={() => setSaved(null)} type="button">Add another</button></div>;
+  if (saved !== null) return <div className="success-panel" role="status"><h2>{saved === 1 ? "Reading saved" : `${saved} readings saved`}</h2><p>{flagged ? "One or more values looked unusual, so a reviewer will check them before they count." : marker === "body_weight" ? "It's on your profile. Weight doesn't affect your score." : "It counts towards your score from the next update."}</p><button className="button primary" onClick={() => setSaved(null)} type="button">Add another</button></div>;
 
   const methods: readonly string[] = acceptedMethods[marker];
   return (
@@ -107,6 +107,11 @@ export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }
         <label>Body fat (%)<input name="value" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
         <label>When did you measure?<select name="conditionKey">{bodyFatConditions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
       </>}
+
+      {marker === "body_weight" && <div className="field-pair">
+        <label>Weight<input name="value" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
+        <label>Unit<select name="unit"><option value="kg">kg</option><option value="lb">lb</option></select></label>
+      </div>}
 
       {marker === "sleep" ? <>
         <label>Date you woke up<input name="wakeDate" type="date" required defaultValue={nowLocal().slice(0, 10)} /></label>
