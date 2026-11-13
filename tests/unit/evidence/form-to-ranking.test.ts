@@ -25,6 +25,7 @@ function windowEntries(start: string, improved: boolean): Array<[Marker, FormDat
   ];
   for (let offset = 0; offset < 4; offset++) entries.push(["blood_pressure", form({ method: "Upper-arm cuff", systolic: "128", diastolic: "82", systolic2: "126", diastolic2: "80", capturedAt: `${day(start, offset)}T12:00` })]);
   for (let offset = 0; offset < 3; offset++) entries.push(["body_fat", form({ method: "BIA / smart scale", value: improved ? "26" : "28", conditionKey: "morning_fasted", capturedAt: `${day(start, offset)}T12:00` })]);
+  entries.push(["body_weight", form({ method: "Scale", value: improved ? "150" : "160", unit: "lb", capturedAt: `${day(start, 1)}T12:00` })]);
   for (let offset = 1; offset <= 10; offset++) entries.push(["sleep", form({ method: "Wearable", wakeDate: day(start, offset), asleepAt: "23:15", wokeAt: "07:00" })]);
   return entries;
 }
@@ -42,7 +43,7 @@ function toCalculationMeasurements(entries: Array<[Marker, FormData]>): Calculat
 }
 
 describe("measurement form to ranked score", () => {
-  it("produces an eligible six-marker score with consistency-weighted sleep", () => {
+  it("produces an eligible six-marker score with consistency-weighted sleep, ignoring body weight", () => {
     const rules = { ...draftRules, evidencePolicy: { ...draftRules.evidencePolicy, sleepMode: "combined" as const } };
     const config: ScoringConfig = { version: "form-test", state: "frozen", approvalsComplete: false, ...rules };
     const measurements = toCalculationMeasurements([...windowEntries("2027-01-01", false), ...windowEntries("2027-03-18", true)]);
@@ -57,5 +58,6 @@ describe("measurement form to ranked score", () => {
     expect(trace.status).toBe("eligible");
     expect(Object.keys(trace.markers).sort()).toEqual(["blood_pressure", "body_fat", "hba1c", "sleep", "vo2", "waist_height"]);
     expect(Number(trace.improvementScore)).toBeGreaterThan(0);
+    expect(measurements.filter((reading) => reading.marker === "body_weight")).toHaveLength(2);
   });
 });

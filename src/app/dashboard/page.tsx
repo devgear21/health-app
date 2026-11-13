@@ -14,7 +14,7 @@ import { badgeAwards, calculationRuns, consentEvents, groups, measurements, memb
 
 const markerKeys=["vo2","waist_height","hba1c","blood_pressure","body_fat","sleep"] as const;
 const markerLabels:Record<string,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",blood_pressure:"Blood pressure",body_fat:"Body fat",sleep:"Sleep"};
-const units:Record<string,string>={vo2_max:"ml/kg/min",waist_circumference:"cm",hba1c:"%",blood_pressure:"mmHg",body_fat:"%",sleep:"hours"};
+const units:Record<string,string>={vo2_max:"ml/kg/min",waist_circumference:"cm",hba1c:"%",blood_pressure:"mmHg",body_fat:"%",sleep:"hours",body_weight:"kg"};
 type MarkerTrace={currentScore?:unknown;rawChange?:unknown;weightedHealth?:unknown;currentSelectedIds?:unknown};
 type Evidence={selectedIds?:unknown;score?:unknown;eligibility?:unknown;reasons?:unknown};
 

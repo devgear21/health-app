@@ -87,6 +87,8 @@ function measurementFor(row: StructuredImportRow): z.input<typeof submitMeasurem
       return { marker: row.marker, value: row.value, unit: row.unit as "%" | "mmol/mol" };
     case "body_fat":
       return { marker: row.marker, value: row.value, unit: "%" };
+    case "body_weight":
+      return { marker: row.marker, value: row.value, unit: row.unit as "kg" | "lb" };
   }
 }
 
