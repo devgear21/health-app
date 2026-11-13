@@ -14,6 +14,7 @@ import { ageBandOn } from "@/domain/profiles/scoring-attributes";
 import { rankCompetition } from "@/domain/scoring/ranking";
 import { db } from "@/server/db";
 import { auditEvents, badgeAwards, calculationRuns, jobs, scoreSnapshots } from "@/server/db/schema";
+import { env } from "@/server/env";
 
 const MAX_ATTEMPTS = 5;
 const LEASE_MS = 5 * 60_000;
@@ -76,7 +77,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
   if (!run) throw new Error("calculation_run_not_found");
   if (run.state === "completed") return;
   const rules = scoringRulesInput.parse(run.rules);
-  if (run.mode === "official") throw new Error("official_calculation_disabled");
+  if (run.mode === "official" && !env.OFFICIAL_ACTIVATION_ENABLED) throw new Error("official_calculation_disabled");
   await db.update(calculationRuns).set({ state: "running" }).where(and(eq(calculationRuns.id, run.id), eq(calculationRuns.state, "pending")));
 
   // The scoring profile in effect when the baseline window closes, so participants who join during that window can still be ranked.
