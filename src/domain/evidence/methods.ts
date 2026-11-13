@@ -8,6 +8,7 @@ export const acceptedMethods = {
   blood_pressure: ["Upper-arm cuff", "Wrist cuff", "Clinic reading"],
   body_fat: ["DEXA", "BIA / smart scale", "Skinfold calipers", "Other approved method"],
   sleep: ["Wearable", "Sleep diary"],
+  body_weight: ["Scale"],
 } as const;
 
 // A single laboratory or treadmill test is enough; wearable estimates need several readings to smooth out noise.

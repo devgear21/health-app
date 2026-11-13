@@ -1,4 +1,5 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, notExists } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -12,6 +13,8 @@ import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups
 import { env } from "@/server/env";
 
 import { ProfileSettings } from "./profile-settings";
+
+const successor = alias(measurements, "successor");
 
 export default async function ProfileSettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -48,6 +51,9 @@ export default async function ProfileSettingsPage() {
     );
   }
 
+  const [latestWeight] = await db.select({ originalPayload: measurements.originalPayload, originalUnit: measurements.originalUnit, capturedAt: measurements.capturedAt })
+    .from(measurements).where(and(eq(measurements.participantId, profile.id), eq(measurements.marker, "body_weight"), notExists(db.select({ id: successor.id }).from(successor).where(eq(successor.supersedesId, measurements.id)))))
+    .orderBy(desc(measurements.capturedAt)).limit(1);
   const [events, currentScoringProfile, measurementRows, reviewRows, correctionRows, fileRows, seasonRows, deletionRows] = await Promise.all([
     db.select({
       purpose: consentEvents.purpose,
@@ -118,6 +124,7 @@ export default async function ProfileSettingsPage() {
     initialDecisions={decisions}
     noticeVersion={env.PRIVACY_NOTICE_VERSION}
     canEditScoring={canEditScoring}
+    currentWeight={latestWeight ? { value: displayValue(latestWeight.originalPayload, latestWeight.originalUnit), capturedAt: latestWeight.capturedAt.toISOString() } : null}
     scoringProfile={scoring ? {
       ...scoring,
       effectiveFrom: scoring.effectiveFrom.toISOString(),

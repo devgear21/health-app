@@ -35,6 +35,7 @@ export function ProfileSettings(props: {
   initialDecisions: Partial<Record<ConsentPurpose, ConsentDecision>>;
   noticeVersion: string;
   canEditScoring: boolean;
+  currentWeight: null | { value: string; capturedAt: string };
   scoringProfile: null | {
     version: number;
     ageBand: string;
@@ -167,6 +168,7 @@ export function ProfileSettings(props: {
           <p className="eyebrow">Identity</p>
           <h2 id="profile-heading">Your profile</h2>
           <p className="quiet">Signed in as {props.email}</p>
+          <p className="quiet">Current weight: {props.currentWeight ? <><strong>{props.currentWeight.value}</strong> · {new Date(props.currentWeight.capturedAt).toLocaleDateString()}</> : <Link href="/measurements/new">not recorded yet</Link>} <small>(not part of your score)</small></p>
           <div className="photo-setting"><div className="profile-photo">{hasPhoto?<Image key={photoRevision} src={`/api/participants/${props.participantId}/photo?v=${photoRevision}`} alt={`${profile.alias}'s profile`} width={88} height={88} unoptimized/>:<span aria-hidden="true">{profile.alias.slice(0,2).toUpperCase()}</span>}</div><form onSubmit={uploadPhoto}><label>Optional profile photo<input name="file" type="file" accept="image/jpeg,image/png" required/></label><div className="evidence-actions"><button className="button ghost" disabled={pending==="photo"} type="submit">{pending==="photo"?"Saving…":"Upload photo"}</button>{hasPhoto&&<button className="text-button danger" disabled={pending==="photo"} onClick={removePhoto} type="button">Remove</button>}</div><small>JPEG or PNG, up to 2 MB. Visible only to active members of this group.</small></form></div>
           <form className="form-stack" onSubmit={saveProfile}>
             <label>Display alias<input value={profile.alias} maxLength={80} required onChange={(event) => setProfile({ ...profile, alias: event.target.value })} /></label>
