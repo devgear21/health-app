@@ -56,4 +56,13 @@ describe("participant evidence calculation", () => {
     const result = calculateParticipant({ participantId: "p1", config: config("vo2"), referenceVersion: "synthetic-ref-v1", profile, evidencePolicy, healthyBands: { vo2: { minimum: "70" } }, measurements, ...windows });
     expect(result.trace.reasons).toContain("vo2:vo2_evidence_missing");
   });
+
+  it("scores none of a participant's evidence once they have withdrawn health-data consent", () => {
+    const measurements = ["2027-01-02", "2027-01-06", "2027-01-10", "2027-03-02", "2027-03-06", "2027-03-10"].map((date, index) =>
+      reading({ id: `r${index}`, marker: "vo2_max", capturedAt: `${date}T08:00:00Z`, normalizedPayload: { value: "40" } }));
+    const result = calculateParticipant({ participantId: "p1", config: config("vo2"), referenceVersion: "synthetic-ref-v1", profile, evidencePolicy, healthyBands: { vo2: { minimum: "70" } }, measurements, healthDataWithdrawn: true, ...windows });
+    expect(result.trace).toMatchObject({ status: "provisional", reasons: ["health_data_consent_withdrawn"], healthScore: null, overallScore: null });
+    expect(result.baseline).toEqual({});
+    expect(result.current).toEqual({});
+  });
 });

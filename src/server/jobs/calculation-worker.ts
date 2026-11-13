@@ -9,6 +9,7 @@ import { calculateParticipant, type CalculationMeasurement } from "@/domain/calc
 import { deriveBadgeAwards } from "@/domain/engagement/badges";
 import { countsTowardScore } from "@/domain/evidence/review-policy";
 import type { ScoringConfig } from "@/domain/policies/config";
+import { healthDataWithdrawnAt, type ConsentDecision, type ConsentPurpose } from "@/domain/profiles/consent";
 import { ageBandOn } from "@/domain/profiles/scoring-attributes";
 import { rankCompetition } from "@/domain/scoring/ranking";
 import { db } from "@/server/db";
@@ -30,6 +31,7 @@ type MeasurementRow = {
   normalized_payload: Record<string, unknown>; original_payload: Record<string, unknown>; original_unit: string;
   method: string; device_model: string | null; source_time_zone: string | null; intake_flags: unknown; decision: string | null; superseded: boolean;
 };
+type ConsentRow = { participant_id: string; purpose: ConsentPurpose; decision: ConsentDecision; occurred_at: Date | string };
 type PreviousScoreRow = { participant_id:string; overall_score:string };
 
 // Raw `db.execute` rows can carry timestamps as text rather than Date, depending on the driver's type parsers.
@@ -107,6 +109,11 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
       and m.created_at <= ${run.cutoff_at} and m.captured_at <= ${run.cutoff_at}
     order by m.participant_id, m.captured_at, m.id
   `);
+  const consentResult = await db.execute<ConsentRow>(sql`
+    select ce.participant_id, ce.purpose, ce.decision, ce.occurred_at
+    from consent_events ce join participants p on p.id = ce.participant_id
+    where p.group_id = ${run.group_id}::uuid and ce.purpose = 'health_data_processing' and ce.occurred_at <= ${run.cutoff_at}
+  `);
   const previousScoreResult = await db.execute<PreviousScoreRow>(sql`
     select ss.participant_id, ss.overall_score
     from score_snapshots ss join calculation_runs prior on prior.id = ss.run_id
@@ -134,6 +141,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
       participantId: participant.participant_id, config, referenceVersion: run.reference_version, profile,
       evidencePolicy: rules.evidencePolicy, healthyBands: rules.healthyBands,
       measurements,
+      healthDataWithdrawn: healthDataWithdrawnAt(consentResult.rows.filter((event) => event.participant_id === participant.participant_id).map((event) => ({ purpose: event.purpose, decision: event.decision, occurredAt: new Date(event.occurred_at) })), new Date(run.cutoff_at)),
       baselineWindow: { start: `${run.baseline_starts_on}T00:00:00Z`, endExclusive: `${dayAfter(run.baseline_ends_on)}T00:00:00Z` },
       currentWindow: { start: `${run.endpoint_starts_on}T00:00:00Z`, endExclusive: `${dayAfter(run.endpoint_ends_on)}T00:00:00Z` },
     });

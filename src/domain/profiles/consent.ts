@@ -13,3 +13,9 @@ export function latestConsentDecisions(events: readonly {
   }
   return Object.fromEntries([...latest].map(([purpose, event]) => [purpose, event.decision]));
 }
+
+// Withdrawing health-data consent stops all scoring of that participant's evidence, including readings submitted before it.
+export function healthDataWithdrawnAt(events: Parameters<typeof latestConsentDecisions>[0], cutoff: Date): boolean {
+  const known = events.filter((event) => event.occurredAt.getTime() <= cutoff.getTime());
+  return latestConsentDecisions(known).health_data_processing === "withdrawn";
+}
