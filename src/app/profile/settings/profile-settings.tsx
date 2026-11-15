@@ -22,7 +22,7 @@ const consentCopy: Record<ConsentPurpose, { title: string; description: string }
   },
   evidence_files: {
     title: "Evidence files",
-    description: "Allow supporting files to be stored privately and reviewed by authorized reviewers.",
+    description: "Let me upload lab or medical reports. Only reviewers can open them.",
   },
 };
 
@@ -178,7 +178,7 @@ export function ProfileSettings(props: {
               {([
                 ["score_rank", "Score and rank", "The minimum view: alias, overall score, and rank."],
                 ["marker_scores", "Marker scores", "Also share individual marker scores, without source measurements."],
-                ["approved_measurements", "Approved measurements", "Also share measurements that passed evidence review."],
+                ["approved_measurements", "Approved measurements", "Also share the readings behind your score (never body weight)."],
               ] as const).map(([value, title, description]) => (
                 <label className="choice-card" key={value}>
                   <input type="radio" name="privacyPreset" value={value} checked={profile.privacyPreset === value} onChange={() => setProfile({ ...profile, privacyPreset: value })} />
@@ -214,16 +214,15 @@ export function ProfileSettings(props: {
           {props.seasonStatus ? <>
             <dl className="detail-list">
               <div><dt>Season</dt><dd>{props.seasonStatus.name}</dd></div>
-              <div><dt>Mode</dt><dd>{props.seasonStatus.mode.replaceAll("_", " ")}</dd></div>
-              <div><dt>Lifecycle</dt><dd>{props.seasonStatus.state.replaceAll("_", " ")}</dd></div>
-              <div><dt>Dates</dt><dd>{props.seasonStatus.startsOn}–{props.seasonStatus.endsOn}</dd></div>
-              <div><dt>Published result</dt><dd>{props.seasonStatus.eligibility?.replaceAll("_", " ") ?? "not published"}</dd></div>
+              {props.seasonStatus.mode === "simulation" && <div><dt>Type</dt><dd>Practice season: results don&apos;t count</dd></div>}
+              <div><dt>Dates</dt><dd>{props.seasonStatus.startsOn}–{props.seasonStatus.endsOn}{props.seasonStatus.state === "ended" ? " (ended)" : ""}</dd></div>
+              <div><dt>You</dt><dd>{props.seasonStatus.eligibility === "eligible" ? "On the board" : props.seasonStatus.eligibility ? "Not on the board yet" : "No update yet"}</dd></div>
             </dl>
             <div className="evidence-actions">
               <Link className="button primary" href="/dashboard">My score</Link>
               <Link className="button ghost" href="/leaderboard">Leaderboard</Link>
             </div>
-          </> : <div className="empty-state"><strong>No season configured</strong><p>Your profile and evidence remain available while the group prepares its next season.</p></div>}
+          </> : <div className="empty-state"><strong>No season yet</strong><p>Your profile and readings stay saved while the group sets up its next season.</p></div>}
         </section>
 
         <section className="panel consent-panel" aria-labelledby="consent-heading">
@@ -245,8 +244,8 @@ export function ProfileSettings(props: {
         </section>
 
         <section className="panel evidence-panel" aria-labelledby="evidence-heading">
-          <div className="section-heading"><div><p className="eyebrow">Private evidence</p><h2 id="evidence-heading">Recent evidence</h2></div><div className="evidence-actions"><Link className="button ghost" href="/evidence-files/new">Upload report</Link><Link className="button primary" href="/measurements/new">Add measurement</Link></div></div>
-          <p>Manual entries are self-reported and provisional unless a later evidence decision says otherwise.</p>
+          <div className="section-heading"><div><p className="eyebrow">Private reports</p><h2 id="evidence-heading">Your reports</h2></div><div className="evidence-actions"><Link className="button ghost" href="/evidence-files/new">Upload report</Link><Link className="button primary" href="/measurements/new">Add measurement</Link></div></div>
+          <p>Readings you enter show as Self-reported. Attach a lab or medical report to a reading to mark it Verified.</p>
           <div className="evidence-list">
             {props.recentEvidence.map((row) => <article className="evidence-row" key={row.id}>
               <div><strong>{row.marker.replaceAll("_", " ")}</strong><span>{row.value}</span></div>
@@ -257,7 +256,7 @@ export function ProfileSettings(props: {
           <h3>Private files</h3>
           <div className="file-list">
             {props.evidenceFiles.map((file) => <a className="file-row" href={`/api/evidence-files/${file.id}`} key={file.id}><span><strong>{file.fileName}</strong><small>{file.mediaType} · {Math.ceil(file.byteSize / 1024)} KB · {new Date(file.createdAt).toLocaleDateString()}</small></span><span aria-hidden="true">Download ↓</span></a>)}
-            {props.evidenceFiles.length === 0 && <p className="quiet">No private evidence files uploaded.</p>}
+            {props.evidenceFiles.length === 0 && <p className="quiet">No reports uploaded yet.</p>}
           </div>
         </section>
       </div>
