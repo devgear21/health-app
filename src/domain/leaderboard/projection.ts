@@ -1,3 +1,4 @@
+import { verifiedMarkers } from "@/domain/evidence/verification";
 import type { MarkerKey } from "@/domain/policies/config";
 import { Decimal } from "@/domain/scoring/decimal";
 
@@ -21,6 +22,8 @@ export type LeaderboardRow = {
   participantId: string; alias: string; hasPhoto: boolean; scores: LeaderboardScores; rank: number; rankMovement: number | null;
   /** Set only for an Incomplete participant, ranked on fewer than all active markers. */
   coverage: { covered: number; active: number } | null;
+  /** How many scored markers rest entirely on verified readings. */
+  verification: { verified: number; scored: number };
   markerScores: Partial<Record<MarkerKey, string>> | null;
 };
 export type UnrankedRow = { participantId: string; alias: string; hasPhoto: boolean; reason: string };
@@ -55,6 +58,11 @@ function coverageOf(snapshot: LeaderboardSnapshot): LeaderboardRow["coverage"] {
   return missing ? { covered, active: covered + missing } : null;
 }
 
+function verificationOf(snapshot: LeaderboardSnapshot, verifiedIds: ReadonlySet<string> = new Set()): LeaderboardRow["verification"] {
+  const { verified, scored } = verifiedMarkers(snapshot.trace, verifiedIds);
+  return { verified: verified.length, scored };
+}
+
 /** A short, plain explanation of why a participant has no rank, for showing to other participants. */
 export function unrankedReason(trace: unknown): string {
   const summary = asTrace(trace);
@@ -76,7 +84,7 @@ function joinNames(markers: MarkerKey[]): string {
   return capitalise(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!);
 }
 
-export function buildLeaderboardTable(input: { participants: LeaderboardParticipant[]; current: LeaderboardSnapshot[]; previous?: LeaderboardSnapshot[] }, orderBy: BoardKey = "overall") {
+export function buildLeaderboardTable(input: { participants: LeaderboardParticipant[]; current: LeaderboardSnapshot[]; previous?: LeaderboardSnapshot[]; verifiedMeasurementIds?: ReadonlySet<string> }, orderBy: BoardKey = "overall") {
   const participantById = new Map(input.participants.map((participant) => [participant.id, participant]));
   const previousById = new Map((input.previous ?? []).map((snapshot) => [snapshot.participantId, snapshot]));
   const rankKey = rankField[orderBy];
@@ -88,7 +96,7 @@ export function buildLeaderboardTable(input: { participants: LeaderboardParticip
     const previousRank = previousById.get(snapshot.participantId)?.[rankKey] ?? null;
     return [{
       participantId: participant.id, alias: participant.alias, hasPhoto: Boolean(participant.hasPhoto), scores: { overall, health, improvement },
-      rank, rankMovement: previousRank === null ? null : previousRank - rank, coverage: coverageOf(snapshot), markerScores: visibleMarkerScores(snapshot, participant.privacyPreset),
+      rank, rankMovement: previousRank === null ? null : previousRank - rank, coverage: coverageOf(snapshot), verification: verificationOf(snapshot, input.verifiedMeasurementIds), markerScores: visibleMarkerScores(snapshot, participant.privacyPreset),
     }];
   }).sort((left, right) => left.rank - right.rank || new Decimal(right.scores[orderBy]).cmp(left.scores[orderBy]) || left.participantId.localeCompare(right.participantId));
   const unranked: UnrankedRow[] = input.current.flatMap((snapshot) => {

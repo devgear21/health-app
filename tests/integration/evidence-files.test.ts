@@ -18,6 +18,7 @@ run.sequential("private evidence files", () => {
   const peerParticipantId = randomUUID();
   let fileId: string;
   let storageKey: string;
+  let reportStorageKey: string | undefined;
   const pdfBytes = new TextEncoder().encode("%PDF-1.4\nSynthetic evidence only\n%%EOF");
 
   beforeAll(async () => {
@@ -59,9 +60,11 @@ run.sequential("private evidence files", () => {
     if (storageKey) {
       const { removePrivateFile } = await import("@/server/storage/private-files");
       await removePrivateFile(storageKey);
+      if (reportStorageKey) await removePrivateFile(reportStorageKey);
     }
     await pool.query(`delete from audit_events where metadata->>'groupId' = $1`, [groupId]);
     await pool.query(`delete from evidence_files where group_id = $1`, [groupId]);
+    await pool.query(`delete from measurements where group_id = $1`, [groupId]);
     await pool.query(`delete from consent_events where participant_id in ($1, $2)`, [participantId, peerParticipantId]);
     await pool.query(`delete from role_grants where group_id = $1`, [groupId]);
     await pool.query(`delete from participants where group_id = $1`, [groupId]);
@@ -112,6 +115,26 @@ run.sequential("private evidence files", () => {
     const storedPath = path.join(process.env.PRIVATE_STORAGE_ROOT!, storageKey);
     expect(await readFile(storedPath)).toEqual(Buffer.from(pdfBytes));
     expect((await stat(storedPath)).mode & 0o777).toBe(0o600);
+  });
+
+  it("counts a reading as verified once a report is attached, without changing the stored reading", async () => {
+    const measurementId = randomUUID();
+    await pool.query(
+      `insert into measurements (id,group_id,participant_id,marker,source,source_event_id,payload_hash,original_payload,original_unit,normalized_payload,normalization_version,captured_at,method,provenance,created_by,idempotency_key)
+       values ($1,$2,$3,'hba1c','manual',$4,$5,'{"value":"5.5"}','percent','{"value":"5.5"}','v1',now(),'laboratory','self_reported',$6,$4)`,
+      [measurementId, groupId, participantId, `verify:${measurementId}`, "d".repeat(64), ownerId],
+    );
+    const { verifiedMeasurementIds } = await import("@/server/services/verification");
+    expect(await verifiedMeasurementIds([measurementId])).toEqual(new Set());
+
+    const { storeOwnEvidenceFile } = await import("@/server/services/evidence-files");
+    const report = await storeOwnEvidenceFile(ownerId, { file: new File([pdfBytes], "lab.pdf", { type: "application/pdf" }), measurementId, correlationId: randomUUID() });
+    reportStorageKey = (await pool.query(`select storage_key from evidence_files where id = $1`, [report.id])).rows[0].storage_key;
+    expect(await verifiedMeasurementIds([measurementId])).toEqual(new Set([measurementId]));
+    expect((await pool.query(`select provenance from measurements where id = $1`, [measurementId])).rows[0].provenance).toBe("self_reported");
+
+    await pool.query(`update evidence_files set state = 'quarantined' where id = $1`, [report.id]);
+    expect(await verifiedMeasurementIds([measurementId])).toEqual(new Set());
   });
 
   it("allows the owner and reviewer but denies a peer and competition administrator", async () => {
