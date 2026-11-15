@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { runEngine } from "./engine-run";
 import { draftRules, fiveMarkerRules, type Rules } from "./harness-rules";
 import { invariantViolations } from "./invariants";
-import { buildPopulation } from "./population";
+import { buildPopulation } from "../../scripts/synthetic-population";
 
 const policyArbitrary = fc.record({
   maintenanceCredit: fc.constantFrom("0", "25", "50"),

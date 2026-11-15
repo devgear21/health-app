@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { cleanupGroup, draftRules, drainWorker, openPool, runSimulationSeason, seedPopulation, snapshots, toResultRow, type RunResult, type SeededPopulation, type SnapshotRow } from "./harness";
 import { invariantViolations } from "./invariants";
-import { buildPopulation } from "./population";
+import { buildPopulation } from "../../scripts/synthetic-population";
 
 const run = process.env.RUN_DB_TESTS === "1" ? describe : describe.skip;
 

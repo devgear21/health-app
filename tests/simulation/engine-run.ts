@@ -6,7 +6,7 @@ import { rankCompetition } from "@/domain/scoring/ranking";
 
 import type { Rules } from "./harness-rules";
 import type { ResultRow } from "./invariants";
-import { SEASON, readingsFor, type Persona } from "./population";
+import { SEASON, readingsFor, type Persona } from "../../scripts/synthetic-population";
 
 const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const unit: Record<string, string> = { vo2_max: "ml/kg/min", waist_circumference: "cm", hba1c: "%", blood_pressure: "mmHg", body_fat: "%", sleep: "hours" };

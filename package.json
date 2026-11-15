@@ -22,7 +22,7 @@
     "test:simulation": "vitest run --config vitest.simulation.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed:synthetic": "tsx scripts/seed-synthetic.ts",
+    "db:seed:synthetic": "tsx --conditions=react-server scripts/seed-synthetic.ts",
     "owner:bootstrap": "tsx scripts/bootstrap-owner.ts",
     "db:reset:synthetic": "tsx scripts/reset-synthetic.ts",
     "export:reference": "tsx scripts/export-reference.ts",

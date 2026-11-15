@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 
 import type { ResultRow } from "./invariants";
-import { SEASON, readingsFor, type Persona } from "./population";
+import { SEASON, readingsFor, type Persona } from "../../scripts/synthetic-population";
 
 export { draftRules, type Rules } from "./harness-rules";
 import type { Rules } from "./harness-rules";
