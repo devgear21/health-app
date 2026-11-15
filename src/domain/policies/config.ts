@@ -11,6 +11,10 @@ export type ScoringConfig = {
   progressMode: "protected" | "capped" | "original";
   progressGap: string;
   maintenanceCredit: string;
+  /** Fewest active markers a participant needs to be ranked. Absent means every active marker. */
+  minimumMarkers?: number;
+  /** Markers a participant must have to be ranked. Absent means every active marker. */
+  requiredMarkers?: MarkerKey[];
 };
 
 import { canonical, Decimal } from "@/domain/scoring/decimal";
@@ -28,18 +32,25 @@ export function validateConfig(config: ScoringConfig): ScoringConfig {
   if (!new Decimal(config.healthShare).plus(config.improvementShare).eq(100)) throw new Error("overall shares must total 100");
   if (new Decimal(config.progressGap).lte(0)) throw new Error("progress gap must be positive");
   if (new Decimal(config.maintenanceCredit).lt(0) || new Decimal(config.maintenanceCredit).gt(100)) throw new Error("maintenance credit must be bounded 0-100");
+  if (config.minimumMarkers !== undefined && (!Number.isInteger(config.minimumMarkers) || config.minimumMarkers < 1 || config.minimumMarkers > config.activeMarkers.length)) throw new Error("minimum markers must be between 1 and the number of active markers");
+  if (config.requiredMarkers?.some((marker) => !config.activeMarkers.includes(marker))) throw new Error("required markers must be active");
   if (config.activation === "official" && (!config.approvalsComplete || config.state !== "frozen")) throw new Error("official activation requires a frozen config and complete approval record");
   return config;
 }
 
 export function withoutBodyFat(config: ScoringConfig): ScoringConfig {
   const activeMarkers = config.activeMarkers.filter((marker) => marker !== "body_fat");
-  const originalTotal = Decimal.sum(...activeMarkers.map((marker) => new Decimal(config.weights[marker])));
+  return { ...config, activeMarkers, weights: { ...config.weights, body_fat: "0", ...shareWeights(config.weights, activeMarkers) } };
+}
+
+/** Rescales the given markers' weights so they total exactly 100, keeping their proportions. */
+export function shareWeights(weights: Record<MarkerKey, string>, markers: MarkerKey[]): Partial<Record<MarkerKey, string>> {
+  const originalTotal = Decimal.sum(...markers.map((marker) => new Decimal(weights[marker])));
   if (originalTotal.lte(0)) throw new Error("remaining marker weight must be positive");
-  const weights = { ...config.weights, body_fat: "0" };
-  for (const marker of activeMarkers) weights[marker] = canonical(new Decimal(config.weights[marker]).div(originalTotal).times(100));
-  const residualMarker = activeMarkers.at(-1)!;
-  const otherTotal = Decimal.sum(...activeMarkers.slice(0, -1).map((marker) => new Decimal(weights[marker])));
-  weights[residualMarker] = canonical(new Decimal(100).minus(otherTotal));
-  return { ...config, activeMarkers, weights };
+  const shared: Partial<Record<MarkerKey, string>> = {};
+  for (const marker of markers) shared[marker] = canonical(new Decimal(weights[marker]).div(originalTotal).times(100));
+  const residualMarker = markers.at(-1)!;
+  const otherTotal = Decimal.sum(0, ...markers.slice(0, -1).map((marker) => new Decimal(shared[marker]!)));
+  shared[residualMarker] = canonical(new Decimal(100).minus(otherTotal));
+  return shared;
 }

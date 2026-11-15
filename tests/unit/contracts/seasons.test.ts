@@ -34,4 +34,11 @@ describe("season scoring rules", () => {
     expect(() => scoringRulesInput.parse({ ...rules, evidencePolicy: { ...rules.evidencePolicy, bodyFatMinimumCount: 0 } })).toThrow();
     expect(() => scoringRulesInput.parse({ ...rules, healthyBands: { vo2: { minimum: "90", maximum: "80" } } })).toThrow(/minimum cannot exceed maximum/);
   });
+
+  it("keeps coverage rules optional and checks them against the active markers", () => {
+    expect(scoringRulesInput.parse(rules).minimumMarkers).toBeUndefined();
+    expect(scoringRulesInput.parse({ ...rules, minimumMarkers: 1, requiredMarkers: ["vo2"] })).toMatchObject({ minimumMarkers: 1, requiredMarkers: ["vo2"] });
+    expect(() => scoringRulesInput.parse({ ...rules, minimumMarkers: 2 })).toThrow(/cannot exceed active markers/);
+    expect(() => scoringRulesInput.parse({ ...rules, requiredMarkers: ["sleep"] })).toThrow(/required markers must be active/);
+  });
 });

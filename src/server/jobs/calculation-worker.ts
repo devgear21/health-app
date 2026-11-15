@@ -47,6 +47,8 @@ function asConfig(run: RunRow, rules: ReturnType<typeof scoringRulesInput.parse>
     approvalsComplete: rules.activation === "official",
     weights: rules.weights,
     activeMarkers: rules.activeMarkers,
+    minimumMarkers: rules.minimumMarkers,
+    requiredMarkers: rules.requiredMarkers,
     healthShare: rules.healthShare,
     improvementShare: rules.improvementShare,
     progressMode: rules.progressMode,

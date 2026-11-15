@@ -14,6 +14,12 @@ describe("ADM-02 configuration validation", () => {
     expect(() => validateConfig({ ...draft, weights: { ...draft.weights, sleep: "9" } })).toThrow(/weights/);
     expect(() => validateConfig({ ...draft, healthShare: "60" })).toThrow(/shares/);
   });
+  it("accepts a coverage rule only within the active markers", () => {
+    expect(validateConfig({ ...draft, minimumMarkers: 5, requiredMarkers: ["vo2"] })).toMatchObject({ minimumMarkers: 5 });
+    expect(() => validateConfig({ ...draft, minimumMarkers: 7 })).toThrow(/minimum markers/);
+    expect(() => validateConfig({ ...draft, minimumMarkers: 0 })).toThrow(/minimum markers/);
+    expect(() => validateConfig({ ...withoutBodyFat(draft), requiredMarkers: ["body_fat"] })).toThrow(/required markers/);
+  });
   it("blocks official activation until approvals are recorded", () => {
     expect(() => validateConfig({ ...draft, state: "frozen", activation: "official" })).toThrow(/approval/);
   });
