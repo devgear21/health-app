@@ -13,7 +13,7 @@ export type HomeMarkerRow = {
 };
 export type ImproveNext = { kind: "missing"; marker: MarkerKey } | { kind: "opportunity"; marker: MarkerKey; points: string };
 
-const units: Record<MarkerKey, string> = { vo2: "ml/kg/min", waist_height: "", hba1c: "%", blood_pressure: "mmHg", body_fat: "%", sleep: "h" };
+export const units: Record<MarkerKey, string> = { vo2: "ml/kg/min", waist_height: "", hba1c: "%", blood_pressure: "mmHg", body_fat: "%", sleep: "h" };
 const decimalPlaces: Record<MarkerKey, number> = { vo2: 1, waist_height: 2, hba1c: 1, blood_pressure: 0, body_fat: 1, sleep: 1 };
 
 type Trace = { status?: unknown; markers?: unknown; missingMarkers?: unknown; evidence?: unknown };
