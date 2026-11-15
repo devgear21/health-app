@@ -8,6 +8,12 @@ import { calculationRuns, groups, memberships, publications, roleGrants, scoring
 import { env } from "@/server/env";
 import { SeasonAdmin } from "./season-admin";
 
+/** The newest configuration's rules that set marker weights, to prefill the scoring form. */
+function latestScoringRules(rules: unknown[]): Record<string, unknown> | null {
+  const found = rules.find((row) => row && typeof row === "object" && !Array.isArray(row) && typeof (row as { weights?: unknown }).weights === "object" && Array.isArray((row as { activeMarkers?: unknown }).activeMarkers));
+  return (found as Record<string, unknown> | undefined) ?? null;
+}
+
 export default async function SeasonAdminPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/sign-in");
@@ -24,5 +30,5 @@ export default async function SeasonAdminPage() {
     db.select({ id: calculationRuns.id, seasonId: calculationRuns.seasonId, state: calculationRuns.state, cutoffAt: calculationRuns.cutoffAt, configVersion: calculationRuns.configVersion, engineVersion: calculationRuns.engineVersion, createdAt: calculationRuns.createdAt, completedAt: calculationRuns.completedAt }).from(calculationRuns).innerJoin(seasons, eq(seasons.id, calculationRuns.seasonId)).where(eq(seasons.groupId, scope.groupId)).orderBy(desc(calculationRuns.createdAt)),
     db.select({ id: publications.id, seasonId: publications.seasonId, runId: publications.runId, sequence: publications.sequence, state: publications.state, manifestHash: publications.manifestHash, reason: publications.reason, publishedAt: publications.publishedAt, unpublishedAt: publications.unpublishedAt }).from(publications).innerJoin(seasons, eq(seasons.id, publications.seasonId)).where(eq(seasons.groupId, scope.groupId)).orderBy(desc(publications.publishedAt)),
   ]);
-  return <SeasonAdmin groupId={scope.groupId} groupName={scope.groupName} roles={roles} officialEnabled={env.OFFICIAL_ACTIVATION_ENABLED} configs={configs.map((row) => ({ ...row, activation: (row.activation as { activation?: string }).activation ?? "unknown", frozenAt: row.frozenAt?.toISOString() ?? null, effectiveFrom: row.effectiveFrom?.toISOString() ?? null, createdAt: row.createdAt.toISOString() }))} seasons={seasonRows.map((row) => ({ ...row, activatedAt: row.activatedAt?.toISOString() ?? null }))} runs={runRows.map((row) => ({ ...row, cutoffAt: row.cutoffAt.toISOString(), createdAt: row.createdAt.toISOString(), completedAt: row.completedAt?.toISOString() ?? null }))} publications={publicationRows.map((row) => ({ ...row, publishedAt: row.publishedAt.toISOString(), unpublishedAt: row.unpublishedAt?.toISOString() ?? null }))}/>;
+  return <SeasonAdmin groupId={scope.groupId} groupName={scope.groupName} roles={roles} officialEnabled={env.OFFICIAL_ACTIVATION_ENABLED} latestRules={latestScoringRules(configs.map((row) => row.activation))} configs={configs.map((row) => ({ ...row, activation: (row.activation as { activation?: string }).activation ?? "unknown", frozenAt: row.frozenAt?.toISOString() ?? null, effectiveFrom: row.effectiveFrom?.toISOString() ?? null, createdAt: row.createdAt.toISOString() }))} seasons={seasonRows.map((row) => ({ ...row, activatedAt: row.activatedAt?.toISOString() ?? null }))} runs={runRows.map((row) => ({ ...row, cutoffAt: row.cutoffAt.toISOString(), createdAt: row.createdAt.toISOString(), completedAt: row.completedAt?.toISOString() ?? null }))} publications={publicationRows.map((row) => ({ ...row, publishedAt: row.publishedAt.toISOString(), unpublishedAt: row.unpublishedAt?.toISOString() ?? null }))}/>;
 }
