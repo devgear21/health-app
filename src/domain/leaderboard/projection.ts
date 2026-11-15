@@ -15,18 +15,30 @@ export type LeaderboardSnapshot = {
   reasonCodes: unknown;
 };
 export type BoardKey = "overall" | "health" | "improvement";
-export type LeaderboardRow = { participantId: string; alias: string; hasPhoto: boolean; score: string; rank: number; rankMovement: number | null; markerScores: Partial<Record<MarkerKey, string>> | null };
-export type ProvisionalRow = { participantId: string; alias: string; status: "provisional"; reasonCount: number };
+export type LeaderboardScores = Record<BoardKey, string>;
+/** One participant's row: all three board scores, with the rank and movement of the board the table is ordered by. */
+export type LeaderboardRow = {
+  participantId: string; alias: string; hasPhoto: boolean; scores: LeaderboardScores; rank: number; rankMovement: number | null;
+  /** Set only for an Incomplete participant, ranked on fewer than all active markers. */
+  coverage: { covered: number; active: number } | null;
+  markerScores: Partial<Record<MarkerKey, string>> | null;
+};
+export type UnrankedRow = { participantId: string; alias: string; hasPhoto: boolean; reason: string };
 
 const scoreField = { overall: "overallScore", health: "healthScore", improvement: "improvementScore" } as const;
 const rankField = { overall: "overallRank", health: "healthRank", improvement: "improvementRank" } as const;
+const markerNames: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "waist-to-height", hba1c: "HbA1c", blood_pressure: "blood pressure", body_fat: "body fat", sleep: "sleep" };
+
+type TraceSummary = { markers?: unknown; coveredMarkers?: unknown; missingMarkers?: unknown; reasons?: unknown };
+const asTrace = (trace: unknown): TraceSummary | null => (trace && typeof trace === "object" && !Array.isArray(trace) ? (trace as TraceSummary) : null);
+const markerList = (value: unknown): MarkerKey[] => (Array.isArray(value) ? value.filter((marker): marker is MarkerKey => typeof marker === "string" && marker in markerNames) : []);
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function visibleMarkerScores(snapshot: LeaderboardSnapshot, preset: LeaderboardParticipant["privacyPreset"]): Partial<Record<MarkerKey, string>> | null {
-  if (preset === "score_rank" || !snapshot.trace || typeof snapshot.trace !== "object") return null;
-  const markers = (snapshot.trace as { markers?: unknown }).markers;
-  if (!markers || typeof markers !== "object" || Array.isArray(markers)) return null;
+  const markers = asTrace(snapshot.trace)?.markers;
+  if (preset === "score_rank" || !markers || typeof markers !== "object" || Array.isArray(markers)) return null;
   const result: Partial<Record<MarkerKey, string>> = {};
-  for (const marker of ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"] as const) {
+  for (const marker of Object.keys(markerNames) as MarkerKey[]) {
     const entry = (markers as Record<string, unknown>)[marker];
     if (entry && typeof entry === "object" && !Array.isArray(entry)) {
       const value = (entry as { currentScore?: unknown }).currentScore;
@@ -36,28 +48,55 @@ function visibleMarkerScores(snapshot: LeaderboardSnapshot, preset: LeaderboardP
   return result;
 }
 
-export function buildLeaderboardProjection(input: { participants: LeaderboardParticipant[]; current: LeaderboardSnapshot[]; previous?: LeaderboardSnapshot[] }) {
+function coverageOf(snapshot: LeaderboardSnapshot): LeaderboardRow["coverage"] {
+  const trace = asTrace(snapshot.trace);
+  const covered = markerList(trace?.coveredMarkers).length;
+  const missing = markerList(trace?.missingMarkers).length;
+  return missing ? { covered, active: covered + missing } : null;
+}
+
+/** A short, plain explanation of why a participant has no rank, for showing to other participants. */
+export function unrankedReason(trace: unknown): string {
+  const summary = asTrace(trace);
+  const reasons = Array.isArray(summary?.reasons) ? summary.reasons.filter((reason): reason is string => typeof reason === "string") : [];
+  if (reasons.includes("health_data_consent_withdrawn")) return "Not sharing health data";
+  const required = reasons.flatMap((reason) => reason.match(/^coverage:required_marker_missing:(.+)$/)?.[1] ?? []).filter((marker): marker is MarkerKey => marker in markerNames);
+  if (required.length) return `Needs ${joinNames(required)}`;
+  const shortfall = reasons.map((reason) => reason.match(/^coverage:below_minimum:(\d+)_of_(\d+)$/)).find(Boolean);
+  if (shortfall) {
+    const needed = Number(shortfall[2]) - Number(shortfall[1]);
+    return `Needs ${needed} more marker${needed === 1 ? "" : "s"}`;
+  }
+  const missing = markerList(summary?.missingMarkers);
+  return missing.length ? `Needs ${joinNames(missing)}` : "Waiting on readings";
+}
+
+function joinNames(markers: MarkerKey[]): string {
+  const names = markers.map((marker) => markerNames[marker]);
+  return capitalise(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!);
+}
+
+export function buildLeaderboardTable(input: { participants: LeaderboardParticipant[]; current: LeaderboardSnapshot[]; previous?: LeaderboardSnapshot[] }, orderBy: BoardKey = "overall") {
   const participantById = new Map(input.participants.map((participant) => [participant.id, participant]));
   const previousById = new Map((input.previous ?? []).map((snapshot) => [snapshot.participantId, snapshot]));
-  const boards = Object.fromEntries((["overall", "health", "improvement"] as BoardKey[]).map((board) => {
-    const scoreKey = scoreField[board];
-    const rankKey = rankField[board];
-    const rows = input.current.flatMap((snapshot): LeaderboardRow[] => {
-      const participant = participantById.get(snapshot.participantId);
-      const score = snapshot[scoreKey];
-      const rank = snapshot[rankKey];
-      if (!participant || snapshot.eligibility !== "eligible" || score === null || rank === null) return [];
-      const previousRank = previousById.get(snapshot.participantId)?.[rankKey] ?? null;
-      return [{ participantId: participant.id, alias: participant.alias, hasPhoto: Boolean(participant.hasPhoto), score, rank, rankMovement: previousRank === null ? null : previousRank - rank, markerScores: visibleMarkerScores(snapshot, participant.privacyPreset) }];
-    }).sort((left, right) => left.rank - right.rank || new Decimal(right.score).cmp(left.score) || left.participantId.localeCompare(right.participantId));
-    return [board, rows];
-  })) as Record<BoardKey, LeaderboardRow[]>;
-  const provisional: ProvisionalRow[] = input.current.flatMap((snapshot) => {
+  const rankKey = rankField[orderBy];
+  const ranked = input.current.flatMap((snapshot): LeaderboardRow[] => {
     const participant = participantById.get(snapshot.participantId);
-    if (!participant || snapshot.eligibility === "eligible") return [];
-    return [{ participantId: participant.id, alias: participant.alias, status: "provisional" as const, reasonCount: Array.isArray(snapshot.reasonCodes) ? snapshot.reasonCodes.length : 0 }];
+    const rank = snapshot[rankKey];
+    const [overall, health, improvement] = [snapshot[scoreField.overall], snapshot[scoreField.health], snapshot[scoreField.improvement]];
+    if (!participant || snapshot.eligibility !== "eligible" || rank === null || overall === null || health === null || improvement === null) return [];
+    const previousRank = previousById.get(snapshot.participantId)?.[rankKey] ?? null;
+    return [{
+      participantId: participant.id, alias: participant.alias, hasPhoto: Boolean(participant.hasPhoto), scores: { overall, health, improvement },
+      rank, rankMovement: previousRank === null ? null : previousRank - rank, coverage: coverageOf(snapshot), markerScores: visibleMarkerScores(snapshot, participant.privacyPreset),
+    }];
+  }).sort((left, right) => left.rank - right.rank || new Decimal(right.scores[orderBy]).cmp(left.scores[orderBy]) || left.participantId.localeCompare(right.participantId));
+  const unranked: UnrankedRow[] = input.current.flatMap((snapshot) => {
+    const participant = participantById.get(snapshot.participantId);
+    if (!participant || ranked.some((row) => row.participantId === participant.id)) return [];
+    return [{ participantId: participant.id, alias: participant.alias, hasPhoto: Boolean(participant.hasPhoto), reason: unrankedReason(snapshot.trace) }];
   }).sort((left, right) => left.alias.localeCompare(right.alias) || left.participantId.localeCompare(right.participantId));
-  return { boards, provisional };
+  return { ranked, unranked };
 }
 
 export function displayScore(score: string): string {
