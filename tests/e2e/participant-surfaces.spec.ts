@@ -188,7 +188,7 @@ test("authenticated participant surfaces remain readable and navigable", async (
   await assertAccessiblePage(page);
   await expect(page.getByRole("heading", { name: "Current season" })).toBeVisible();
   await expect(page.getByText("Browser Season")).toBeVisible();
-  await expect(page.getByText("eligible", { exact: true })).toBeVisible();
+  await expect(page.getByText("On the board", { exact: true })).toBeVisible();
 
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Hello, Browser Participant" })).toBeVisible();

@@ -31,13 +31,13 @@ export default async function NewEvidenceFilePage() {
   return <main className="auth-shell measurement-shell">
     <Link className="wordmark" href="/">Health Leaderboard</Link>
     <section className="auth-card wide measurement-card">
-      <p className="eyebrow">Private evidence</p><h1>Upload a report</h1>
-      <p>Files remain private. Only you and authorized evidence reviewers can download them; every download is audited.</p>
+      <p className="eyebrow">Private report</p><h1>Upload a report</h1>
+      <p>Only you and the group&apos;s reviewers can open it, and every download is logged.</p>
       <p>Attach a lab or medical report to a reading and that reading shows as Verified on the leaderboard.</p>
       {allowed ? <EvidenceFileForm
         maxBytes={env.UPLOAD_MAX_BYTES}
         measurements={measurementRows.map((row) => ({ id: row.id, label: `${row.marker.replaceAll("_", " ")} · ${row.capturedAt.toLocaleDateString()}` }))}
-      /> : <div className="empty-state"><strong>File and health-data consent required</strong><p>Grant both choices in privacy settings before uploading supporting evidence.</p><Link className="button primary" href="/profile/settings">Review privacy settings</Link></div>}
+      /> : <div className="empty-state"><strong>Two privacy choices needed first</strong><p>Turn on health data and report files in privacy settings, then come back to upload.</p><Link className="button primary" href="/profile/settings">Review privacy settings</Link></div>}
       <Link className="form-link" href="/profile/settings">Return to privacy & profile</Link>
     </section>
   </main>;
