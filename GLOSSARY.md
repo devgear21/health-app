@@ -16,7 +16,7 @@ _Avoid_: Points, rating
 A marker's share of the total score. The weights of the active markers sum to 100% and are fixed for the season.
 
 **Current Health Score**:
-The weighted sum of a participant's marker scores at the end of the season.
+The weighted sum of a participant's marker scores at the end of the season. When a ranked participant is missing a marker, its weight is shared among their other markers so the score is still out of 100.
 _Avoid_: Health Score (in prose), fitness score
 
 **Progress**:
@@ -27,7 +27,7 @@ _Avoid_: Delta, change score
 Fixed improvement credit for a marker where the participant stayed inside its healthy band at both baseline and endpoint. A high baseline on its own does not qualify.
 
 **Healthy Band**:
-The approved range of values for a marker that counts as already healthy, used only to decide maintenance credit.
+The approved range of marker scores that counts as already healthy for a marker, used only to decide maintenance credit.
 
 **Improvement Score**:
 The weighted sum, across markers, of the larger of progress and maintenance credit. It is never negative.
@@ -36,6 +36,10 @@ _Avoid_: Progress Score, Most Improved Score
 **Overall Score**:
 The season's headline score: a fixed blend of Current Health Score and Improvement Score (70/30 by default).
 _Avoid_: Total, final score
+
+**Body Weight**:
+A measurement that is recorded and shown to the participant but is not a marker and never contributes to any score.
+_Avoid_: Weight (alone, which means a marker's share of the score)
 
 **Reference Table**:
 An approved, versioned table of targets for a marker, keyed by context such as age band and sex category. A participant whose context it does not cover is outside scope, and no target is guessed for them.
@@ -54,7 +58,7 @@ The versioned set of marker weights, score split, formulas and policies that app
 _Avoid_: Rules, settings
 
 **Simulation**:
-A season run with draft policy for testing and comparison. Its results are never official.
+A season run with draft policy for testing and comparison. Its results are never official, and everything that shows them to participants (boards, dashboard, notices) says so.
 _Avoid_: Test season, dry run
 
 **Official**:
@@ -63,16 +67,24 @@ A season mode whose results count for real. It is only possible once every requi
 ## Results
 
 **Board**:
-One of a season's leaderboards: Overall, Current Health, or Most Improved.
+One of a season's leaderboards: Overall, Current Health, or Most Improved. Participants see the three together as columns of one leaderboard, ordered by whichever board they pick.
 _Avoid_: Table, ranking (as a noun for the board)
 
 **Ranked**:
-A participant is ranked on a board when they have the evidence coverage that board requires and so receive a position on it.
+A participant is ranked on a board when they have the evidence coverage that board requires and so receive a position on it. Coverage means at least the minimum number of markers (five of six by default), including every required marker (VO₂ max by default), each with eligible baseline and endpoint evidence. The same coverage rule applies to all three boards.
 _Avoid_: Eligible, qualified
+
+**Incomplete**:
+A ranked participant whose scores cover fewer than all markers. It is shown next to them, for example "5/6".
+_Avoid_: Partial, provisional
 
 **Unranked**:
 A participant who has no position on a board, together with the reasons why: for example, missing evidence, being outside scope, or joining late. It says nothing about whether they will be ranked later.
 _Avoid_: Provisional (for participants), excluded, zero
+
+**Category Award**:
+A season recognition for the biggest improvement in one area (VO₂ max, body composition, waist, metabolic health, sleep), for Most Improved Overall, or for the Highest Current Health Score. "Biggest improvement" means the largest progress in that marker, not the largest raw or percentage change. Only ranked participants can hold one, and ties share it. During the season it names the current holder; it becomes final when the season ends. It carries no leaderboard points.
+_Avoid_: Category leader, prize
 
 **Calculation Run**:
 A single, reproducible evaluation of a season's evidence under its frozen scoring configuration.
@@ -83,7 +95,7 @@ One participant's scores, ranks and reasons as produced by a calculation run. It
 _Avoid_: Using it for what participants see; that is a publication
 
 **Publication**:
-A calculation run's results as released to participants: the leaderboard "as of" a date. A later publication can supersede it, but it is never overwritten.
+A calculation run's results as released to participants: the leaderboard "as of" a date. A later publication can supersede it, but it is never overwritten. Participants see it called an "update".
 _Avoid_: Snapshot (participant-facing), release, results
 
 ## Evidence
@@ -100,8 +112,12 @@ _Avoid_: Edit, update
 Where a measurement came from: self-reported, report-supported, or verified import. It describes the source and makes no claim about medical accuracy.
 _Avoid_: Verification status, accuracy
 
+**Verified**:
+A measurement whose provenance is report-supported or verified import. Every other measurement is Self-reported. Attaching a laboratory or medical report to a measurement makes it report-supported; it says a report exists, not that anyone checked it.
+_Avoid_: Approved, checked
+
 **Eligible**:
-Evidence that has passed review and the timing and comparability checks, so it may be scored. Only evidence is described this way, never participants.
+Evidence that has passed the timing and comparability checks and is neither flagged for review nor rejected by a reviewer, so it may be scored. Only evidence is described this way, never participants.
 _Avoid_: Valid, approved
 
 **Provisional**:
