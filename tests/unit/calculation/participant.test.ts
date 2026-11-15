@@ -39,6 +39,21 @@ describe("participant evidence calculation", () => {
     expect(result.trace.overallScore).not.toBeNull();
   });
 
+  it("records the combined reading behind each window's score for display", () => {
+    const vo2 = [["b1", "2027-01-02", "39"], ["b2", "2027-01-06", "40"], ["b3", "2027-01-10", "42"], ["c1", "2027-03-02", "44"], ["c2", "2027-03-06", "45"], ["c3", "2027-03-10", "46"]]
+      .map(([id, date, value]) => reading({ id: id!, marker: "vo2_max", capturedAt: `${date}T08:00:00Z`, normalizedPayload: { value } }));
+    const result = calculateParticipant({ participantId: "p1", config: config("vo2"), referenceVersion: "synthetic-ref-v1", profile, evidencePolicy, healthyBands: {}, measurements: vo2, ...windows });
+    expect(result.baseline.vo2?.reading).toBe("40");
+    expect(result.current.vo2?.reading).toBe("45");
+
+    const waist = [["w1", "2027-03-02T08:00:00Z", "90"], ["w2", "2027-03-02T08:05:00Z", "90"]]
+      .map(([id, capturedAt, value]) => reading({ id: id!, marker: "waist_circumference", capturedAt: capturedAt!, normalizedPayload: { value }, method: "who-midpoint" }));
+    expect(calculateParticipant({ participantId: "p1", config: config("waist_height"), referenceVersion: "synthetic-ref-v1", profile, evidencePolicy, healthyBands: {}, measurements: waist, ...windows }).current.waist_height?.reading).toBe("0.5");
+
+    const sleep = Array.from({ length: 10 }, (_, day) => reading({ id: `s${day}`, marker: "sleep", capturedAt: `2027-03-${String(day + 2).padStart(2, "0")}T07:00:00Z`, normalizedPayload: { durationHours: day % 2 ? "8" : "7" }, method: "wearable" }));
+    expect(calculateParticipant({ participantId: "p1", config: config("sleep"), referenceVersion: "synthetic-ref-v1", profile, evidencePolicy, healthyBands: {}, measurements: sleep, ...windows }).current.sleep?.reading).toBe("7.5");
+  });
+
   it("keeps HbA1c provisional when interpretation context was not captured", () => {
     const measurements = [
       reading({ id: "hb", marker: "hba1c", capturedAt: "2027-01-03T08:00:00Z", normalizedPayload: { value: "5.4" }, normalizedUnit: "%", method: "lab" }),

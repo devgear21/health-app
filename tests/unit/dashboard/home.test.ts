@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { buildHomeMarkers, improveNext, readingChange } from "@/domain/dashboard/home";
+
+const active = ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"] as const;
+const scoredMarker = (weight: string, baselineScore: string, currentScore: string, weightedHealth: string, weightedImprovement: string) =>
+  ({ weight, configuredWeight: weight, baselineScore, currentScore, weightedHealth, weightedImprovement });
+
+const trace = {
+  status: "eligible",
+  markers: {
+    vo2: scoredMarker("29.411764705882", "50", "60", "17.647058823529", "5.882352941176"),
+    waist_height: scoredMarker("23.529411764706", "90", "90", "21.176470588235", "5.882352941176"),
+    blood_pressure: scoredMarker("17.647058823529", "70", "80", "14.117647058823", "3.529411764706"),
+    body_fat: scoredMarker("17.647058823529", "60", "60", "10.588235294117", "0"),
+    sleep: scoredMarker("11.764705882354", "100", "100", "11.764705882354", "2.941176470589"),
+  },
+  coveredMarkers: ["vo2", "waist_height", "blood_pressure", "body_fat", "sleep"],
+  missingMarkers: ["hba1c"],
+  evidence: {
+    baseline: { vo2: { reading: "37" }, waist_height: { reading: "0.52" }, blood_pressure: { reading: "128/82" }, body_fat: { reading: "22.4" }, sleep: { reading: "7.25" } },
+    current: { vo2: { reading: "42" }, waist_height: { reading: "0.5" }, blood_pressure: { reading: "122/78" }, body_fat: { reading: "22.4" }, sleep: { reading: "7.5" } },
+  },
+};
+const shares = { healthShare: "70", improvementShare: "30" };
+
+describe("home marker rows", () => {
+  const rows = buildHomeMarkers({ trace, activeMarkers: [...active], ...shares });
+
+  it("shows the reading, its change since baseline, the score and the contribution to your score", () => {
+    expect(rows.find((row) => row.marker === "vo2")).toEqual({
+      marker: "vo2", counted: true, reading: "42", unit: "ml/kg/min", baselineReading: "37", change: "+5", score: "60",
+      contribution: "14.117647058823",
+    });
+  });
+
+  it("adds contributions up to the overall score", () => {
+    const total = rows.reduce((sum, row) => sum + Number(row.contribution ?? 0), 0);
+    const health = Object.values(trace.markers).reduce((sum, marker) => sum + Number(marker.weightedHealth), 0);
+    const improvement = Object.values(trace.markers).reduce((sum, marker) => sum + Number(marker.weightedImprovement), 0);
+    expect(total).toBeCloseTo(health * 0.7 + improvement * 0.3, 9);
+  });
+
+  it("shows a missing marker as not counted", () => {
+    expect(rows.find((row) => row.marker === "hba1c")).toEqual({ marker: "hba1c", counted: false, reading: null, unit: "%", baselineReading: null, change: null, score: null, contribution: null });
+  });
+
+  it("still shows readings and scores for someone who is not ranked yet", () => {
+    const unranked = buildHomeMarkers({ trace: { status: "provisional", markers: {}, evidence: { baseline: {}, current: { vo2: { reading: "41", score: "55" } } } }, activeMarkers: ["vo2"], ...shares });
+    expect(unranked[0]).toMatchObject({ counted: false, reading: "41", score: "55", contribution: null });
+  });
+});
+
+describe("reading changes", () => {
+  it("formats changes in the marker's own units", () => {
+    expect(readingChange("vo2", "37", "42")).toBe("+5");
+    expect(readingChange("body_fat", "22.4", "22.4")).toBe("0");
+    expect(readingChange("sleep", "7.25", "7.5")).toBe("+0.3");
+    expect(readingChange("waist_height", "0.52", "0.5")).toBe("−0.02");
+    expect(readingChange("blood_pressure", "128/82", "122/78")).toBe("−6/−4");
+    expect(readingChange("vo2", null, "42")).toBeNull();
+  });
+});
+
+describe("what to improve next", () => {
+  it("points at a missing marker first", () => {
+    expect(improveNext({ trace, ...shares })).toEqual({ kind: "missing", marker: "hba1c" });
+  });
+
+  it("otherwise names the marker with the most points available on your score", () => {
+    // body fat: 17.647 × (100 − 60) / 100 × 0.7 = 4.94; vo2: 29.41 × 40 / 100 × 0.7 = 8.24
+    expect(improveNext({ trace: { ...trace, missingMarkers: [] }, ...shares })).toEqual({ kind: "opportunity", marker: "vo2", points: "8.235294117647" });
+  });
+
+  it("has nothing to suggest when every marker is at full score or nobody is ranked", () => {
+    const perfect = { ...trace, missingMarkers: [], markers: { sleep: trace.markers.sleep } };
+    expect(improveNext({ trace: perfect, ...shares })).toBeNull();
+    expect(improveNext({ trace: { status: "provisional", markers: {} }, ...shares })).toBeNull();
+  });
+});
