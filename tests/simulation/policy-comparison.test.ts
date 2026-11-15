@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanupGroup, openPool, runSimulationSeason, seedPopulation, snapshots, toResultRow, type SeededPopulation, type SnapshotRow } from "./harness";
 import { draftRules, fiveMarkerRules, type Rules } from "./harness-rules";
 import { invariantViolations } from "./invariants";
-import { buildPopulation } from "./population";
+import { buildPopulation } from "../../scripts/synthetic-population";
 
 const run = process.env.RUN_DB_TESTS === "1" ? describe : describe.skip;
 const OUTPUT = join(process.cwd(), ".scratch", "simulation-run-testing", "comparison.md");
