@@ -40,6 +40,8 @@ function asDomainConfig(version: string, state: "draft" | "frozen", rules: z.inf
     approvalsComplete,
     weights: rules.weights,
     activeMarkers: rules.activeMarkers,
+    minimumMarkers: rules.minimumMarkers,
+    requiredMarkers: rules.requiredMarkers,
     healthShare: rules.healthShare,
     improvementShare: rules.improvementShare,
     progressMode: rules.progressMode,

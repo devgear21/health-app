@@ -16,6 +16,8 @@ export const scoringRulesInput = z.object({
   activationAllowed: z.boolean().default(false),
   weights: z.record(marker, decimal),
   activeMarkers: z.array(marker).min(1),
+  minimumMarkers: z.number().int().min(1).optional(),
+  requiredMarkers: z.array(marker).optional(),
   healthShare: decimal,
   improvementShare: decimal,
   progressMode: z.enum(["protected", "capped", "original"]),
@@ -39,6 +41,12 @@ export const scoringRulesInput = z.object({
   }).default({ version: "badge-v1", verifiedCompletion: true, healthyMaintenance: true, personalBest: true, markerAchievementThreshold: "90", categoryMinimumEligible: 2 }),
   healthyBands: z.partialRecord(marker, healthyBand),
 }).superRefine((rules, context) => {
+  if (rules.minimumMarkers !== undefined && rules.minimumMarkers > rules.activeMarkers.length) {
+    context.addIssue({ code: "custom", path: ["minimumMarkers"], message: "minimum markers cannot exceed active markers" });
+  }
+  for (const requiredMarker of rules.requiredMarkers ?? []) {
+    if (!rules.activeMarkers.includes(requiredMarker)) context.addIssue({ code: "custom", path: ["requiredMarkers"], message: "required markers must be active" });
+  }
   for (const activeMarker of rules.activeMarkers) {
     if (!rules.healthyBands[activeMarker]) {
       context.addIssue({ code: "custom", path: ["healthyBands", activeMarker], message: "healthy band required for active marker" });
