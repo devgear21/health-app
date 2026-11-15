@@ -10,7 +10,7 @@ export type PeerProfileSource = {
   scores: { overall: string; health: string; improvement: string } | null;
   ranks: { overall: number; health: number; improvement: number } | null;
   movement: number | null;
-  /** Category awards and badges; `marker` is set when the recognition is about one marker. */
+  /** Category awards and badges; `marker` is set when the recognition reveals a single marker's result. Category awards carry no marker: every ranked participant can hold one whatever their preset. */
   recognitions: Array<{ title: string; marker: MarkerKey | null }>;
   markerScores: Partial<Record<MarkerKey, string>>;
   progress: ProgressBlock[];

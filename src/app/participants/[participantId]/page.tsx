@@ -7,12 +7,14 @@ import { z } from "zod";
 
 import { ProgressBlocks } from "@/app/progress/progress-blocks";
 import { buildProgressBlocks } from "@/domain/dashboard/progress";
+import { awardsHeldBy } from "@/domain/engagement/category-awards";
 import { scoredMeasurementIds, verifiedMarkers } from "@/domain/evidence/verification";
 import { displayScore } from "@/domain/leaderboard/projection";
 import type { MarkerKey } from "@/domain/policies/config";
 import { projectPeerProfile } from "@/domain/profiles/privacy";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
+import { categoryAwardsForRun } from "@/server/services/category-awards";
 import { verifiedMeasurementIds } from "@/server/services/verification";
 import { badgeAwards, memberships, participants, publications, scoreSnapshots, scoringConfigs, seasons } from "@/server/db/schema";
 
@@ -44,7 +46,7 @@ export default async function ParticipantProfilePage(props:{params:Promise<{part
     scores:ranked?{overall:snapshot.overallScore!,health:snapshot.healthScore!,improvement:snapshot.improvementScore!}:null,
     ranks:ranked?{overall:snapshot.overallRank!,health:snapshot.healthRank!,improvement:snapshot.improvementRank!}:null,
     movement:ranked&&typeof previous?.overallRank==="number"?previous.overallRank-snapshot.overallRank!:null,
-    recognitions:awards.map(award=>({title:award.title,marker:award.marker==="overall"?null:award.marker as MarkerKey})),
+    recognitions:[...(published?awardsHeldBy(await categoryAwardsForRun(published.runId,published.rules),person.id).map(award=>({title:award.title,marker:null})):[]),...awards.map(award=>({title:award.title,marker:award.marker==="overall"?null:award.marker as MarkerKey}))],
     markerScores:Object.fromEntries(markerKeys.flatMap(marker=>{const score=record(traceMarkers[marker]).currentScore;return typeof score==="string"?[[marker,score]]:[];})),
     progress:snapshot?buildProgressBlocks({trace:snapshot.trace,activeMarkers}):[],
   },person.privacyPreset);

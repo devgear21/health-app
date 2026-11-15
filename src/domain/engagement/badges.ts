@@ -2,7 +2,7 @@ import type { MarkerKey } from "@/domain/policies/config";
 import { Decimal } from "@/domain/scoring/decimal";
 import type { ParticipantScoreTrace } from "@/domain/scoring/engine";
 
-export type BadgePolicy = { version:string; verifiedCompletion:boolean; healthyMaintenance:boolean; personalBest:boolean; markerAchievementThreshold:string; categoryMinimumEligible?:number };
+export type BadgePolicy = { version:string; verifiedCompletion:boolean; healthyMaintenance:boolean; personalBest:boolean; markerAchievementThreshold:string };
 export type BadgeAward = { badgeKey:"verified_completion"|"healthy_maintenance"|"personal_best"|"marker_achievement"; marker:MarkerKey|"overall"; title:string; explanation:string; criteriaVersion:string };
 
 export function deriveBadgeAwards(input:{trace:ParticipantScoreTrace;policy:BadgePolicy;previousOverallScores:string[]}):BadgeAward[]{
