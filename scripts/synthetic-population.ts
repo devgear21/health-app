@@ -1,7 +1,8 @@
-// Deterministic synthetic population for Simulation run testing.
+// Deterministic synthetic population, shared by the Simulation run tests and the local synthetic seed.
 // Pure data: no database or service imports, so it can also drive engine-only checks.
 
 export type Window = { startsOn: string; endsOn: string };
+export type SeasonWindows = { baseline: Window; endpoint: Window };
 export const SEASON = {
   startsOn: "2027-01-01",
   endsOn: "2027-03-31",
@@ -70,7 +71,7 @@ function fixed(key: string, scenario: Scenario, baseline: MarkerValues, endpoint
   return { key, scenario, ageBand: "30-39", category: "Male", heightCm: 180, baseline, endpoint };
 }
 
-function randomPersona(key: string, next: () => number): Persona {
+export function randomPersona(key: string, next: () => number): Persona {
   const category = next() < 0.5 ? "Male" : "Female";
   const ageBand = (["20-29", "30-39", "40-49", "50-59", "60-69"] as const)[Math.floor(next() * 5)]!;
   const heightCm = category === "Male" ? between(next, 168, 192) : between(next, 155, 178);
@@ -124,10 +125,10 @@ const day = (date: string, offset: number) => new Date(Date.parse(`${date}T00:00
 const at = (date: string, offset: number, time: string) => `${day(date, offset)}T${time}Z`;
 const fmt = (value: number) => String(value);
 
-export function readingsFor(persona: Persona): ReadingSpec[] {
+export function readingsFor(persona: Persona, season: SeasonWindows = SEASON): ReadingSpec[] {
   const specs: ReadingSpec[] = [];
   for (const window of ["baseline", "endpoint"] as const) {
-    const start = SEASON[window].startsOn;
+    const start = season[window].startsOn;
     const values = persona[window];
     for (const offset of [0, 2, 4]) {
       specs.push({ window, measurement: { marker: "vo2_max", value: fmt(values.vo2), unit: "ml/kg/min" }, capturedAt: at(start, offset, "07:00:00"), method: "submaximal treadmill test", deviceModel: "Synthetic Tracker" });
@@ -152,7 +153,7 @@ export function readingsFor(persona: Persona): ReadingSpec[] {
   }
   if (persona.scenario === "correction") {
     // An extra baseline VO2 reading typed wrongly (outlier) that the participant later corrects.
-    specs.push({ window: "baseline", measurement: { marker: "vo2_max", value: "88.0", unit: "ml/kg/min" }, capturedAt: at(SEASON.baseline.startsOn, 6, "07:00:00"), method: "submaximal treadmill test", deviceModel: "Synthetic Tracker", tag: "wrong_vo2" });
+    specs.push({ window: "baseline", measurement: { marker: "vo2_max", value: "88.0", unit: "ml/kg/min" }, capturedAt: at(season.baseline.startsOn, 6, "07:00:00"), method: "submaximal treadmill test", deviceModel: "Synthetic Tracker", tag: "wrong_vo2" });
   }
   if (persona.scenario === "disputed") specs[0] = { ...specs[0]!, tag: "disputed" };
   return specs;
