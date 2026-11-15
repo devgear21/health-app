@@ -42,6 +42,12 @@ describe("one leaderboard table",()=>{
     expect(table.ranked.find(row=>row.participantId==="a")!.coverage).toBeNull();
   });
 
+  it("counts the scored markers that rest on verified readings",()=>{
+    const verifiedCurrent=[snapshot("a",{overall:"83.1",health:"87",improvement:"74"},{overall:1,health:1,improvement:1},{markers:{vo2:{currentScore:"90",currentSelectedIds:["v1"]},hba1c:{currentScore:"80",currentSelectedIds:["h1"]}}})];
+    expect(buildLeaderboardTable({participants,current:verifiedCurrent,verifiedMeasurementIds:new Set(["h1"])}).ranked[0]!.verification).toEqual({verified:1,scored:2});
+    expect(buildLeaderboardTable({participants,current:verifiedCurrent}).ranked[0]!.verification).toEqual({verified:0,scored:2});
+  });
+
   it("reveals marker scores only when the privacy preset allows",()=>{
     const table=buildLeaderboardTable({participants,current});
     expect(table.ranked[0]!.markerScores).toBeNull();
