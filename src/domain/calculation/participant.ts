@@ -5,6 +5,7 @@ import { aggregateBloodPressure, aggregateBodyFat, aggregateSleepDays, aggregate
 import { classifyComparability } from "@/domain/evidence/comparability";
 import { selectEvidenceInWindow } from "@/domain/evidence/selection";
 import { classifyHba1cTiming } from "@/domain/evidence/windows";
+import { canonical, Decimal } from "@/domain/scoring/decimal";
 import { scoreParticipant, type MarkerEvidence, type ParticipantScoreTrace } from "@/domain/scoring/engine";
 import { scoreBloodPressure, scoreBodyFat, scoreHba1c, scoreVo2, scoreWaistHeight, type ScoreResult } from "@/domain/scoring/markers";
 
@@ -53,10 +54,11 @@ type Reduced = MarkerEvidence & { signature: string };
 
 const provisional = (reason: string): Reduced => ({ selectedIds: [], score: null, eligibility: "provisional", comparable: true, maintenanceEligible: false, reasons: [reason], signature: "" });
 
-function scored(aggregate: AggregateResult, result: ScoreResult, signature: string): Reduced {
+function scored(aggregate: AggregateResult, result: ScoreResult, signature: string, reading: string | null = aggregate.value): Reduced {
   if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
-  if (result.status === "withheld") return { selectedIds: aggregate.selectedIds, score: null, eligibility: "withheld", comparable: true, maintenanceEligible: false, reasons: result.reasons, signature };
-  return { selectedIds: aggregate.selectedIds, score: result.score, eligibility: "eligible", comparable: true, maintenanceEligible: false, reasons: result.flags, signature };
+  const shown = reading === null ? {} : { reading };
+  if (result.status === "withheld") return { selectedIds: aggregate.selectedIds, score: null, eligibility: "withheld", comparable: true, maintenanceEligible: false, reasons: result.reasons, signature, ...shown };
+  return { selectedIds: aggregate.selectedIds, score: result.score, eligibility: "eligible", comparable: true, maintenanceEligible: false, reasons: result.flags, signature, ...shown };
 }
 
 function text(payload: Record<string, unknown>, key: string): string | undefined {
@@ -110,7 +112,7 @@ function reduceMarker(marker: MarkerKey, all: CalculationMeasurement[], window: 
   }
   if (marker === "waist_height") {
     const aggregate = aggregateWaistDuplicates(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, waistCm: text(reading.normalizedPayload, "value") ?? "0", protocol: reading.method, heightCm: profile.verifiedHeightCm, heightProfileVersion: profile.heightVersion })), input.evidencePolicy.waistMaximumDifferenceCm);
-    return aggregate.status === "provisional" ? { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons } : scored(aggregate, scoreWaistHeight(aggregate.value, profile.verifiedHeightCm), `waist|${selected[0]!.method}|${profile.heightVersion}`);
+    return aggregate.status === "provisional" ? { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons } : scored(aggregate, scoreWaistHeight(aggregate.value, profile.verifiedHeightCm), `waist|${selected[0]!.method}|${profile.heightVersion}`, canonical(new Decimal(aggregate.value).div(profile.verifiedHeightCm)));
   }
   if (marker === "hba1c") {
     const reading = selected.at(-1)!;
@@ -140,7 +142,9 @@ function reduceMarker(marker: MarkerKey, all: CalculationMeasurement[], window: 
     return scored(aggregate, scoreBodyFat(aggregate.value, anchors), `body_fat|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}|${text(selected[0]!.originalPayload, "conditionKey")}`);
   }
   const aggregate = aggregateSleepDays(selected.map((reading) => ({ id: reading.id, date: localDate(reading), durationHours: Number(text(reading.normalizedPayload, "durationHours")), onsetMinute: number(reading.originalPayload, "onsetMinute"), wakeMinute: number(reading.originalPayload, "wakeMinute"), timezoneOffsetMinutes: number(reading.originalPayload, "timezoneOffsetMinutes"), shiftWork: boolean(reading.originalPayload, "shiftWork") })), input.evidencePolicy.sleepMode);
-  return aggregate.status === "provisional" ? { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons } : scored(aggregate, { status: "eligible", score: aggregate.value, flags: [] }, `sleep|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}`);
+  if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
+  const averageHours = canonical(Decimal.sum(...selected.filter((reading) => aggregate.selectedIds.includes(reading.id)).map((reading) => new Decimal(text(reading.normalizedPayload, "durationHours") ?? "0"))).div(aggregate.selectedIds.length));
+  return scored(aggregate, { status: "eligible", score: aggregate.value, flags: [] }, `sleep|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}`, averageHours);
 }
 
 export function calculateParticipant(input: ParticipantCalculationInput): ParticipantCalculation {
