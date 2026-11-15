@@ -3,7 +3,11 @@ import { shareWeights, validateConfig } from "@/domain/policies/config";
 import { canonical, Decimal } from "./decimal";
 import { scoreProgress, selectImprovement } from "./progress";
 
-export type MarkerEvidence = { selectedIds: string[]; score: string | null; eligibility: "eligible" | "provisional" | "withheld"; comparable: boolean; maintenanceEligible: boolean; reasons: string[] };
+export type MarkerEvidence = {
+  selectedIds: string[]; score: string | null; eligibility: "eligible" | "provisional" | "withheld"; comparable: boolean; maintenanceEligible: boolean; reasons: string[];
+  /** The combined reading behind the score, in the marker's display unit (systolic/diastolic for blood pressure). For display only. */
+  reading?: string;
+};
 export type EngineInput = { config: ScoringConfig; baseline: Partial<Record<MarkerKey, MarkerEvidence>>; current: Partial<Record<MarkerKey, MarkerEvidence>> };
 
 export type MarkerTrace = {
