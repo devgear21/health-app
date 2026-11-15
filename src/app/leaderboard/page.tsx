@@ -23,7 +23,7 @@ function Movement({movement}:{movement:LeaderboardRow["rankMovement"]}){
 }
 
 function Identity({participantId,alias,hasPhoto,isViewer}:{participantId:string;alias:string;hasPhoto:boolean;isViewer:boolean}){
-  return <span className="board-identity">{hasPhoto?<Image src={`/api/participants/${participantId}/photo`} alt="" width={32} height={32} unoptimized/>:<span className="mini-avatar" aria-hidden="true">{alias.slice(0,2).toUpperCase()}</span>}<strong>{alias}{isViewer?" · You":""}</strong></span>;
+  return <span className="board-identity">{hasPhoto?<Image src={`/api/participants/${participantId}/photo`} alt="" width={32} height={32} unoptimized/>:<span className="mini-avatar" aria-hidden="true">{alias.slice(0,2).toUpperCase()}</span>}<Link className="board-name" href={`/participants/${participantId}`}><strong>{alias}{isViewer?" · You":""}</strong></Link></span>;
 }
 
 export default async function LeaderboardPage(props:{searchParams:Promise<{by?:string}>}){
