@@ -8,13 +8,13 @@ export type BadgeAward = { badgeKey:"verified_completion"|"healthy_maintenance"|
 export function deriveBadgeAwards(input:{trace:ParticipantScoreTrace;policy:BadgePolicy;previousOverallScores:string[]}):BadgeAward[]{
   const {trace,policy}=input;const awards:BadgeAward[]=[];
   if(trace.status!=="eligible"||trace.overallScore===null)return awards;
-  if(policy.verifiedCompletion&&!trace.missingMarkers?.length)awards.push({badgeKey:"verified_completion",marker:"overall",title:"Verified completion",explanation:"All active markers had eligible, comparable baseline and current evidence in this calculation.",criteriaVersion:policy.version});
-  if(policy.personalBest&&input.previousOverallScores.length&&input.previousOverallScores.every(score=>new Decimal(trace.overallScore!).gt(score)))awards.push({badgeKey:"personal_best",marker:"overall",title:"Personal best",explanation:"This exact overall score is higher than every earlier completed snapshot in the season.",criteriaVersion:policy.version});
+  if(policy.verifiedCompletion&&!trace.missingMarkers?.length)awards.push({badgeKey:"verified_completion",marker:"overall",title:"Verified completion",explanation:"Every marker counted, at the start and the end of the season.",criteriaVersion:policy.version});
+  if(policy.personalBest&&input.previousOverallScores.length&&input.previousOverallScores.every(score=>new Decimal(trace.overallScore!).gt(score)))awards.push({badgeKey:"personal_best",marker:"overall",title:"Personal best",explanation:"Your best score so far this season.",criteriaVersion:policy.version});
   const threshold=new Decimal(policy.markerAchievementThreshold);
   for(const marker of Object.keys(trace.markers).sort() as MarkerKey[]){
     const markerTrace=trace.markers[marker];if(!markerTrace)continue;
-    if(policy.healthyMaintenance&&markerTrace.maintenanceEligible)awards.push({badgeKey:"healthy_maintenance",marker,title:`${label(marker)} maintenance`,explanation:"Eligible, comparable baseline and current scores both remained inside the configured healthy band.",criteriaVersion:policy.version});
-    if(new Decimal(markerTrace.currentScore).gte(threshold))awards.push({badgeKey:"marker_achievement",marker,title:`${label(marker)} achievement`,explanation:`The current marker score met the configured ${policy.markerAchievementThreshold}-point achievement threshold.`,criteriaVersion:policy.version});
+    if(policy.healthyMaintenance&&markerTrace.maintenanceEligible)awards.push({badgeKey:"healthy_maintenance",marker,title:`${label(marker)} maintenance`,explanation:"Stayed in the healthy range from the start of the season to the end.",criteriaVersion:policy.version});
+    if(new Decimal(markerTrace.currentScore).gte(threshold))awards.push({badgeKey:"marker_achievement",marker,title:`${label(marker)} achievement`,explanation:`Scored ${policy.markerAchievementThreshold} or more on this marker.`,criteriaVersion:policy.version});
   }
   return awards;
 }
