@@ -19,6 +19,7 @@
     "test:integration": "vitest run tests/integration --no-file-parallelism",
     "test:e2e": "playwright test",
     "test:parity": "vitest run tests/parity",
+    "test:simulation": "vitest run --config vitest.simulation.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed:synthetic": "tsx scripts/seed-synthetic.ts",
