@@ -37,8 +37,7 @@ export const scoringRulesInput = z.object({
     healthyMaintenance: z.boolean(),
     personalBest: z.boolean(),
     markerAchievementThreshold: decimal.refine((value) => Number(value) >= 0 && Number(value) <= 100, "marker achievement threshold must be bounded 0-100"),
-    categoryMinimumEligible: z.number().int().min(2).max(100),
-  }).default({ version: "badge-v1", verifiedCompletion: true, healthyMaintenance: true, personalBest: true, markerAchievementThreshold: "90", categoryMinimumEligible: 2 }),
+  }).default({ version: "badge-v1", verifiedCompletion: true, healthyMaintenance: true, personalBest: true, markerAchievementThreshold: "90" }),
   healthyBands: z.partialRecord(marker, healthyBand),
 }).superRefine((rules, context) => {
   if (rules.minimumMarkers !== undefined && rules.minimumMarkers > rules.activeMarkers.length) {
