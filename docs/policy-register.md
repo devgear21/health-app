@@ -10,11 +10,11 @@ Approved by the owner as one batch. In the app, the owner records this by pressi
 |---|---|---|
 | Progress formula | Protected gap, D=20 | (current − baseline) / max(100 − baseline, 20) × 100 |
 | Maintenance | 25 points; healthy band minimum 80 on every marker | |
-| Marker set | Six markers, weights 25/20/15/15/15/10 | Ranking on 5 of 6 markers is planned for weeks 2–3 |
+| Marker set | Six markers, weights 25/20/15/15/15/10 | |
 | Overall split | 70% Health / 30% Improvement | |
 | Sleep | Duration plus 80/20 consistency (`sleepMode: combined`) | 10 nights within 14 days |
 | Evidence | Strict rules kept, plus a single lab or FRIEND treadmill test counts for VO₂ max | Review by exception (docs/adr/0001) |
-| Eligibility | Complete active-marker coverage | |
+| Eligibility | At least `minimumMarkers` (5) of the active markers, including every `requiredMarkers` entry (VO₂ max); missing weights are shared across covered markers | Configurations without these settings still need every active marker |
 | Season | 90 days, 14-day baseline and endpoint windows | |
 | Late entry | Unranked unless the scoring profile exists when the baseline window closes | |
 | Privacy | Peers see score and rank only by default | Participants agree to a short privacy note on joining |

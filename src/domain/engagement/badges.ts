@@ -8,7 +8,7 @@ export type BadgeAward = { badgeKey:"verified_completion"|"healthy_maintenance"|
 export function deriveBadgeAwards(input:{trace:ParticipantScoreTrace;policy:BadgePolicy;previousOverallScores:string[]}):BadgeAward[]{
   const {trace,policy}=input;const awards:BadgeAward[]=[];
   if(trace.status!=="eligible"||trace.overallScore===null)return awards;
-  if(policy.verifiedCompletion)awards.push({badgeKey:"verified_completion",marker:"overall",title:"Verified completion",explanation:"All active markers had eligible, comparable baseline and current evidence in this calculation.",criteriaVersion:policy.version});
+  if(policy.verifiedCompletion&&!trace.missingMarkers?.length)awards.push({badgeKey:"verified_completion",marker:"overall",title:"Verified completion",explanation:"All active markers had eligible, comparable baseline and current evidence in this calculation.",criteriaVersion:policy.version});
   if(policy.personalBest&&input.previousOverallScores.length&&input.previousOverallScores.every(score=>new Decimal(trace.overallScore!).gt(score)))awards.push({badgeKey:"personal_best",marker:"overall",title:"Personal best",explanation:"This exact overall score is higher than every earlier completed snapshot in the season.",criteriaVersion:policy.version});
   const threshold=new Decimal(policy.markerAchievementThreshold);
   for(const marker of Object.keys(trace.markers).sort() as MarkerKey[]){
