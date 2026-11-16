@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "sfmono-regular",
+        "createdAt": "2026-11-16T03:42:51.976Z",
+        "reason": "agent decided: system monospace stack used only for the admin scoring-config JSON textarea and import contract code block, where code needs fixed width"
+      }
+    ]
+  }
+}

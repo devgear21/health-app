@@ -22,7 +22,7 @@ export default async function MembersAdminPage() {
     .where(and(eq(memberships.userId, session.user.id), eq(memberships.status, "active")))
     .limit(1);
   if (!scope) {
-    return <main className="auth-shell"><section className="auth-card"><p className="eyebrow">Access restricted</p><h1>Administrator role required</h1><p>Your current group membership does not include member administration.</p></section></main>;
+    return <main className="auth-shell"><section className="auth-card"><h1>Administrator role required</h1><p className="meta">Access restricted</p><p>Your current group membership does not include member administration.</p></section></main>;
   }
   const [invitationRows, memberRows] = await Promise.all([
     db.select({
