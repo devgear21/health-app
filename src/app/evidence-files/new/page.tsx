@@ -8,6 +8,8 @@ import { db } from "@/server/db";
 import { consentEvents, measurements, memberships, participants } from "@/server/db/schema";
 import { env } from "@/server/env";
 
+import { AppBar } from "@/ui/app-bar";
+
 import { EvidenceFileForm } from "./evidence-file-form";
 
 export default async function NewEvidenceFilePage() {
@@ -28,10 +30,9 @@ export default async function NewEvidenceFilePage() {
   for (const decision of decisions) if (!latest.has(decision.purpose)) latest.set(decision.purpose, decision.decision);
   const allowed = latest.get("health_data_processing") === "granted" && latest.get("evidence_files") === "granted";
 
-  return <main className="auth-shell measurement-shell">
-    <Link className="wordmark" href="/">Health Leaderboard</Link>
+  return <><AppBar active="you" /><main className="auth-shell measurement-shell">
     <section className="auth-card wide measurement-card">
-      <p className="eyebrow">Private report</p><h1>Upload a report</h1>
+      <h1>Upload a report</h1><p className="meta">Private report</p>
       <p>Only you and the group&apos;s reviewers can open it, and every download is logged.</p>
       <p>Attach a lab or medical report to a reading and that reading shows as Verified on the leaderboard.</p>
       {allowed ? <EvidenceFileForm
@@ -40,5 +41,5 @@ export default async function NewEvidenceFilePage() {
       /> : <div className="empty-state"><strong>Two privacy choices needed first</strong><p>Turn on health data and report files in privacy settings, then come back to upload.</p><Link className="button primary" href="/profile/settings">Review privacy settings</Link></div>}
       <Link className="form-link" href="/profile/settings">Return to privacy & profile</Link>
     </section>
-  </main>;
+  </main></>;
 }

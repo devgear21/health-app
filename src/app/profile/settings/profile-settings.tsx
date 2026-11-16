@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import { AppBar } from "@/ui/app-bar";
+import { Icon } from "@/ui/icons";
 
 type PrivacyPreset = "score_rank" | "marker_scores" | "approved_measurements";
 type ConsentPurpose = "participation" | "health_data_processing" | "evidence_files";
@@ -139,12 +141,11 @@ export function ProfileSettings(props: {
   }
 
   return (
-    <main className="settings-shell">
+    <><AppBar active="you" /><main className="settings-shell">
       <header className="settings-header">
         <div>
-          <Link className="wordmark" href="/">Health Leaderboard</Link>
-          <p className="eyebrow">{props.groupName}</p>
           <h1>Privacy & profile</h1>
+          <p className="meta">{props.groupName}</p>
           <p className="lede">Manage how you appear to peers and review your private scoring attributes.</p>
         </div>
         <button className="button ghost" onClick={() => authClient.signOut({ fetchOptions: { onSuccess: () => { router.push("/sign-in"); router.refresh(); } } })}>Sign out</button>
@@ -155,7 +156,7 @@ export function ProfileSettings(props: {
       <div className="data-actions"><div><strong>Your data</strong><span>Download your history or request a correction without rewriting prior records.</span></div><div className="evidence-actions"><Link className="button ghost" href="/disputes">Correction requests</Link><a className="button ghost" href="/api/profile/export">Download my data</a></div></div>
 
       <section className="panel" aria-labelledby="deletion-heading">
-        <p className="eyebrow">Data rights</p><h2 id="deletion-heading">Request deletion</h2>
+        <h2 id="deletion-heading">Request deletion</h2>
         <p>A request starts an authorized review against the approved retention policy. Audit, dispute, published-result, or legally required records may need to be retained with a documented rationale.</p>
         {deletionRequest?.state === "pending" ? <p className="notice"><strong>Pending since {new Date(deletionRequest.createdAt).toLocaleDateString()}.</strong> An authorized operator must record an outcome.</p> : <>
           {deletionRequest?.state === "resolved" && <p className="quiet">Most recent outcome: {deletionRequest.outcome?.replaceAll("_", " ")} · {deletionRequest.resolvedAt ? new Date(deletionRequest.resolvedAt).toLocaleDateString() : "date unavailable"}</p>}
@@ -165,7 +166,6 @@ export function ProfileSettings(props: {
 
       <div className="settings-grid">
         <section className="panel" aria-labelledby="profile-heading">
-          <p className="eyebrow">Identity</p>
           <h2 id="profile-heading">Your profile</h2>
           <p className="quiet">Signed in as {props.email}</p>
           <p className="quiet">Current weight: {props.currentWeight ? <><strong>{props.currentWeight.value}</strong> · {new Date(props.currentWeight.capturedAt).toLocaleDateString()}</> : <Link href="/measurements/new">not recorded yet</Link>} <small>(not part of your score)</small></p>
@@ -191,7 +191,6 @@ export function ProfileSettings(props: {
         </section>
 
         <section className="panel" aria-labelledby="scoring-heading">
-          <p className="eyebrow">Private</p>
           <h2 id="scoring-heading">Scoring profile</h2>
           {props.scoringProfile ? <dl className="detail-list">
             <div><dt>Date of birth</dt><dd>{props.scoringProfile.dateOfBirth ?? `Age band ${props.scoringProfile.ageBand}`}</dd></div>
@@ -209,7 +208,6 @@ export function ProfileSettings(props: {
         </section>
 
         <section className="panel season-status-panel" aria-labelledby="season-status-heading">
-          <p className="eyebrow">Participation</p>
           <h2 id="season-status-heading">Current season</h2>
           {props.seasonStatus ? <>
             <dl className="detail-list">
@@ -226,7 +224,7 @@ export function ProfileSettings(props: {
         </section>
 
         <section className="panel consent-panel" aria-labelledby="consent-heading">
-          <div className="section-heading"><div><p className="eyebrow">Notice {props.noticeVersion}</p><h2 id="consent-heading">Consent choices</h2></div></div>
+          <div className="section-heading"><div><h2 id="consent-heading">Consent choices</h2><p className="meta">Notice {props.noticeVersion}</p></div></div>
           <p>Each choice creates a dated history event. Withdrawal is recorded immediately; related operational or retention steps may require administrator follow-up.</p>
           <div className="consent-list">
             {(Object.keys(consentCopy) as ConsentPurpose[]).map((purpose) => {
@@ -244,7 +242,7 @@ export function ProfileSettings(props: {
         </section>
 
         <section className="panel evidence-panel" aria-labelledby="evidence-heading">
-          <div className="section-heading"><div><p className="eyebrow">Private reports</p><h2 id="evidence-heading">Your reports</h2></div><div className="evidence-actions"><Link className="button ghost" href="/evidence-files/new">Upload report</Link><Link className="button primary" href="/measurements/new">Add measurement</Link></div></div>
+          <div className="section-heading"><div><h2 id="evidence-heading">Your reports</h2></div><div className="evidence-actions"><Link className="button ghost" href="/evidence-files/new">Upload report</Link><Link className="button primary" href="/measurements/new">Add measurement</Link></div></div>
           <p>Readings you enter show as Self-reported. Attach a lab or medical report to a reading to mark it Verified.</p>
           <div className="evidence-list">
             {props.recentEvidence.map((row) => <article className="evidence-row" key={row.id}>
@@ -255,11 +253,11 @@ export function ProfileSettings(props: {
           </div>
           <h3>Private files</h3>
           <div className="file-list">
-            {props.evidenceFiles.map((file) => <a className="file-row" href={`/api/evidence-files/${file.id}`} key={file.id}><span><strong>{file.fileName}</strong><small>{file.mediaType} · {Math.ceil(file.byteSize / 1024)} KB · {new Date(file.createdAt).toLocaleDateString()}</small></span><span aria-hidden="true">Download ↓</span></a>)}
+            {props.evidenceFiles.map((file) => <a className="file-row" href={`/api/evidence-files/${file.id}`} key={file.id}><span><strong>{file.fileName}</strong><small>{file.mediaType} · {Math.ceil(file.byteSize / 1024)} KB · {new Date(file.createdAt).toLocaleDateString()}</small></span><span aria-hidden="true">Download <Icon name="arrow-down" size={14} /></span></a>)}
             {props.evidenceFiles.length === 0 && <p className="quiet">No reports uploaded yet.</p>}
           </div>
         </section>
       </div>
-    </main>
+    </main></>
   );
 }

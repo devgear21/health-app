@@ -23,7 +23,7 @@ export default async function EvidenceReviewPage() {
     .where(and(eq(memberships.userId, session.user.id), eq(memberships.status, "active")))
     .limit(1);
   if (!scope) {
-    return <main className="auth-shell"><section className="auth-card"><p className="eyebrow">Access restricted</p><h1>Reviewer role required</h1><p>Your current membership does not include evidence review.</p></section></main>;
+    return <main className="auth-shell"><section className="auth-card"><h1>Reviewer role required</h1><p className="meta">Access restricted</p><p>Your current membership does not include evidence review.</p></section></main>;
   }
 
   const [measurementRows, reviewRows, successorRows, fileRows] = await Promise.all([

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { consentEvents, memberships, participants } from "@/server/db/schema";
+import { AppBar } from "@/ui/app-bar";
 
 import { MeasurementForm } from "./measurement-form";
 
@@ -22,17 +23,16 @@ export default async function NewMeasurementPage() {
   )).orderBy(desc(consentEvents.occurredAt), desc(consentEvents.createdAt)).limit(1);
 
   return (
-    <main className="auth-shell measurement-shell">
-      <Link className="wordmark" href="/">Health Leaderboard</Link>
+    <><AppBar active="add" /><main className="auth-shell measurement-shell">
       <section className="auth-card wide measurement-card">
-        <p className="eyebrow">Self-reported</p>
         <h1>Add a measurement</h1>
+        <p className="meta">Self-reported</p>
         <p>Readings count towards your score straight away. Unusual values or big jumps are checked by a reviewer first.</p>
         {consent?.decision === "granted"
           ? <MeasurementForm initialTimeZone={profile.timeZone} />
           : <div className="empty-state"><strong>Health-data consent required</strong><p>Grant health-data processing consent in your privacy settings before submitting measurements.</p><Link className="button primary" href="/profile/settings">Review privacy settings</Link></div>}
         <Link className="form-link" href="/profile/settings">Return to privacy & profile</Link>
       </section>
-    </main>
+    </main></>
   );
 }

@@ -59,11 +59,11 @@ export function ImportAdmin(props: {
   }
 
   return <main className="admin-shell">
-    <header className="admin-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><p className="eyebrow">{props.groupName}</p><h1>Structured imports</h1><p className="lede">Upload provider-neutral CSV evidence without changing scoring rules or publication state.</p></div><div className="evidence-actions"><Link className="button ghost" href="/admin/operations">Operations</Link><Link className="button ghost" href="/admin/seasons">Seasons</Link></div></header>
+    <header className="admin-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><h1>Structured imports</h1><p className="meta">{props.groupName}</p><p className="lede">Upload provider-neutral CSV evidence without changing scoring rules or publication state.</p></div><div className="evidence-actions"><Link className="button ghost" href="/admin/operations">Operations</Link><Link className="button ghost" href="/admin/seasons">Seasons</Link></div></header>
     <p className="notice" aria-live="polite">{message}</p>
     <div className="admin-grid import-layout">
       <section className="panel" aria-labelledby="upload-heading">
-        <p className="eyebrow">Contract health-measurements-v1</p><h2 id="upload-heading">Upload CSV</h2>
+        <h2 id="upload-heading">Upload CSV</h2><p className="meta">Contract health-measurements-v1</p>
         <form className="form-stack" onSubmit={upload}>
           <label>Structured measurement file<input name="file" type="file" accept=".csv,text/csv" required /></label>
           <button className="button primary" disabled={pending} type="submit">{pending ? "Importing…" : "Validate and import"}</button>
@@ -72,7 +72,7 @@ export function ImportAdmin(props: {
         <details className="contract-details"><summary>Required column order</summary><code>{structuredImportColumns.join(",")}</code><p>Blood pressure uses systolic and diastolic; other markers use value. Empty optional cells must remain as comma-separated columns.</p></details>
       </section>
       <section className="panel" aria-labelledby="batch-heading">
-        <div className="section-heading"><div><p className="eyebrow">Operations</p><h2 id="batch-heading">Recent batches</h2></div><span className="count">{props.batches.length}</span></div>
+        <div className="section-heading"><div><h2 id="batch-heading">Recent batches</h2><p className="meta">Operations</p></div><span className="count">{props.batches.length}</span></div>
         <div className="import-batches">{props.batches.map((batch) => <article key={batch.id}>
           <div><strong>{batch.schemaVersion}</strong><small>{new Date(batch.createdAt).toLocaleString()} · hash {batch.fileHash}…</small></div>
           <span className={`status ${batch.state}`}>{batch.state.replaceAll("_", " ")}</span>

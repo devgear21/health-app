@@ -42,8 +42,8 @@ export default async function ProfileSettingsPage() {
     return (
       <main className="auth-shell">
         <section className="auth-card">
-          <p className="eyebrow">Profile unavailable</p>
           <h1>No active membership</h1>
+          <p className="meta">Profile unavailable</p>
           <p>Your profile settings are available only while your group membership is active.</p>
           <Link className="button ghost" href="/">Return home</Link>
         </section>
