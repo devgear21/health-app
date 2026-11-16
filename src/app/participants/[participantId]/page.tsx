@@ -16,6 +16,8 @@ import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { categoryAwardsForRun } from "@/server/services/category-awards";
 import { verifiedMeasurementIds } from "@/server/services/verification";
+import { AppBar } from "@/ui/app-bar";
+import { Icon } from "@/ui/icons";
 import { badgeAwards, memberships, participants, publications, scoreSnapshots, scoringConfigs, seasons } from "@/server/db/schema";
 
 const markerKeys:MarkerKey[]=["vo2","waist_height","hba1c","blood_pressure","body_fat","sleep"];
@@ -52,12 +54,13 @@ export default async function ParticipantProfilePage(props:{params:Promise<{part
   },person.privacyPreset);
   const verified=profile.progress&&snapshot?verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified:[];
   const isViewer=person.id===viewer.participantId;
-  return <main className="settings-shell dashboard-shell">
-    <header className="dashboard-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><div className="dashboard-identity">{profile.hasPhoto?<Image src={`/api/participants/${person.id}/photo`} alt="" width={64} height={64} unoptimized/>:<span aria-hidden="true">{profile.alias.slice(0,2).toUpperCase()}</span>}<div><p className="eyebrow">{published?.seasonName??"No season published yet"}</p><h1>{profile.alias}</h1></div></div>{isViewer&&<p className="lede">This is how other participants see you. <Link href="/profile/settings">Change what they see</Link></p>}</div><nav className="dashboard-nav"><Link className="button ghost" href="/leaderboard">Leaderboard</Link><Link className="button ghost" href="/dashboard">My score</Link></nav></header>
-    <section className="score-summary home-score"><article className="primary-score"><p className="eyebrow">Score</p><strong>{profile.scores?displayScore(profile.scores.overall):"—"}</strong><span>{profile.ranks?<>Rank #{profile.ranks.overall}{profile.movement===null?"":profile.movement===0?" · no change":` · ${profile.movement>0?"↑":"↓"} ${Math.abs(profile.movement)}`} since last update</>:"Not on the board yet"}</span></article><article><p>Current health{profile.ranks&&` · #${profile.ranks.health}`}</p><strong>{profile.scores?displayScore(profile.scores.health):"—"}</strong></article><article><p>Improvement{profile.ranks&&` · #${profile.ranks.improvement}`}</p><strong>{profile.scores?displayScore(profile.scores.improvement):"—"}</strong></article></section>
-    {profile.recognitions.length>0&&<section className="award-strip" aria-label="Awards and badges">{profile.recognitions.map(recognition=><span key={`${recognition.title}-${recognition.marker}`}>✦ {recognition.title}</span>)}</section>}
+  return <><AppBar active="board"/><main className="settings-shell dashboard-shell">
+    <header className="page-header"><div className="dashboard-identity">{profile.hasPhoto?<Image src={`/api/participants/${person.id}/photo`} alt="" width={64} height={64} unoptimized/>:<span aria-hidden="true">{profile.alias.slice(0,2).toUpperCase()}</span>}<div><h1>{profile.alias}</h1><p className="meta">{published?.seasonName??"No season published yet"}</p></div></div></header>
+    {isViewer&&<p className="home-note">This is how other participants see you. <Link href="/profile/settings">Change what they see</Link></p>}
+    <section className="score-summary home-score"><article className="primary-score"><p>Score</p><strong>{profile.scores?displayScore(profile.scores.overall):"—"}</strong><span>{profile.ranks?<>Rank #{profile.ranks.overall}{profile.movement===null?"":profile.movement===0?" · no change":` · ${profile.movement>0?"up":"down"} ${Math.abs(profile.movement)}`} since last update</>:"Not on the board yet"}</span></article><article><p>Current health{profile.ranks&&` · #${profile.ranks.health}`}</p><strong>{profile.scores?displayScore(profile.scores.health):"—"}</strong></article><article><p>Improvement{profile.ranks&&` · #${profile.ranks.improvement}`}</p><strong>{profile.scores?displayScore(profile.scores.improvement):"—"}</strong></article></section>
+    {profile.recognitions.length>0&&<section className="award-strip" aria-label="Awards and badges">{profile.recognitions.map(recognition=><span key={`${recognition.title}-${recognition.marker}`}><Icon name="award" size={16}/>{recognition.title}</span>)}</section>}
     {profile.markerScores&&!profile.progress&&<section className="panel"><div className="section-heading"><h2>Marker scores</h2></div><div className="marker-chips peer-marker-scores">{activeMarkers.map(marker=><span key={marker}>{markerLabels[marker]} {profile.markerScores?.[marker]?displayScore(profile.markerScores[marker]!):"—"}</span>)}</div></section>}
     {profile.progress&&<ProgressBlocks blocks={profile.progress} verified={verified}/>}
     {!profile.markerScores&&<p className="home-note">{profile.alias} shares their score and rank only.</p>}
-  </main>;
+  </main></>;
 }

@@ -61,9 +61,9 @@ export function WelcomeFlow(props: { alias: string; groupName: string; initialSt
   return (
     <main className="auth-shell">
       <section className="auth-card wide">
-        <p className="eyebrow">{props.groupName} · step {step === "consent" ? 1 : 2} of 2</p>
         {step === "consent" ? <>
           <h1>Welcome, {props.alias}</h1>
+          <p className="meta">{props.groupName} · step 1 of 2</p>
           <p className="lede">Before you start, here&apos;s how your data is used.</p>
           <ul className="privacy-note">
             <li>Your measurements are used only to work out your scores in this group.</li>
@@ -78,6 +78,7 @@ export function WelcomeFlow(props: { alias: string; groupName: string; initialSt
           </form>
         </> : <>
           <h1>About you</h1>
+          <p className="meta">{props.groupName} · step 2 of 2</p>
           <p className="lede">These set your personal targets. They&apos;re never shown to other members, and they lock when the season starts.</p>
           <form className="form-stack" onSubmit={saveProfile}>
             <label>Date of birth<input name="dateOfBirth" type="date" required max={new Date().toISOString().slice(0, 10)} /></label>

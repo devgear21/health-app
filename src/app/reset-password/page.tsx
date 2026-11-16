@@ -11,8 +11,8 @@ export default async function ResetPasswordPage(props: {
     <main className="auth-shell">
       <Link className="wordmark" href="/">Health Leaderboard</Link>
       <section className="auth-card">
-        <p className="eyebrow">Account recovery</p>
         <h1>{invalid ? "Reset link unavailable" : "Choose a new password"}</h1>
+        <p className="meta">Account recovery</p>
         {invalid ? <>
           <p>This reset link is invalid or has expired. Request a new link to continue.</p>
           <Link className="button primary" href="/forgot-password">Request another link</Link>

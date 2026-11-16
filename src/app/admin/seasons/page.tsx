@@ -22,7 +22,7 @@ export default async function SeasonAdminPage() {
     .innerJoin(roleGrants, and(eq(roleGrants.groupId, memberships.groupId), eq(roleGrants.userId, memberships.userId), inArray(roleGrants.role, ["competition_admin", "product_owner"]), isNull(roleGrants.revokedAt)))
     .where(and(eq(memberships.userId, session.user.id), eq(memberships.status, "active")));
   const scope = scopes[0];
-  if (!scope) return <main className="auth-shell"><section className="auth-card"><p className="eyebrow">Access restricted</p><h1>Season manager role required</h1></section></main>;
+  if (!scope) return <main className="auth-shell"><section className="auth-card"><h1>Season manager role required</h1><p className="meta">Access restricted</p></section></main>;
   const roles = [...new Set(scopes.filter((row) => row.groupId === scope.groupId).map((row) => row.role))];
   const [configs, seasonRows, runRows, publicationRows] = await Promise.all([
     db.select({ id: scoringConfigs.id, version: scoringConfigs.version, state: scoringConfigs.state, activation: scoringConfigs.rules, frozenAt: scoringConfigs.frozenAt, effectiveFrom: scoringConfigs.effectiveFrom, createdAt: scoringConfigs.createdAt }).from(scoringConfigs).where(eq(scoringConfigs.groupId, scope.groupId)).orderBy(desc(scoringConfigs.createdAt)),
