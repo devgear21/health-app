@@ -10,7 +10,7 @@ const windows = { baselineWindow: { start: "2027-01-01T00:00:00Z", endExclusive:
 function config(marker: MarkerKey): ScoringConfig {
   return {
     version: "simulation-v1", state: "frozen", activation: "simulation_only", approvalsComplete: false,
-    weights: { vo2: "0", waist_height: "0", hba1c: "0", blood_pressure: "0", body_fat: "0", sleep: "0", [marker]: "100" },
+    weights: { vo2: "0", waist_height: "0", hba1c: "0", resting_heart_rate: "0", body_fat: "0", sleep: "0", [marker]: "100" },
     activeMarkers: [marker], healthShare: "70", improvementShare: "30", progressMode: "protected", progressGap: "20", maintenanceCredit: "25",
   };
 }

@@ -19,4 +19,4 @@ export function deriveBadgeAwards(input:{trace:ParticipantScoreTrace;policy:Badg
   return awards;
 }
 
-function label(marker:MarkerKey):string{return ({vo2:"VO₂",waist_height:"Waist-to-height",hba1c:"HbA1c",blood_pressure:"Blood pressure",body_fat:"Body fat",sleep:"Sleep"})[marker];}
+function label(marker:MarkerKey):string{return ({vo2:"VO₂",waist_height:"Waist-to-height",hba1c:"HbA1c",resting_heart_rate:"Resting heart rate",body_fat:"Body fat",sleep:"Sleep"})[marker];}

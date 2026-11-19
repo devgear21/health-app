@@ -23,8 +23,8 @@ import { LineArt } from "@/ui/line-art";
 import { markerStyle } from "@/ui/marker-style";
 import { PinHero } from "@/ui/pin-hero";
 
-const markerKeys:MarkerKey[]=["vo2","waist_height","hba1c","blood_pressure","body_fat","sleep"];
-const markerLabels:Record<MarkerKey,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",blood_pressure:"Blood pressure",body_fat:"Body fat",sleep:"Sleep"};
+const markerKeys:MarkerKey[]=["vo2","waist_height","hba1c","resting_heart_rate","body_fat","sleep"];
+const markerLabels:Record<MarkerKey,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",resting_heart_rate:"Resting heart rate",body_fat:"Body fat",sleep:"Sleep"};
 
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 function strings(value:unknown):string[]{return Array.isArray(value)?value.filter((item):item is string=>typeof item==="string"):[];}

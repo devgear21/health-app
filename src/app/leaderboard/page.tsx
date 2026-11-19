@@ -17,7 +17,7 @@ import { Icon } from "@/ui/icons";
 const boardColumns:Array<{board:BoardKey;title:string}>=[{board:"health",title:"Health"},{board:"improvement",title:"Improvement"},{board:"overall",title:"Overall"}];
 const boardNames:Record<BoardKey,string>={overall:"Overall",health:"Current health",improvement:"Most improved"};
 const sortOrder:BoardKey[]=["overall","health","improvement"];
-const markerLabels:Record<string,string>={vo2:"VO₂",waist_height:"Waist / height",hba1c:"HbA1c",blood_pressure:"Blood pressure",body_fat:"Body fat",sleep:"Sleep"};
+const markerLabels:Record<string,string>={vo2:"VO₂",waist_height:"Waist / height",hba1c:"HbA1c",resting_heart_rate:"Resting heart rate",body_fat:"Body fat",sleep:"Sleep"};
 const boardHref=(board:BoardKey)=>board==="overall"?"/leaderboard":`/leaderboard?by=${board}`;
 
 function Movement({movement}:{movement:LeaderboardRow["rankMovement"]}){

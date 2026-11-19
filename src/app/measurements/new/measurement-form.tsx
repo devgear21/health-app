@@ -92,16 +92,7 @@ export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }
         <p className="quiet">If any of these apply, your HbA1c is kept out of the competition score. It isn&apos;t counted as zero.</p>
       </>}
 
-      {marker === "blood_pressure" && <>
-        <div className="field-pair">
-          <label>First: systolic<input name="systolic" inputMode="numeric" pattern="\d+(\.\d+)?" required /></label>
-          <label>First: diastolic<input name="diastolic" inputMode="numeric" pattern="\d+(\.\d+)?" required /></label>
-        </div>
-        <div className="field-pair">
-          <label>Second: systolic<input name="systolic2" inputMode="numeric" pattern="\d+(\.\d+)?" required /></label>
-          <label>Second: diastolic<input name="diastolic2" inputMode="numeric" pattern="\d+(\.\d+)?" required /></label>
-        </div>
-      </>}
+      {marker === "resting_heart_rate" && <label>Resting heart rate (bpm)<input name="value" inputMode="numeric" pattern="\d+(\.\d+)?" required /></label>}
 
       {marker === "body_fat" && <>
         <label>Body fat (%)<input name="value" inputMode="decimal" pattern="\d+(\.\d+)?" required /></label>
@@ -122,7 +113,7 @@ export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }
         <label>Total sleep in hours (optional)<input name="totalSleep" inputMode="decimal" pattern="\d+(\.\d+)?" placeholder="Leave blank to use the times above" /></label>
       </> : <label>When<input name="capturedAt" type="datetime-local" required defaultValue={nowLocal()} /></label>}
 
-      {(marker === "vo2_max" || marker === "body_fat" || marker === "blood_pressure" || marker === "sleep") && <label>Device (optional)<input name="deviceModel" maxLength={120} placeholder="e.g. Garmin Forerunner 265" /></label>}
+      {(marker === "vo2_max" || marker === "body_fat" || marker === "resting_heart_rate" || marker === "sleep") && <label>Device (optional)<input name="deviceModel" maxLength={120} placeholder="e.g. Garmin Forerunner 265" /></label>}
 
       <button className="button primary" disabled={pending} type="submit">{pending ? "Saving…" : "Save"}</button>
       <p className="form-message" aria-live="polite">{message}</p>

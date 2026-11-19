@@ -16,7 +16,7 @@ const snapshot = (participantId:string, scores:{overall:string;health:string;imp
 describe("one leaderboard table",()=>{
   const current=[
     snapshot("a",{overall:"83.1",health:"87",improvement:"74"},{overall:1,health:1,improvement:2}),
-    snapshot("b",{overall:"77",health:"71",improvement:"91"},{overall:2,health:2,improvement:1},{markers:{vo2:{currentScore:"88.25"}},coveredMarkers:["vo2","waist_height","blood_pressure","body_fat","sleep"],missingMarkers:["hba1c"]}),
+    snapshot("b",{overall:"77",health:"71",improvement:"91"},{overall:2,health:2,improvement:1},{markers:{vo2:{currentScore:"88.25"}},coveredMarkers:["vo2","waist_height","resting_heart_rate","body_fat","sleep"],missingMarkers:["hba1c"]}),
   ];
   const previous=[
     snapshot("a",{overall:"80",health:"80",improvement:"80"},{overall:2,health:1,improvement:1}),

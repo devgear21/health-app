@@ -63,13 +63,13 @@ export function ImportAdmin(props: {
     <p className="notice" aria-live="polite">{message}</p>
     <div className="admin-grid import-layout">
       <section className="panel" aria-labelledby="upload-heading">
-        <h2 id="upload-heading">Upload CSV</h2><p className="meta">Contract health-measurements-v1</p>
+        <h2 id="upload-heading">Upload CSV</h2><p className="meta">Contract health-measurements-v2</p>
         <form className="form-stack" onSubmit={upload}>
           <label>Structured measurement file<input name="file" type="file" accept=".csv,text/csv" required /></label>
           <button className="button primary" disabled={pending} type="submit">{pending ? "Importing…" : "Validate and import"}</button>
         </form>
         <p className="privacy-note">Maximum 2 MB and 5,000 rows. The operational log stores hashes, counts, line numbers and bounded error categories—not raw submitted values.</p>
-        <details className="contract-details"><summary>Required column order</summary><code>{structuredImportColumns.join(",")}</code><p>Blood pressure uses systolic and diastolic; other markers use value. Empty optional cells must remain as comma-separated columns.</p></details>
+        <details className="contract-details"><summary>Required column order</summary><code>{structuredImportColumns.join(",")}</code><p>Every marker uses the value column. Empty optional cells must remain as comma-separated columns.</p></details>
       </section>
       <section className="panel" aria-labelledby="batch-heading">
         <div className="section-heading"><div><h2 id="batch-heading">Recent batches</h2><p className="meta">Operations</p></div><span className="count">{props.batches.length}</span></div>

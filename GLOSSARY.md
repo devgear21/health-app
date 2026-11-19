@@ -5,12 +5,24 @@ A private, invitation-only competition in which participants earn game scores fr
 ## Scoring
 
 **Marker**:
-One of the health measures that contributes to a score: VO₂ max, waist-to-height ratio, HbA1c, blood pressure, body fat percentage, and sleep.
+One of the health measures that contributes to a score: VO₂ max, waist-to-height ratio, HbA1c, resting heart rate, body fat percentage, and sleep.
 _Avoid_: Metric, biomarker, measure
 
 **Marker Score**:
-A 0–100 game score for one marker, derived from that marker's evidence and reference targets.
+A 0–100 game score for one marker, read off a straight line between that marker's two goalposts.
 _Avoid_: Points, rating
+
+**Goalpost**:
+One of a marker's two fixed values that set its score line: the full-score goalpost (the healthy level, 100) and the zero goalpost (a very unhealthy level, 0). Values beyond the full-score goalpost earn no extra points. A marker where both too little and too much are unhealthy, such as sleep, has a pair on each side.
+_Avoid_: Anchor, threshold, cut-off
+
+**Resting Heart Rate**:
+The marker for heart rate at rest, in beats per minute. It replaced blood pressure, which is not recorded at all.
+_Avoid_: Pulse, heart rate (alone)
+
+**Score Hold**:
+A safety rule that withholds a marker score instead of putting a reading on the goalpost line, because the reading needs a health interpretation rather than points.
+_Avoid_: Exclusion, rejection
 
 **Weight**:
 A marker's share of the total score. The weights of the active markers sum to 100% and are fixed for the season.

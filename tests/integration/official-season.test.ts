@@ -16,12 +16,12 @@ Object.assign(process.env, {
 const rules = {
   activation: "official" as const,
   activationAllowed: true,
-  weights: { vo2: "25", waist_height: "20", hba1c: "15", blood_pressure: "15", body_fat: "15", sleep: "10" },
-  activeMarkers: ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"] as Array<"vo2" | "waist_height" | "hba1c" | "blood_pressure" | "body_fat" | "sleep">,
+  weights: { vo2: "25", waist_height: "20", hba1c: "15", resting_heart_rate: "15", body_fat: "15", sleep: "10" },
+  activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"] as Array<"vo2" | "waist_height" | "hba1c" | "resting_heart_rate" | "body_fat" | "sleep">,
   healthShare: "70", improvementShare: "30", progressMode: "protected" as const, progressGap: "20", maintenanceCredit: "25",
   referenceVersion: "brief-v1", lateEntryRule: "unranked" as const,
   evidencePolicy: { sleepMode: "combined" as const, waistMaximumDifferenceCm: "1", bodyFatMinimumCount: 3, hba1cTimingToleranceDays: 2 },
-  healthyBands: { vo2: { minimum: "80" }, waist_height: { minimum: "80" }, hba1c: { minimum: "80" }, blood_pressure: { minimum: "80" }, body_fat: { minimum: "80" }, sleep: { minimum: "80" } },
+  healthyBands: { vo2: { minimum: "80" }, waist_height: { minimum: "80" }, hba1c: { minimum: "80" }, resting_heart_rate: { minimum: "80" }, body_fat: { minimum: "80" }, sleep: { minimum: "80" } },
 };
 
 run.sequential("official season with owner-attested launch gates", () => {

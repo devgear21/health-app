@@ -51,7 +51,7 @@ describe("Simulation invariants across seeded populations", () => {
   }, TIMEOUT);
 
   it("never treat a marker with removed evidence as zero: the participant becomes unranked instead", () => {
-    const markers = ["vo2_max", "waist_circumference", "hba1c", "blood_pressure", "body_fat", "sleep"] as const;
+    const markers = ["vo2_max", "waist_circumference", "hba1c", "resting_heart_rate", "body_fat", "sleep"] as const;
     fc.assert(fc.property(fc.integer({ min: 1, max: 2 ** 31 - 1 }), fc.constantFrom(...markers), fc.constantFrom("baseline", "endpoint"), (seed, marker, window) => {
       const personas = buildPopulation(seed, 6);
       const target = personas.at(-1)!;

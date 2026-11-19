@@ -13,8 +13,8 @@ export type HomeMarkerRow = {
 };
 export type ImproveNext = { kind: "missing"; marker: MarkerKey } | { kind: "opportunity"; marker: MarkerKey; points: string };
 
-export const units: Record<MarkerKey, string> = { vo2: "ml/kg/min", waist_height: "", hba1c: "%", blood_pressure: "mmHg", body_fat: "%", sleep: "h" };
-const decimalPlaces: Record<MarkerKey, number> = { vo2: 1, waist_height: 2, hba1c: 1, blood_pressure: 0, body_fat: 1, sleep: 1 };
+export const units: Record<MarkerKey, string> = { vo2: "ml/kg/min", waist_height: "", hba1c: "%", resting_heart_rate: "bpm", body_fat: "%", sleep: "h" };
+const decimalPlaces: Record<MarkerKey, number> = { vo2: 1, waist_height: 2, hba1c: 1, resting_heart_rate: 0, body_fat: 1, sleep: 1 };
 
 type Trace = { status?: unknown; markers?: unknown; missingMarkers?: unknown; evidence?: unknown };
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
@@ -26,19 +26,14 @@ function rounded(value: Decimal, places: number): string {
 
 export function formatReading(marker: MarkerKey, reading: string | null): string | null {
   if (reading === null) return null;
-  return reading.split("/").map((part) => rounded(new Decimal(part), decimalPlaces[marker])).join("/");
+  return rounded(new Decimal(reading), decimalPlaces[marker]);
 }
 
-/** The change from baseline to current reading in the marker's own units, e.g. "+5" or "−6/−4" for blood pressure. */
+/** The change from baseline to current reading in the marker's own units, e.g. "+5" or "−0.4". */
 export function readingChange(marker: MarkerKey, baseline: string | null, current: string | null): string | null {
   if (baseline === null || current === null) return null;
-  const before = baseline.split("/");
-  const after = current.split("/");
-  if (before.length !== after.length) return null;
-  return after.map((part, index) => {
-    const change = new Decimal(rounded(new Decimal(part).minus(before[index]!), decimalPlaces[marker]));
-    return change.isZero() ? "0" : `${change.isPositive() ? "+" : "−"}${change.abs().toString()}`;
-  }).join("/");
+  const change = new Decimal(rounded(new Decimal(current).minus(baseline), decimalPlaces[marker]));
+  return change.isZero() ? "0" : `${change.isPositive() ? "+" : "−"}${change.abs().toString()}`;
 }
 
 export function buildHomeMarkers(input: { trace: unknown; activeMarkers: MarkerKey[]; healthShare: string; improvementShare: string }): HomeMarkerRow[] {

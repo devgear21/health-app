@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const marker = z.enum(["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"]);
+const marker = z.enum(["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"]);
 const decimal = z.string().regex(/^\d+(?:\.\d+)?$/);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const healthyBand = z.object({

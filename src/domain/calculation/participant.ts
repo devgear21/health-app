@@ -1,13 +1,13 @@
 import type { MarkerKey, ScoringConfig } from "@/domain/policies/config";
 import { evaluateMaintenance, type HealthyBand } from "@/domain/policies/maintenance";
-import { resolveBodyFatAnchors, resolveVo2Target, type FrozenSeasonProfile } from "@/domain/policies/references";
-import { aggregateBloodPressure, aggregateBodyFat, aggregateSleepDays, aggregateVo2, aggregateWaistDuplicates, type AggregateResult } from "@/domain/evidence/aggregation";
+import { resolveBodyFatGoalposts, resolveVo2Target, type FrozenSeasonProfile } from "@/domain/policies/references";
+import { aggregateBodyFat, aggregateRestingHeartRate, aggregateSleepDays, aggregateVo2, aggregateWaistDuplicates, type AggregateResult } from "@/domain/evidence/aggregation";
 import { classifyComparability } from "@/domain/evidence/comparability";
 import { selectEvidenceInWindow } from "@/domain/evidence/selection";
 import { classifyHba1cTiming } from "@/domain/evidence/windows";
 import { canonical, Decimal } from "@/domain/scoring/decimal";
 import { scoreParticipant, type MarkerEvidence, type ParticipantScoreTrace } from "@/domain/scoring/engine";
-import { scoreBloodPressure, scoreBodyFat, scoreHba1c, scoreVo2, scoreWaistHeight, type ScoreResult } from "@/domain/scoring/markers";
+import { scoreBodyFat, scoreHba1c, scoreRestingHeartRate, scoreVo2, scoreWaistHeight, type ScoreResult } from "@/domain/scoring/markers";
 
 export type CalculationMeasurement = {
   id: string;
@@ -93,7 +93,7 @@ function candidates(measurements: CalculationMeasurement[], marker: string, wind
 function reduceMarker(marker: MarkerKey, all: CalculationMeasurement[], window: { start: string; endExclusive: string }, input: ParticipantCalculationInput): Reduced {
   const profile = input.profile;
   if (!profile) return provisional("scoring_profile_missing");
-  const sourceMarker = { vo2: "vo2_max", waist_height: "waist_circumference", hba1c: "hba1c", blood_pressure: "blood_pressure", body_fat: "body_fat", sleep: "sleep" }[marker];
+  const sourceMarker = { vo2: "vo2_max", waist_height: "waist_circumference", hba1c: "hba1c", resting_heart_rate: "resting_heart_rate", body_fat: "body_fat", sleep: "sleep" }[marker];
   let selected = candidates(all, sourceMarker, window);
 
   if (marker === "hba1c") {
@@ -124,22 +124,19 @@ function reduceMarker(marker: MarkerKey, all: CalculationMeasurement[], window: 
     const typed = context as Record<string, unknown>;
     return scored(aggregate, scoreHba1c(value, { withinLabRange: boolean(typed, "withinLabRange") === true, reliable: boolean(typed, "reliable"), knownDiabetes: boolean(typed, "knownDiabetes"), pregnant: boolean(typed, "pregnant") }), `hba1c|${reading.method}|${reading.deviceModel ?? ""}`);
   }
-  if (marker === "blood_pressure") {
-    const dates = [...new Set(selected.map(localDate))].sort();
-    const start = dates.find((date) => [0, 1, 2, 3].every((offset) => dates.includes(new Date(Date.parse(`${date}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10))));
-    if (!start) return provisional("blood_pressure_incomplete_four_day_block");
-    const blockDates = [0, 1, 2, 3].map((offset) => new Date(Date.parse(`${start}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10));
-    const readings = selected.filter((reading) => blockDates.includes(localDate(reading))).map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, systolic: text(reading.normalizedPayload, "systolic") ?? "0", diastolic: text(reading.normalizedPayload, "diastolic") ?? "0", day: blockDates.indexOf(localDate(reading)) + 1 }));
-    const aggregate = aggregateBloodPressure(readings);
-    return aggregate.status === "provisional" ? { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons } : scored(aggregate, scoreBloodPressure(aggregate.systolic!, aggregate.diastolic!), `bp|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}`);
+  if (marker === "resting_heart_rate") {
+    const aggregate = aggregateRestingHeartRate(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, date: localDate(reading), value: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, deviceModel: reading.deviceModel })));
+    if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
+    const used = selected.find((reading) => reading.id === aggregate.selectedIds[0])!;
+    return scored(aggregate, scoreRestingHeartRate(aggregate.value), `rhr|${used.method}|${used.deviceModel ?? ""}`);
   }
   if (marker === "body_fat") {
     if (selected.some((reading) => !text(reading.originalPayload, "conditionKey"))) return provisional("body_fat_condition_missing");
     const aggregate = aggregateBodyFat(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, percent: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, instrument: reading.deviceModel ?? "", conditionKey: text(reading.originalPayload, "conditionKey")! })), input.evidencePolicy.bodyFatMinimumCount);
     if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
-    const anchors = resolveBodyFatAnchors(profile);
-    if (anchors.status === "outside_scope") return provisional(anchors.reason);
-    return scored(aggregate, scoreBodyFat(aggregate.value, anchors), `body_fat|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}|${text(selected[0]!.originalPayload, "conditionKey")}`);
+    const goalposts = resolveBodyFatGoalposts(profile);
+    if (goalposts.status === "outside_scope") return provisional(goalposts.reason);
+    return scored(aggregate, scoreBodyFat(aggregate.value, goalposts), `body_fat|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}|${text(selected[0]!.originalPayload, "conditionKey")}`);
   }
   const aggregate = aggregateSleepDays(selected.map((reading) => ({ id: reading.id, date: localDate(reading), durationHours: Number(text(reading.normalizedPayload, "durationHours")), onsetMinute: number(reading.originalPayload, "onsetMinute"), wakeMinute: number(reading.originalPayload, "wakeMinute"), timezoneOffsetMinutes: number(reading.originalPayload, "timezoneOffsetMinutes"), shiftWork: boolean(reading.originalPayload, "shiftWork") })), input.evidencePolicy.sleepMode);
   if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };

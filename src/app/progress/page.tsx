@@ -16,7 +16,7 @@ import { Icon } from "@/ui/icons";
 
 import { ProgressBlocks } from "./progress-blocks";
 
-const markerKeys:MarkerKey[]=["vo2","waist_height","hba1c","blood_pressure","body_fat","sleep"];
+const markerKeys:MarkerKey[]=["vo2","waist_height","hba1c","resting_heart_rate","body_fat","sleep"];
 
 export default async function ProgressPage(){
   const session=await auth.api.getSession({headers:await headers()});if(!session)redirect("/sign-in");

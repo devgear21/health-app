@@ -58,7 +58,7 @@ function asConfig(run: RunRow, rules: ReturnType<typeof scoringRulesInput.parse>
 }
 
 function normalizedUnit(marker: string): string {
-  return ({ vo2_max: "ml/kg/min", waist_circumference: "cm", hba1c: "%", blood_pressure: "mmHg", body_fat: "%", sleep: "hours" } as Record<string, string>)[marker] ?? "unknown";
+  return ({ vo2_max: "ml/kg/min", waist_circumference: "cm", hba1c: "%", resting_heart_rate: "bpm", body_fat: "%", sleep: "hours" } as Record<string, string>)[marker] ?? "unknown";
 }
 
 function rankMap(rows: Array<{ participantId: string; score: string | null }>): Map<string, number> {

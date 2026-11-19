@@ -4,8 +4,8 @@ import { scoreParticipant, type MarkerEvidence } from "@/domain/scoring/engine";
 
 const config: ScoringConfig = {
   version: "draft-v1", state: "draft", activation: "simulation_only", approvalsComplete: false,
-  weights: { vo2: "29.411764705882", waist_height: "23.529411764706", hba1c: "17.647058823529", blood_pressure: "17.647058823529", body_fat: "0", sleep: "11.764705882354" },
-  activeMarkers: ["vo2", "waist_height", "hba1c", "blood_pressure", "sleep"],
+  weights: { vo2: "29.411764705882", waist_height: "23.529411764706", hba1c: "17.647058823529", resting_heart_rate: "17.647058823529", body_fat: "0", sleep: "11.764705882354" },
+  activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "sleep"],
   healthShare: "70", improvementShare: "30", progressMode: "protected", progressGap: "20", maintenanceCredit: "25",
 };
 const evidence = (score: string, ids: string[], maintenanceEligible = false): MarkerEvidence => ({ selectedIds: ids, score, eligibility: "eligible", comparable: true, maintenanceEligible, reasons: [] });
@@ -34,8 +34,8 @@ describe("SCR-03 through SCR-10 participant engine", () => {
   describe("5-of-6 coverage", () => {
     const six: ScoringConfig = {
       ...config,
-      weights: { vo2: "25", waist_height: "20", hba1c: "15", blood_pressure: "15", body_fat: "15", sleep: "10" },
-      activeMarkers: ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"],
+      weights: { vo2: "25", waist_height: "20", hba1c: "15", resting_heart_rate: "15", body_fat: "15", sleep: "10" },
+      activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"],
       minimumMarkers: 5, requiredMarkers: ["vo2"],
     };
     const missing: MarkerEvidence = { selectedIds: [], score: null, eligibility: "provisional", comparable: false, maintenanceEligible: false, reasons: ["evidence_missing"] };
