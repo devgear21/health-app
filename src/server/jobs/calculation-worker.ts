@@ -142,7 +142,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
     }));
     const calculation = calculateParticipant({
       participantId: participant.participant_id, config, referenceVersion: run.reference_version, profile,
-      evidencePolicy: rules.evidencePolicy, healthyBands: rules.healthyBands,
+      evidencePolicy: { sleepMode: rules.evidencePolicy.sleepMode, waistMaximumDifferenceCm: rules.evidenceRules.waist_height.maximumSpreadCm, bodyFatMinimumCount: rules.evidenceRules.body_fat.minimumReadings, hba1cTimingToleranceDays: rules.evidencePolicy.hba1cTimingToleranceDays ?? 2 }, healthyBands: rules.healthyBands,
       measurements,
       healthDataWithdrawn: healthDataWithdrawnAt(consentResult.rows.filter((event) => event.participant_id === participant.participant_id).map((event) => ({ purpose: event.purpose, decision: event.decision, occurredAt: new Date(event.occurred_at) })), new Date(run.cutoff_at)),
       baselineWindow: { start: `${run.baseline_starts_on}T00:00:00Z`, endExclusive: `${dayAfter(run.baseline_ends_on)}T00:00:00Z` },
