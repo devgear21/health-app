@@ -9,6 +9,13 @@ const base = {
   referenceVersion: "brief-v1", healthyBands: { vo2: { minimum: "80" } },
 };
 
+const defaultEvidenceFields = {
+  vo2_single_test: { windowDays: "90", minimumReadings: "1" }, vo2_wearable: { windowDays: "14", minimumReadings: "3" },
+  waist_height: { windowDays: "14", minimumReadings: "2" }, hba1c: { windowDays: "90", minimumReadings: "1" },
+  resting_heart_rate: { windowDays: "14", minimumReadings: "3" }, body_fat: { windowDays: "14", minimumReadings: "3" },
+  sleep: { windowDays: "14", minimumReadings: "10" },
+};
+
 describe("scoring settings form", () => {
   const values = formValuesFromRules(base);
 
@@ -16,6 +23,25 @@ describe("scoring settings form", () => {
     expect(values).toEqual({
       weights: base.weights, healthShare: "70", maintenanceCredit: "25", progressMode: "protected", progressGap: "20",
       minimumMarkers: "5", requiredMarkers: ["vo2"],
+      evidence: defaultEvidenceFields, waistMaximumSpreadCm: "1",
+    });
+  });
+
+  it("pre-fills a configuration's own evidence rules", () => {
+    const evidenceRules = {
+      vo2: { singleTest: { windowDays: 60, minimumReadings: 1 }, wearable: { windowDays: 21, minimumReadings: 4 } },
+      waist_height: { windowDays: 28, minimumReadings: 3, maximumSpreadCm: "1.5" },
+      hba1c: { windowDays: 120, minimumReadings: 1 }, resting_heart_rate: { windowDays: 14, minimumReadings: 5 },
+      body_fat: { windowDays: 14, minimumReadings: 2 }, sleep: { windowDays: 21, minimumReadings: 14 },
+    };
+    expect(formValuesFromRules({ ...base, evidenceRules })).toMatchObject({
+      evidence: {
+        vo2_single_test: { windowDays: "60", minimumReadings: "1" }, vo2_wearable: { windowDays: "21", minimumReadings: "4" },
+        waist_height: { windowDays: "28", minimumReadings: "3" }, hba1c: { windowDays: "120", minimumReadings: "1" },
+        resting_heart_rate: { windowDays: "14", minimumReadings: "5" }, body_fat: { windowDays: "14", minimumReadings: "2" },
+        sleep: { windowDays: "21", minimumReadings: "14" },
+      },
+      waistMaximumSpreadCm: "1.5",
     });
   });
 
@@ -35,12 +61,40 @@ describe("scoring settings form", () => {
     expect(checkScoringForm({ ...values, weights: { ...values.weights, sleep: "0", vo2: "35" }, requiredMarkers: ["sleep"], minimumMarkers: "5" })).toEqual(["Sleep is required but has no weight."]);
   });
 
+  it("explains what is wrong with the evidence rules", () => {
+    const broken: ScoringFormValues = {
+      ...values, waistMaximumSpreadCm: "0",
+      evidence: { ...values.evidence, hba1c: { windowDays: "200", minimumReadings: "1" }, body_fat: { windowDays: "14", minimumReadings: "0" }, sleep: { windowDays: "14", minimumReadings: "15" } },
+    };
+    expect(checkScoringForm(broken)).toEqual([
+      "HbA1c scoring window must be a whole number of days from 7 to 180.",
+      "Body fat minimum readings must be a whole number of at least 1.",
+      "Sleep (nights) minimum readings cannot be more than its 14-day window.",
+      "Waist maximum spread must be more than 0 cm.",
+    ]);
+  });
+
   it("turns the form into rules, keeping every other setting from the base", () => {
     const rules = rulesFromForm({ ...values, weights: { ...values.weights, body_fat: "0", vo2: "40" }, healthShare: "60", minimumMarkers: "4" }, base);
     expect(rules).toMatchObject({
       weights: { vo2: "40", body_fat: "0" }, activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "sleep"],
       healthShare: "60", improvementShare: "40", minimumMarkers: 4, requiredMarkers: ["vo2"],
       referenceVersion: "brief-v1", healthyBands: base.healthyBands,
+    });
+  });
+
+  it("writes the evidence rules into the configuration", () => {
+    const rules = rulesFromForm({
+      ...values, waistMaximumSpreadCm: "1.50",
+      evidence: { ...values.evidence, vo2_wearable: { windowDays: "21", minimumReadings: "4" }, hba1c: { windowDays: " 120 ", minimumReadings: "1" } },
+    }, base);
+    expect(rules.evidenceRules).toEqual({
+      vo2: { singleTest: { windowDays: 90, minimumReadings: 1 }, wearable: { windowDays: 21, minimumReadings: 4 } },
+      waist_height: { windowDays: 14, minimumReadings: 2, maximumSpreadCm: "1.5" },
+      hba1c: { windowDays: 120, minimumReadings: 1 },
+      resting_heart_rate: { windowDays: 14, minimumReadings: 3 },
+      body_fat: { windowDays: 14, minimumReadings: 3 },
+      sleep: { windowDays: 14, minimumReadings: 10 },
     });
   });
 });
