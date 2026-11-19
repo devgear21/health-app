@@ -8,6 +8,7 @@ import pg from "pg";
 import type { z } from "zod";
 
 import type { scoringRulesInput } from "@/contracts/seasons";
+import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 
 import { fixture, participantId, peerEmail, peerUserId, resetSyntheticFixture } from "./synthetic-fixture";
 import { randomPersona, readingsFor, rng, type MarkerValues, type Persona } from "./synthetic-population";
@@ -56,7 +57,8 @@ const rules: z.input<typeof scoringRulesInput> = {
   activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"], minimumMarkers: 5, requiredMarkers: ["vo2"],
   healthShare: "70", improvementShare: "30", progressMode: "protected", progressGap: "20", maintenanceCredit: "25",
   referenceVersion: "synthetic-ref-v1", lateEntryRule: "unranked",
-  evidencePolicy: { sleepMode: "combined", waistMaximumDifferenceCm: "1", bodyFatMinimumCount: 3, hba1cTimingToleranceDays: 2 },
+  evidencePolicy: { sleepMode: "combined" },
+  evidenceRules: defaultEvidenceRules(),
   healthyBands: { vo2: { minimum: "80" }, waist_height: { minimum: "80" }, hba1c: { minimum: "80" }, resting_heart_rate: { minimum: "80" }, body_fat: { minimum: "80" }, sleep: { minimum: "80" } },
 };
 

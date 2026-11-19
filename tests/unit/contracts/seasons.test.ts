@@ -41,4 +41,30 @@ describe("season scoring rules", () => {
     expect(() => scoringRulesInput.parse({ ...rules, minimumMarkers: 2 })).toThrow(/cannot exceed active markers/);
     expect(() => scoringRulesInput.parse({ ...rules, requiredMarkers: ["sleep"] })).toThrow(/required markers must be active/);
   });
+
+  it("reads a configuration without evidence rules with the default rules", () => {
+    expect(scoringRulesInput.parse(rules).evidenceRules).toEqual({
+      vo2: { singleTest: { windowDays: 90, minimumReadings: 1 }, wearable: { windowDays: 14, minimumReadings: 3 } },
+      waist_height: { windowDays: 14, minimumReadings: 2, maximumSpreadCm: "1" },
+      hba1c: { windowDays: 90, minimumReadings: 1 },
+      resting_heart_rate: { windowDays: 14, minimumReadings: 3 },
+      body_fat: { windowDays: 14, minimumReadings: 3 },
+      sleep: { windowDays: 14, minimumReadings: 10 },
+    });
+  });
+
+  it("checks evidence rules: windows of 7 to 180 days, at least one reading, sleep readings within the sleep window", () => {
+    const defaults = scoringRulesInput.parse(rules).evidenceRules;
+    const withRules = (evidenceRules: unknown) => scoringRulesInput.parse({ ...rules, evidenceRules });
+    expect(withRules({ ...defaults, hba1c: { windowDays: 180, minimumReadings: 1 } }).evidenceRules.hba1c).toEqual({ windowDays: 180, minimumReadings: 1 });
+    expect(() => withRules({ ...defaults, hba1c: { windowDays: 181, minimumReadings: 1 } })).toThrow(/7-180 days/);
+    expect(() => withRules({ ...defaults, vo2: { ...defaults.vo2, wearable: { windowDays: 6, minimumReadings: 3 } } })).toThrow(/7-180 days/);
+    expect(() => withRules({ ...defaults, body_fat: { windowDays: 14, minimumReadings: 0 } })).toThrow(/at least 1/);
+    expect(() => withRules({ ...defaults, sleep: { windowDays: 14, minimumReadings: 15 } })).toThrow(/cannot exceed the sleep window/);
+    expect(() => withRules({ ...defaults, waist_height: { ...defaults.waist_height, maximumSpreadCm: "0" } })).toThrow(/waist spread/);
+  });
+
+  it("needs only the sleep mode in the evidence policy once evidence rules hold the rest", () => {
+    expect(scoringRulesInput.parse({ ...rules, evidencePolicy: { sleepMode: "combined" } }).evidencePolicy).toEqual({ sleepMode: "combined" });
+  });
 });

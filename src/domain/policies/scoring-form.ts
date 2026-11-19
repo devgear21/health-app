@@ -1,4 +1,5 @@
 import type { MarkerKey } from "@/domain/policies/config";
+import { defaultEvidenceRules, maximumWindowDays, minimumWindowDays, type EvidenceRules, type WindowRule } from "@/domain/policies/evidence-rules";
 import { Decimal } from "@/domain/scoring/decimal";
 
 /** The scoring settings an administrator edits as form fields. Everything else in a configuration stays as JSON. */
@@ -10,7 +11,24 @@ export type ScoringFormValues = {
   progressGap: string;
   minimumMarkers: string;
   requiredMarkers: MarkerKey[];
+  /** Each scoring window's length and minimum readings, as typed. */
+  evidence: Record<EvidenceRow, { windowDays: string; minimumReadings: string }>;
+  waistMaximumSpreadCm: string;
 };
+
+/** One form row per scoring window: VO₂ max has two, every other marker one. */
+export type EvidenceRow = "vo2_single_test" | "vo2_wearable" | Exclude<MarkerKey, "vo2">;
+export const evidenceRows: EvidenceRow[] = ["vo2_single_test", "vo2_wearable", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"];
+export const evidenceRowLabels: Record<EvidenceRow, string> = {
+  vo2_single_test: "VO₂ max (laboratory or treadmill test)", vo2_wearable: "VO₂ max (wearable estimate)", waist_height: "Waist-to-height", hba1c: "HbA1c",
+  resting_heart_rate: "Resting heart rate (manual pulse mornings)", body_fat: "Body fat", sleep: "Sleep (nights)",
+};
+
+function windowRuleOf(rules: EvidenceRules, row: EvidenceRow): WindowRule {
+  if (row === "vo2_single_test") return rules.vo2.singleTest;
+  if (row === "vo2_wearable") return rules.vo2.wearable;
+  return rules[row];
+}
 
 export const formMarkers: MarkerKey[] = ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"];
 export const formMarkerLabels: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "Waist-to-height", hba1c: "HbA1c", resting_heart_rate: "Resting heart rate", body_fat: "Body fat", sleep: "Sleep" };
@@ -19,9 +37,34 @@ const record = (value: unknown): Record<string, unknown> => (value && typeof val
 const text = (value: unknown, fallback: string): string => (typeof value === "string" ? value : typeof value === "number" ? String(value) : fallback);
 const markers = (value: unknown): MarkerKey[] => (Array.isArray(value) ? formMarkers.filter((marker) => value.includes(marker)) : []);
 const number = (value: string): Decimal | null => (/^\d+(?:\.\d+)?$/.test(value.trim()) ? new Decimal(value.trim()) : null);
+const wholeNumber = (value: string): number | null => (/^\d+$/.test(value.trim()) ? Number(value.trim()) : null);
+
+/** A configuration's evidence rules, with defaults for anything missing (older configurations have none). */
+function evidenceRulesOf(value: unknown): EvidenceRules {
+  const defaults = defaultEvidenceRules();
+  const source = record(value);
+  const rule = (raw: unknown, fallback: WindowRule): WindowRule => {
+    const given = record(raw);
+    return {
+      windowDays: typeof given.windowDays === "number" ? given.windowDays : fallback.windowDays,
+      minimumReadings: typeof given.minimumReadings === "number" ? given.minimumReadings : fallback.minimumReadings,
+    };
+  };
+  const vo2 = record(source.vo2);
+  const waist = record(source.waist_height);
+  return {
+    vo2: { singleTest: rule(vo2.singleTest, defaults.vo2.singleTest), wearable: rule(vo2.wearable, defaults.vo2.wearable) },
+    waist_height: { ...rule(waist, defaults.waist_height), maximumSpreadCm: text(waist.maximumSpreadCm, defaults.waist_height.maximumSpreadCm) },
+    hba1c: rule(source.hba1c, defaults.hba1c),
+    resting_heart_rate: rule(source.resting_heart_rate, defaults.resting_heart_rate),
+    body_fat: rule(source.body_fat, defaults.body_fat),
+    sleep: rule(source.sleep, defaults.sleep),
+  };
+}
 
 export function formValuesFromRules(rules: unknown): ScoringFormValues {
   const source = record(rules);
+  const evidenceRules = evidenceRulesOf(source.evidenceRules);
   const weights = record(source.weights);
   const active = markers(source.activeMarkers);
   const mode = source.progressMode;
@@ -33,6 +76,11 @@ export function formValuesFromRules(rules: unknown): ScoringFormValues {
     progressGap: text(source.progressGap, "20"),
     minimumMarkers: text(source.minimumMarkers, String(active.length)),
     requiredMarkers: source.requiredMarkers === undefined ? active : markers(source.requiredMarkers),
+    evidence: Object.fromEntries(evidenceRows.map((row) => {
+      const rule = windowRuleOf(evidenceRules, row);
+      return [row, { windowDays: String(rule.windowDays), minimumReadings: String(rule.minimumReadings) }];
+    })) as ScoringFormValues["evidence"],
+    waistMaximumSpreadCm: evidenceRules.waist_height.maximumSpreadCm,
   };
 }
 
@@ -57,6 +105,17 @@ export function checkScoringForm(values: ScoringFormValues): string[] {
   const minimum = Number(values.minimumMarkers);
   if (!Number.isInteger(minimum) || minimum < 1 || minimum > active.length) problems.push(`Markers needed to be ranked must be between 1 and ${active.length}.`);
   for (const marker of values.requiredMarkers) if (!active.includes(marker)) problems.push(`${formMarkerLabels[marker]} is required but has no weight.`);
+  for (const row of evidenceRows) {
+    const label = evidenceRowLabels[row];
+    const windowDays = wholeNumber(values.evidence[row].windowDays);
+    const minimumReadings = wholeNumber(values.evidence[row].minimumReadings);
+    const windowOk = windowDays !== null && windowDays >= minimumWindowDays && windowDays <= maximumWindowDays;
+    if (!windowOk) problems.push(`${label} scoring window must be a whole number of days from ${minimumWindowDays} to ${maximumWindowDays}.`);
+    if (minimumReadings === null || minimumReadings < 1) problems.push(`${label} minimum readings must be a whole number of at least 1.`);
+    else if (row === "sleep" && windowOk && minimumReadings > windowDays) problems.push(`${label} minimum readings cannot be more than its ${windowDays}-day window.`);
+  }
+  const spread = number(values.waistMaximumSpreadCm);
+  if (spread === null || spread.lte(0)) problems.push("Waist maximum spread must be more than 0 cm.");
   return problems;
 }
 
@@ -74,5 +133,18 @@ export function rulesFromForm(values: ScoringFormValues, base: Record<string, un
     progressGap: new Decimal(values.progressGap).toString(),
     minimumMarkers: Number(values.minimumMarkers),
     requiredMarkers: values.requiredMarkers.filter((marker) => active.includes(marker)),
+    evidenceRules: evidenceRulesFromForm(values),
+  };
+}
+
+function evidenceRulesFromForm(values: ScoringFormValues): EvidenceRules {
+  const rule = (row: EvidenceRow): WindowRule => ({ windowDays: Number(values.evidence[row].windowDays.trim()), minimumReadings: Number(values.evidence[row].minimumReadings.trim()) });
+  return {
+    vo2: { singleTest: rule("vo2_single_test"), wearable: rule("vo2_wearable") },
+    waist_height: { ...rule("waist_height"), maximumSpreadCm: new Decimal(values.waistMaximumSpreadCm.trim()).toString() },
+    hba1c: rule("hba1c"),
+    resting_heart_rate: rule("resting_heart_rate"),
+    body_fat: rule("body_fat"),
+    sleep: rule("sleep"),
   };
 }
