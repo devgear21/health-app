@@ -244,7 +244,7 @@ export const badgeAwards = pgTable("badge_awards", {
 }, (t) => [
   unique("badge_award_run_participant_key_marker").on(t.runId, t.participantId, t.badgeKey, t.marker),
   index("badge_award_participant_idx").on(t.participantId, t.awardedAt),
-  check("badge_award_key", sql`${t.badgeKey} in ('verified_completion','healthy_maintenance','personal_best','marker_achievement')`),
+  check("badge_award_key", sql`${t.badgeKey} in ('verified_completion','healthy_maintenance','personal_best','marker_achievement','weekly_streak')`),
 ]);
 
 export const auditEvents = pgTable("audit_events", {

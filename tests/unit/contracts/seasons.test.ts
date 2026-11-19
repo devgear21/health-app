@@ -26,6 +26,13 @@ describe("season scoring rules", () => {
     });
   });
 
+  it("switches the weekly streak badge on by default, also for badge policies saved before it existed", () => {
+    expect(scoringRulesInput.parse(rules).badgePolicy.weeklyStreak).toBe(true);
+    const saved = { version: "badge-v1", verifiedCompletion: true, healthyMaintenance: true, personalBest: true, markerAchievementThreshold: "90" };
+    expect(scoringRulesInput.parse({ ...rules, badgePolicy: saved }).badgePolicy.weeklyStreak).toBe(true);
+    expect(scoringRulesInput.parse({ ...rules, badgePolicy: { ...saved, weeklyStreak: false } }).badgePolicy.weeklyStreak).toBe(false);
+  });
+
   it("requires a healthy band for every active marker", () => {
     expect(() => scoringRulesInput.parse({ ...rules, activeMarkers: ["vo2", "sleep"] })).toThrow(/healthy band required/);
   });
