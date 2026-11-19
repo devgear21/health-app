@@ -5,7 +5,7 @@ import { Icon } from "@/ui/icons";
 import { LineArt } from "@/ui/line-art";
 import { markerStyle } from "@/ui/marker-style";
 
-const markerLabels:Record<MarkerKey,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",blood_pressure:"Blood pressure",body_fat:"Body fat",sleep:"Sleep"};
+const markerLabels:Record<MarkerKey,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",resting_heart_rate:"Resting heart rate",body_fat:"Body fat",sleep:"Sleep"};
 
 function signedPoints(points:string):string{const shown=displayScore(points);return shown.startsWith("-")?`−${shown.slice(1)}`:shown==="0.0"?shown:`+${shown}`;}
 function withUnit(reading:string|null,unit:string):string{return reading===null?"—":`${reading}${unit?` ${unit}`:""}`;}

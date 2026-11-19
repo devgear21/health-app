@@ -1,5 +1,7 @@
 # Scoring parity report
 
+> **Retired (ADR 0003).** Marker scores now use straight goalpost lines from `req-docs/Scoring_Methods_Comparison.pdf`, so the legacy workbook is no longer the scoring reference. The workbook parity tests and fixtures were removed; the PDF's worked example (`tests/unit/calculation/goalposts-worked-example.test.ts`) is the reference now. The rest of this report is kept for history.
+
 ## Current scope
 
 - Source workbook is hashed and inventoried in the fixture extraction report.

@@ -12,7 +12,7 @@ import { auditEvents, calculationRuns, jobs, scoringConfigs, seasons } from "@/s
 import { env } from "@/server/env";
 import { SeasonLifecycleError } from "./season-lifecycle";
 
-export const CALCULATION_ENGINE_VERSION = "m5-v1";
+export const CALCULATION_ENGINE_VERSION = "m6-goalposts";
 
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;

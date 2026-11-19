@@ -7,7 +7,7 @@ const source: PeerProfileSource = {
   alias: "River", hasPhoto: true,
   scores: { overall: "82.4", health: "84", improvement: "78.5" }, ranks: { overall: 3, health: 2, improvement: 5 }, movement: 1,
   recognitions: [{ title: "Personal best", marker: null }, { title: "Sleep achievement", marker: "sleep" }],
-  markerScores: { sleep: "84", blood_pressure: "79" },
+  markerScores: { sleep: "84", resting_heart_rate: "79" },
   progress,
 };
 

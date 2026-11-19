@@ -33,10 +33,10 @@ const season = {
 
 const tester: Persona = {
   key: "tester", scenario: "random", ageBand: "30-39", category: "Male", heightCm: 180,
-  baseline: { vo2: 38, waistCm: 95, hba1c: 5.8, systolic: 132, diastolic: 84, bodyFat: 22, sleepHours: 6.4 },
-  endpoint: { vo2: 42, waistCm: 91, hba1c: 5.5, systolic: 124, diastolic: 80, bodyFat: 20, sleepHours: 7.2 },
+  baseline: { vo2: 38, waistCm: 95, hba1c: 5.8, restingHr: 70, bodyFat: 22, sleepHours: 6.4 },
+  endpoint: { vo2: 42, waistCm: 91, hba1c: 5.5, restingHr: 66, bodyFat: 20, sleepHours: 7.2 },
 };
-const healthy: MarkerValues = { vo2: 50, waistCm: 85, hba1c: 5.2, systolic: 115, diastolic: 75, bodyFat: 15, sleepHours: 7.5 };
+const healthy: MarkerValues = { vo2: 50, waistCm: 85, hba1c: 5.2, restingHr: 58, bodyFat: 15, sleepHours: 7.5 };
 /** Friends whose readings leave a marker out, so the board shows an Incomplete and an unranked participant. */
 const omitted: Record<number, string> = { 5: "hba1c", 9: "vo2_max" };
 
@@ -52,12 +52,12 @@ function personas(): Persona[] {
 
 const rules: z.input<typeof scoringRulesInput> = {
   activation: "simulation_only", activationAllowed: false,
-  weights: { vo2: "25", waist_height: "20", hba1c: "15", blood_pressure: "15", body_fat: "15", sleep: "10" },
-  activeMarkers: ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"], minimumMarkers: 5, requiredMarkers: ["vo2"],
+  weights: { vo2: "25", waist_height: "20", hba1c: "15", resting_heart_rate: "15", body_fat: "15", sleep: "10" },
+  activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"], minimumMarkers: 5, requiredMarkers: ["vo2"],
   healthShare: "70", improvementShare: "30", progressMode: "protected", progressGap: "20", maintenanceCredit: "25",
   referenceVersion: "synthetic-ref-v1", lateEntryRule: "unranked",
   evidencePolicy: { sleepMode: "combined", waistMaximumDifferenceCm: "1", bodyFatMinimumCount: 3, hba1cTimingToleranceDays: 2 },
-  healthyBands: { vo2: { minimum: "80" }, waist_height: { minimum: "80" }, hba1c: { minimum: "80" }, blood_pressure: { minimum: "80" }, body_fat: { minimum: "80" }, sleep: { minimum: "80" } },
+  healthyBands: { vo2: { minimum: "80" }, waist_height: { minimum: "80" }, hba1c: { minimum: "80" }, resting_heart_rate: { minimum: "80" }, body_fat: { minimum: "80" }, sleep: { minimum: "80" } },
 };
 
 async function createIdentities(pool: pg.Pool, people: Persona[]) {

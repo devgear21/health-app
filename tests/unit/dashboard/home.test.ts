@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildHomeMarkers, improveNext, readingChange } from "@/domain/dashboard/home";
 
-const active = ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"] as const;
+const active = ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"] as const;
 const scoredMarker = (weight: string, baselineScore: string, currentScore: string, weightedHealth: string, weightedImprovement: string) =>
   ({ weight, configuredWeight: weight, baselineScore, currentScore, weightedHealth, weightedImprovement });
 
@@ -10,15 +10,15 @@ const trace = {
   markers: {
     vo2: scoredMarker("29.411764705882", "50", "60", "17.647058823529", "5.882352941176"),
     waist_height: scoredMarker("23.529411764706", "90", "90", "21.176470588235", "5.882352941176"),
-    blood_pressure: scoredMarker("17.647058823529", "70", "80", "14.117647058823", "3.529411764706"),
+    resting_heart_rate: scoredMarker("17.647058823529", "70", "80", "14.117647058823", "3.529411764706"),
     body_fat: scoredMarker("17.647058823529", "60", "60", "10.588235294117", "0"),
     sleep: scoredMarker("11.764705882354", "100", "100", "11.764705882354", "2.941176470589"),
   },
-  coveredMarkers: ["vo2", "waist_height", "blood_pressure", "body_fat", "sleep"],
+  coveredMarkers: ["vo2", "waist_height", "resting_heart_rate", "body_fat", "sleep"],
   missingMarkers: ["hba1c"],
   evidence: {
-    baseline: { vo2: { reading: "37" }, waist_height: { reading: "0.52" }, blood_pressure: { reading: "128/82" }, body_fat: { reading: "22.4" }, sleep: { reading: "7.25" } },
-    current: { vo2: { reading: "42" }, waist_height: { reading: "0.5" }, blood_pressure: { reading: "122/78" }, body_fat: { reading: "22.4" }, sleep: { reading: "7.5" } },
+    baseline: { vo2: { reading: "37" }, waist_height: { reading: "0.52" }, resting_heart_rate: { reading: "72" }, body_fat: { reading: "22.4" }, sleep: { reading: "7.25" } },
+    current: { vo2: { reading: "42" }, waist_height: { reading: "0.5" }, resting_heart_rate: { reading: "68" }, body_fat: { reading: "22.4" }, sleep: { reading: "7.5" } },
   },
 };
 const shares = { healthShare: "70", improvementShare: "30" };
@@ -56,7 +56,7 @@ describe("reading changes", () => {
     expect(readingChange("body_fat", "22.4", "22.4")).toBe("0");
     expect(readingChange("sleep", "7.25", "7.5")).toBe("+0.3");
     expect(readingChange("waist_height", "0.52", "0.5")).toBe("−0.02");
-    expect(readingChange("blood_pressure", "128/82", "122/78")).toBe("−6/−4");
+    expect(readingChange("resting_heart_rate", "72", "68")).toBe("−4");
     expect(readingChange("vo2", null, "42")).toBeNull();
   });
 });

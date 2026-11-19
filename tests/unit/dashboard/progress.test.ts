@@ -5,17 +5,17 @@ const trace = {
   status: "eligible",
   markers: {
     vo2: { weight: "25", configuredWeight: "25", baselineScore: "60", currentScore: "80" },
-    blood_pressure: { weight: "15", configuredWeight: "15", baselineScore: "90", currentScore: "85" },
+    resting_heart_rate: { weight: "15", configuredWeight: "15", baselineScore: "90", currentScore: "85" },
   },
   missingMarkers: ["hba1c"],
   evidence: {
-    baseline: { vo2: { reading: "37" }, blood_pressure: { reading: "128/82" }, hba1c: { reading: "5.4" } },
-    current: { vo2: { reading: "42" }, blood_pressure: { reading: "122/78" } },
+    baseline: { vo2: { reading: "37" }, resting_heart_rate: { reading: "72" }, hba1c: { reading: "5.4" } },
+    current: { vo2: { reading: "42" }, resting_heart_rate: { reading: "68" } },
   },
 };
 
 describe("progress blocks", () => {
-  const blocks = buildProgressBlocks({ trace, activeMarkers: ["vo2", "hba1c", "blood_pressure"] });
+  const blocks = buildProgressBlocks({ trace, activeMarkers: ["vo2", "hba1c", "resting_heart_rate"] });
 
   it("shows baseline, current, change, percentage and the health points the change earned", () => {
     expect(blocks[0]).toEqual({
@@ -25,7 +25,7 @@ describe("progress blocks", () => {
   });
 
   it("shows lost points as negative", () => {
-    expect(blocks[2]).toMatchObject({ marker: "blood_pressure", change: "−6/−4", percentChange: "−4.7%/−4.9%", healthPoints: "-0.75" });
+    expect(blocks[2]).toMatchObject({ marker: "resting_heart_rate", change: "−4", percentChange: "−5.6%", healthPoints: "-0.75" });
   });
 
   it("keeps a marker that is not counted, with whatever readings exist", () => {

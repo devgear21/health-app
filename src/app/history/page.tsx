@@ -9,11 +9,11 @@ import { db } from "@/server/db";
 import { AppBar } from "@/ui/app-bar";
 import { groups, measurements, memberships, participants, publications, scoreSnapshots, seasons } from "@/server/db/schema";
 
-const markerLabels:Record<string,string>={vo2_max:"VO₂ max",waist_circumference:"Waist",hba1c:"HbA1c",blood_pressure:"Blood pressure",body_fat:"Body fat",sleep:"Sleep",body_weight:"Body weight"};
-const units:Record<string,string>={vo2_max:"ml/kg/min",waist_circumference:"cm",hba1c:"%",blood_pressure:"mmHg",body_fat:"%",sleep:"hours",body_weight:"kg"};
+const markerLabels:Record<string,string>={vo2_max:"VO₂ max",waist_circumference:"Waist",hba1c:"HbA1c",resting_heart_rate:"Resting heart rate",body_fat:"Body fat",sleep:"Sleep",body_weight:"Body weight"};
+const units:Record<string,string>={vo2_max:"ml/kg/min",waist_circumference:"cm",hba1c:"%",resting_heart_rate:"bpm",body_fat:"%",sleep:"hours",body_weight:"kg"};
 
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};}
-function valueLabel(payload:unknown):string{const row=record(payload);if(typeof row.value==="string")return row.value;if(typeof row.durationHours==="string")return row.durationHours;if(typeof row.systolic==="string"&&typeof row.diastolic==="string")return `${row.systolic}/${row.diastolic}`;return "—";}
+function valueLabel(payload:unknown):string{const row=record(payload);if(typeof row.value==="string")return row.value;if(typeof row.durationHours==="string")return row.durationHours;return "—";}
 
 export default async function HistoryPage(){
   const session=await auth.api.getSession({headers:await headers()});if(!session)redirect("/sign-in");

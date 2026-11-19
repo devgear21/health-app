@@ -111,7 +111,6 @@ export default async function ProfileSettingsPage() {
   const displayValue = (payload: unknown, unit: string) => {
     if (!payload || typeof payload !== "object") return unit;
     const values = payload as Record<string, unknown>;
-    if (typeof values.systolic === "string" && typeof values.diastolic === "string") return `${values.systolic}/${values.diastolic} ${unit}`;
     const value = values.value ?? values.duration;
     return typeof value === "string" ? `${value} ${unit}` : unit;
   };

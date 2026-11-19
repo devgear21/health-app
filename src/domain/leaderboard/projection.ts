@@ -30,7 +30,7 @@ export type UnrankedRow = { participantId: string; alias: string; hasPhoto: bool
 
 const scoreField = { overall: "overallScore", health: "healthScore", improvement: "improvementScore" } as const;
 const rankField = { overall: "overallRank", health: "healthRank", improvement: "improvementRank" } as const;
-const markerNames: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "waist-to-height", hba1c: "HbA1c", blood_pressure: "blood pressure", body_fat: "body fat", sleep: "sleep" };
+const markerNames: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "waist-to-height", hba1c: "HbA1c", resting_heart_rate: "resting heart rate", body_fat: "body fat", sleep: "sleep" };
 
 type TraceSummary = { markers?: unknown; coveredMarkers?: unknown; missingMarkers?: unknown; reasons?: unknown };
 const asTrace = (trace: unknown): TraceSummary | null => (trace && typeof trace === "object" && !Array.isArray(trace) ? (trace as TraceSummary) : null);

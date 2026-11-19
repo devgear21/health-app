@@ -5,8 +5,8 @@ import { scoreParticipant, type MarkerEvidence } from "@/domain/scoring/engine";
 
 const base: ScoringConfig = {
   version: "matrix", state: "draft", activation: "simulation_only", approvalsComplete: false,
-  weights: { vo2: "25", waist_height: "20", hba1c: "15", blood_pressure: "15", body_fat: "15", sleep: "10" },
-  activeMarkers: ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"],
+  weights: { vo2: "25", waist_height: "20", hba1c: "15", resting_heart_rate: "15", body_fat: "15", sleep: "10" },
+  activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"],
   healthShare: "70", improvementShare: "30", progressMode: "protected", progressGap: "20", maintenanceCredit: "25",
 };
 const evidence = (score: string): MarkerEvidence => ({ selectedIds: ["fixture"], score, eligibility: "eligible", comparable: true, maintenanceEligible: true, reasons: [] });

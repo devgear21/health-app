@@ -12,8 +12,8 @@ export type ScoringFormValues = {
   requiredMarkers: MarkerKey[];
 };
 
-export const formMarkers: MarkerKey[] = ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"];
-export const formMarkerLabels: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "Waist-to-height", hba1c: "HbA1c", blood_pressure: "Blood pressure", body_fat: "Body fat", sleep: "Sleep" };
+export const formMarkers: MarkerKey[] = ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"];
+export const formMarkerLabels: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "Waist-to-height", hba1c: "HbA1c", resting_heart_rate: "Resting heart rate", body_fat: "Body fat", sleep: "Sleep" };
 
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const text = (value: unknown, fallback: string): string => (typeof value === "string" ? value : typeof value === "number" ? String(value) : fallback);

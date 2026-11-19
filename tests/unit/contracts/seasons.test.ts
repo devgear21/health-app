@@ -5,7 +5,7 @@ import { scoringRulesInput } from "@/contracts/seasons";
 const rules = {
   activation: "simulation_only" as const,
   activationAllowed: false,
-  weights: { vo2: "100", waist_height: "0", hba1c: "0", blood_pressure: "0", body_fat: "0", sleep: "0" },
+  weights: { vo2: "100", waist_height: "0", hba1c: "0", resting_heart_rate: "0", body_fat: "0", sleep: "0" },
   activeMarkers: ["vo2"] as const,
   healthShare: "70",
   improvementShare: "30",

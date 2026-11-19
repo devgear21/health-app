@@ -61,8 +61,8 @@ run.sequential("structured measurement imports", () => {
     const { importStructuredMeasurements } = await import("@/server/services/import-measurements");
     const content = [
       header,
-      `health-measurements-v1,${participantId},provider-1,2026-01-10T08:00:00Z,Etc/UTC,vo2_max,42.5,ml/kg/min,,,supervised test,Device A`,
-      `health-measurements-v1,${noConsentParticipantId},provider-2,2026-01-10T08:00:00Z,Etc/UTC,body_fat,20.1,%25,,,scan,Device B`.replace("%25", "%"),
+      `health-measurements-v2,${participantId},provider-1,2026-01-10T08:00:00Z,Etc/UTC,vo2_max,42.5,ml/kg/min,supervised test,Device A`,
+      `health-measurements-v2,${noConsentParticipantId},provider-2,2026-01-10T08:00:00Z,Etc/UTC,body_fat,20.1,%25,scan,Device B`.replace("%25", "%"),
       "too,few,columns",
     ].join("\n");
 
@@ -92,15 +92,15 @@ run.sequential("structured measurement imports", () => {
     const { importStructuredMeasurements } = await import("@/server/services/import-measurements");
     const replayContent = [
       header,
-      `health-measurements-v1,${participantId},provider-1,2026-01-10T08:00:00Z,Etc/UTC,vo2_max,42.5,ml/kg/min,,,supervised test,Device A`,
-      `health-measurements-v1,${participantId},provider-3,2026-01-11T08:00:00Z,Etc/UTC,sleep,7.5,hours,,,wearable,Device C`,
+      `health-measurements-v2,${participantId},provider-1,2026-01-10T08:00:00Z,Etc/UTC,vo2_max,42.5,ml/kg/min,supervised test,Device A`,
+      `health-measurements-v2,${participantId},provider-3,2026-01-11T08:00:00Z,Etc/UTC,sleep,7.5,hours,wearable,Device C`,
     ].join("\n");
     const replayResult = await importStructuredMeasurements(adminId, { groupId, content: replayContent, correlationId: randomUUID() });
     expect(replayResult).toMatchObject({ importedRows: 1, replayedRows: 1, failedRows: 0, state: "completed" });
 
     const conflictContent = [
       header,
-      `health-measurements-v1,${participantId},provider-1,2026-01-10T08:00:00Z,Etc/UTC,vo2_max,44.0,ml/kg/min,,,supervised test,Device A`,
+      `health-measurements-v2,${participantId},provider-1,2026-01-10T08:00:00Z,Etc/UTC,vo2_max,44.0,ml/kg/min,supervised test,Device A`,
     ].join("\n");
     const conflict = await importStructuredMeasurements(adminId, { groupId, content: conflictContent, correlationId: randomUUID() });
     expect(conflict).toMatchObject({ importedRows: 0, replayedRows: 0, failedRows: 1, state: "completed_with_errors" });
@@ -110,7 +110,7 @@ run.sequential("structured measurement imports", () => {
 
   it("denies an ordinary member before creating an operational batch", async () => {
     const { importStructuredMeasurements } = await import("@/server/services/import-measurements");
-    const content = `${header}\nhealth-measurements-v1,${participantId},denied,2026-01-10T08:00:00Z,Etc/UTC,vo2_max,42,ml/kg/min,,,test,Device`;
+    const content = `${header}\nhealth-measurements-v2,${participantId},denied,2026-01-10T08:00:00Z,Etc/UTC,vo2_max,42,ml/kg/min,test,Device`;
     await expect(importStructuredMeasurements(ordinaryId, { groupId, content, correlationId: randomUUID() }))
       .rejects.toEqual(expect.objectContaining({ code: "forbidden" }));
   });

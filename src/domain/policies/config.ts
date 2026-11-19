@@ -1,4 +1,4 @@
-export type MarkerKey = "vo2" | "waist_height" | "hba1c" | "blood_pressure" | "body_fat" | "sleep";
+export type MarkerKey = "vo2" | "waist_height" | "hba1c" | "resting_heart_rate" | "body_fat" | "sleep";
 export type ScoringConfig = {
   version: string;
   state: "draft" | "frozen";
@@ -19,7 +19,7 @@ export type ScoringConfig = {
 
 import { canonical, Decimal } from "@/domain/scoring/decimal";
 
-const allMarkers: MarkerKey[] = ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"];
+const allMarkers: MarkerKey[] = ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"];
 
 export function validateConfig(config: ScoringConfig): ScoringConfig {
   if (!config.version.trim()) throw new Error("configuration version is required");
