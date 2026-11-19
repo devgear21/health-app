@@ -612,6 +612,6 @@ th { color: var(--muted); font-size: .8125rem; font-weight: 500; }
 
 /* Install-the-app hint on the dashboard (phones only; see src/ui/install-card.tsx). */
 .install-card { background: var(--lime-soft); border-color: transparent; margin: 1.25rem 0 0; }
-.install-card h2 { font-size: 1.125rem; margin: 0 0 .35rem; }
+.install-card h2 { font-size: 1.25rem; font-weight: 400; margin: 0 0 .35rem; }
 .install-card p { color: var(--ink); margin: 0; }
 .install-card .actions { margin-top: 1rem; }

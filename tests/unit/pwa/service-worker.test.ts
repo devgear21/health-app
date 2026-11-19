@@ -15,8 +15,6 @@ function loadWorker(network: (request: FakeRequest) => Promise<string>) {
     const store = stores.get(name)!;
     return {
       addAll: async (urls: string[]) => { for (const url of urls) store.set(url, `cached:${url}`); },
-      add: async (url: string) => { store.set(url, `cached:${url}`); },
-      put: async (request: FakeRequest | string, response: string) => { store.set(typeof request === "string" ? request : request.url, response); },
     };
   };
   const scope = {
@@ -31,7 +29,7 @@ function loadWorker(network: (request: FakeRequest) => Promise<string>) {
     },
     fetch: (request: FakeRequest) => { fetched.push(request.url); return network(request); },
   };
-  runInNewContext(readFileSync(join(process.cwd(), "public", "sw.js"), "utf8"), { self: scope, caches: scope.caches, fetch: scope.fetch });
+  runInNewContext(readFileSync(join(process.cwd(), "public", "sw.js"), "utf8"), { self: scope, caches: scope.caches, fetch: scope.fetch, Response: FakeResponse });
 
   async function lifecycle(type: "install" | "activate") {
     const waits: Promise<unknown>[] = [];
@@ -47,6 +45,7 @@ function loadWorker(network: (request: FakeRequest) => Promise<string>) {
 }
 
 type FakeRequest = { url: string; mode: string; method: string };
+class FakeResponse { constructor(private readonly text: string) {} toString() { return this.text; } }
 const page = (path: string): FakeRequest => ({ url: `https://lb.example${path}`, mode: "navigate", method: "GET" });
 const offline = async () => { throw new TypeError("Failed to fetch"); };
 const online = async (r: FakeRequest) => `network:${r.url}`;
@@ -56,6 +55,13 @@ describe("service worker", () => {
     const sw = loadWorker(offline);
     await sw.lifecycle("install");
     expect(await sw.request(page("/dashboard"))).toEqual({ handled: true, body: "cached:/offline.html" });
+  });
+
+  it("still answers a failed page load if the offline page has gone from the cache", async () => {
+    const sw = loadWorker(offline);
+    const body = await sw.request(page("/dashboard"));
+    expect(body).toMatchObject({ handled: true });
+    expect(String((body as { body: unknown }).body)).toContain("offline");
   });
 
   it("serves pages from the network and stores nothing but the offline page", async () => {
