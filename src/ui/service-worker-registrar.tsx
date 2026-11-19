@@ -2,6 +2,9 @@
 
 import { useEffect } from "react";
 
+// Loaded on every page so the Android install prompt is caught whenever Chrome fires it.
+import "./install-state";
+
 // Registers the offline-fallback service worker. Production only, so `next dev` never runs a stale worker.
 export function ServiceWorkerRegistrar() {
   useEffect(() => {
