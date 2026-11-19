@@ -6,7 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { scoringRulesInput } from "@/contracts/seasons";
 import { calculateParticipant, type CalculationMeasurement } from "@/domain/calculation/participant";
-import { deriveBadgeAwards } from "@/domain/engagement/badges";
+import { deriveBadgeAwards, weeklyStreak } from "@/domain/engagement/badges";
 import { countsTowardScore } from "@/domain/evidence/review-policy";
 import type { ScoringConfig } from "@/domain/policies/config";
 import { healthDataWithdrawnAt, type ConsentDecision, type ConsentPurpose } from "@/domain/profiles/consent";
@@ -26,7 +26,7 @@ type RunRow = {
   baseline_starts_on: string; baseline_ends_on: string; endpoint_starts_on: string; endpoint_ends_on: string;
   rules: unknown;
 };
-type ParticipantRow = { participant_id: string; profile_version: number | null; age_band: string | null; date_of_birth: string | null; reference_category: string | null; verified_height_cm: string | null };
+type ParticipantRow = { participant_id: string; time_zone: string; profile_version: number | null; age_band: string | null; date_of_birth: string | null; reference_category: string | null; verified_height_cm: string | null };
 type MeasurementRow = {
   id: string; participant_id: string; marker: string; captured_at: Date | string; created_at: Date | string;
   normalized_payload: Record<string, unknown>; original_payload: Record<string, unknown>; original_unit: string;
@@ -85,7 +85,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
   // The scoring profile in effect when the baseline window closes, so participants who join during that window can still be ranked.
   const profileAt = new Date(`${dayAfter(run.baseline_ends_on)}T00:00:00Z`);
   const participantResult = await db.execute<ParticipantRow>(sql`
-    select p.id participant_id, sp.version profile_version, sp.age_band, sp.date_of_birth, sp.reference_category, sp.verified_height_cm
+    select p.id participant_id, p.time_zone, sp.version profile_version, sp.age_band, sp.date_of_birth, sp.reference_category, sp.verified_height_cm
     from participants p
     left join lateral (
       select version, age_band, date_of_birth, reference_category, verified_height_cm
@@ -148,15 +148,17 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
       baselineWindow: { start: `${run.baseline_starts_on}T00:00:00Z`, endExclusive: `${dayAfter(run.baseline_ends_on)}T00:00:00Z` },
       currentWindow: { start: `${run.endpoint_starts_on}T00:00:00Z`, endExclusive: `${dayAfter(run.endpoint_ends_on)}T00:00:00Z` },
     });
-    return { participantId: participant.participant_id, calculation };
+    const streakWeeks = weeklyStreak({ submittedAt: measurements.map((measurement) => measurement.submittedAt), timeZone: participant.time_zone, asOf: toIso(run.cutoff_at) });
+    return { participantId: participant.participant_id, calculation, streakWeeks };
   });
 
   const healthRanks = rankMap(calculations.map(({ participantId, calculation }) => ({ participantId, score: calculation.trace.healthScore })));
   const improvementRanks = rankMap(calculations.map(({ participantId, calculation }) => ({ participantId, score: calculation.trace.improvementScore })));
   const overallRanks = rankMap(calculations.map(({ participantId, calculation }) => ({ participantId, score: calculation.trace.overallScore })));
-  const awards = calculations.flatMap(({ participantId, calculation }) => deriveBadgeAwards({
+  const awards = calculations.flatMap(({ participantId, calculation, streakWeeks }) => deriveBadgeAwards({
     trace: calculation.trace,
     policy: rules.badgePolicy,
+    streakWeeks,
     previousOverallScores: previousScoreResult.rows.filter((row) => row.participant_id === participantId).map((row) => row.overall_score),
   }).map((award) => ({ participantId, award })));
 

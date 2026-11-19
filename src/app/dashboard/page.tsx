@@ -5,6 +5,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 
 import { buildHomeMarkers, improveNext } from "@/domain/dashboard/home";
+import { weeklyStreak } from "@/domain/engagement/badges";
 import { awardsHeldBy } from "@/domain/engagement/category-awards";
 import { scoredMeasurementIds, verifiedMarkers } from "@/domain/evidence/verification";
 import { displayScore, unrankedReason } from "@/domain/leaderboard/projection";
@@ -15,7 +16,7 @@ import { auth } from "@/server/auth/auth";
 import { categoryAwardsForRun } from "@/server/services/category-awards";
 import { verifiedMeasurementIds } from "@/server/services/verification";
 import { db } from "@/server/db";
-import { badgeAwards, consentEvents, groups, memberships, participants, publications, scoreSnapshots, scoringConfigs, scoringProfiles, seasons } from "@/server/db/schema";
+import { badgeAwards, consentEvents, groups, measurements, memberships, participants, publications, scoreSnapshots, scoringConfigs, scoringProfiles, seasons } from "@/server/db/schema";
 import { AppBar } from "@/ui/app-bar";
 import { InstallCard } from "@/ui/install-card";
 import { Icon } from "@/ui/icons";
@@ -29,15 +30,18 @@ const markerLabels:Record<MarkerKey,string>={vo2:"VO₂ max",waist_height:"Waist
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 function strings(value:unknown):string[]{return Array.isArray(value)?value.filter((item):item is string=>typeof item==="string"):[];}
 function daysLeft(endsOn:string,now:Date):string{const days=Math.ceil((Date.parse(`${endsOn}T23:59:59Z`)-now.getTime())/86_400_000);return days<0?"Season ended":days===0?"Last day":`${days} day${days===1?"":"s"} left`;}
+function streakText(weeks:number):string{return weeks===0?"No weekly streak yet: add a reading this week to start one.":`Weekly streak: ${weeks} week${weeks===1?"":"s"} in a row with a reading.`;}
 function shortDate(time:number):string{return new Date(time).toLocaleDateString(undefined,{day:"numeric",month:"short",timeZone:"UTC"});}
 
 export default async function DashboardPage(){
   const session=await auth.api.getSession({headers:await headers()});if(!session)redirect("/sign-in");
-  const [scope]=await db.select({participantId:participants.id,alias:participants.alias,hasPhoto:participants.photoStorageKey,groupId:groups.id,groupName:groups.name}).from(participants).innerJoin(groups,eq(groups.id,participants.groupId)).innerJoin(memberships,and(eq(memberships.groupId,participants.groupId),eq(memberships.userId,participants.userId))).where(and(eq(participants.userId,session.user.id),eq(memberships.status,"active"),eq(participants.participationStatus,"active"))).limit(1);
+  const [scope]=await db.select({participantId:participants.id,alias:participants.alias,timeZone:participants.timeZone,hasPhoto:participants.photoStorageKey,groupId:groups.id,groupName:groups.name}).from(participants).innerJoin(groups,eq(groups.id,participants.groupId)).innerJoin(memberships,and(eq(memberships.groupId,participants.groupId),eq(memberships.userId,participants.userId))).where(and(eq(participants.userId,session.user.id),eq(memberships.status,"active"),eq(participants.participationStatus,"active"))).limit(1);
   if(scope){const [events,profiles]=await Promise.all([db.select({purpose:consentEvents.purpose,decision:consentEvents.decision,occurredAt:consentEvents.occurredAt}).from(consentEvents).where(eq(consentEvents.participantId,scope.participantId)),db.select({id:scoringProfiles.id}).from(scoringProfiles).where(eq(scoringProfiles.participantId,scope.participantId)).limit(1)]);if(onboardingStep({decisions:latestConsentDecisions(events),hasScoringProfile:profiles.length>0})!=="complete")redirect("/welcome");}
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
+  const now=new Date();
+  const streak=weeklyStreak({submittedAt:(await db.select({createdAt:measurements.createdAt}).from(measurements).where(eq(measurements.participantId,scope.participantId))).map(row=>row.createdAt.toISOString()),timeZone:scope.timeZone,asOf:now.toISOString()});
   const [published]=await db.select({seasonId:seasons.id,seasonName:seasons.name,startsOn:seasons.startsOn,endsOn:seasons.endsOn,endedAt:seasons.endedAt,runId:publications.runId,sequence:publications.sequence,publishedAt:publications.publishedAt,rules:scoringConfigs.rules}).from(seasons).innerJoin(publications,eq(publications.id,seasons.currentPublicationId)).innerJoin(scoringConfigs,eq(scoringConfigs.id,seasons.configId)).where(and(eq(seasons.groupId,scope.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)).limit(1);
-  if(!published)return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/><header className="page-header"><h1>No score yet</h1><p className="meta">{scope.groupName}</p></header><p className="lede">Keep adding readings. Your score appears here after the first update.</p><div className="actions"><Link className="button primary" href="/measurements/new">Add a reading</Link><Link className="button ghost" href="/history">Your readings</Link></div></main></>;
+  if(!published)return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/><header className="page-header"><h1>No score yet</h1><p className="meta">{scope.groupName}</p></header><p className="lede">Keep adding readings. Your score appears here after the first update.</p><p className="home-note">{streakText(streak)}</p><div className="actions"><Link className="button primary" href="/measurements/new">Add a reading</Link><Link className="button ghost" href="/history">Your readings</Link></div></main></>;
   const [snapshot,previousPublication,awards,updates]=await Promise.all([
     db.select().from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,published.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]),
     db.select({runId:publications.runId}).from(publications).where(and(eq(publications.seasonId,published.seasonId),lt(publications.sequence,published.sequence))).orderBy(desc(publications.sequence)).limit(1).then(rows=>rows[0]),
@@ -55,7 +59,7 @@ export default async function DashboardPage(){
   const ranked=snapshot.overallRank!==null&&snapshot.overallScore!==null;
   const movement=ranked&&typeof previousSnapshot?.overallRank==="number"?previousSnapshot.overallRank-snapshot.overallRank!:null;
   // The season strip: where today and each score update fall between the season's first and last day.
-  const now=new Date();const seasonStart=Date.parse(`${published.startsOn}T00:00:00Z`);const seasonEnd=Date.parse(`${published.endsOn}T23:59:59Z`);
+  const seasonStart=Date.parse(`${published.startsOn}T00:00:00Z`);const seasonEnd=Date.parse(`${published.endsOn}T23:59:59Z`);
   const along=(time:number)=>`${(Math.min(1,Math.max(0,(time-seasonStart)/(seasonEnd-seasonStart)))*100).toFixed(2)}%`;
   const ticks=[0,1,2,3].map(step=>seasonStart+(seasonEnd-seasonStart)*step/3);
   const remaining=daysLeft(published.endsOn,now);
@@ -69,6 +73,7 @@ export default async function DashboardPage(){
           right={{value:ranked?displayScore(snapshot.overallScore!):"—",label:"your score",chip:ranked?<>Rank #{snapshot.overallRank}{movement===null?"":movement===0?" · no change":<> · {movement>0?"up":"down"} {Math.abs(movement)}</>}</>:"Not on the board yet"}}
         />
         <div className="season-tray"><div className="field season-strip" role="img" aria-label={seasonSummary}><div className="season-ticks">{ticks.map((time,index)=><span className={`season-tick${index===0?" is-first":index===ticks.length-1?" is-last":""}`} key={time} style={{left:along(time)}}>{shortDate(time)}</span>)}{updates.map(update=><span className="season-update" key={update.id} style={{left:along(update.publishedAt.getTime())}}/>)}{!published.endedAt&&now.getTime()<=seasonEnd&&<span className="season-now" style={{left:along(now.getTime())}}>Now</span>}</div></div></div>
+        {record(rules.badgePolicy).weeklyStreak!==false&&<p className="home-note">{streakText(streak)}</p>}
         {!ranked&&<p className="home-note">You are not on the board yet: {unrankedReason(snapshot.trace).toLowerCase()}. <Link href="/measurements/new">Add a reading</Link></p>}
         {next&&<p className="home-note improve-next">{next.kind==="missing"?<>Next: add your {markerLabels[next.marker]} readings so it counts towards your score.</>:<>Biggest opportunity: <strong>{markerLabels[next.marker]}</strong> (up to +{displayScore(next.points)} points available)</>}</p>}
       </div>
