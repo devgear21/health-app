@@ -1,4 +1,4 @@
-import { and, desc, eq, notExists } from "drizzle-orm";
+import { and, desc, eq, isNull, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -9,12 +9,23 @@ import { canSelfDeclareScoringProfile } from "@/domain/profiles/scoring-attribut
 import { reviewState } from "@/domain/evidence/review-policy";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
-import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups, measurements, memberships, participants, publications, scoreSnapshots, scoringProfiles, seasons } from "@/server/db/schema";
+import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups, measurements, memberships, participants, publications, roleGrants, scoreSnapshots, scoringProfiles, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
 
 import { ProfileSettings } from "./profile-settings";
 
 const successor = alias(measurements, "successor");
+
+/** Admin pages and the roles each one accepts, matching the checks on the pages themselves. */
+const adminPages = [
+  { href: "/admin/members", label: "Members & invitations", roles: ["competition_admin"] },
+  { href: "/admin/seasons", label: "Seasons", roles: ["competition_admin", "product_owner"] },
+  { href: "/review/evidence", label: "Review readings", roles: ["reviewer"] },
+  { href: "/admin/disputes", label: "Disputes", roles: ["reviewer", "competition_admin"] },
+  { href: "/admin/imports", label: "Imports", roles: ["competition_admin"] },
+  { href: "/admin/operations", label: "Operations", roles: ["competition_admin"] },
+  { href: "/admin/data-rights", label: "Data rights", roles: ["competition_admin", "product_owner"] },
+] as const;
 
 export default async function ProfileSettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -54,7 +65,7 @@ export default async function ProfileSettingsPage() {
   const [latestWeight] = await db.select({ originalPayload: measurements.originalPayload, originalUnit: measurements.originalUnit, capturedAt: measurements.capturedAt })
     .from(measurements).where(and(eq(measurements.participantId, profile.id), eq(measurements.marker, "body_weight"), notExists(db.select({ id: successor.id }).from(successor).where(eq(successor.supersedesId, measurements.id)))))
     .orderBy(desc(measurements.capturedAt)).limit(1);
-  const [events, currentScoringProfile, measurementRows, reviewRows, correctionRows, fileRows, seasonRows, deletionRows] = await Promise.all([
+  const [events, currentScoringProfile, measurementRows, reviewRows, correctionRows, fileRows, seasonRows, deletionRows, roleRows] = await Promise.all([
     db.select({
       purpose: consentEvents.purpose,
       decision: consentEvents.decision,
@@ -100,7 +111,11 @@ export default async function ProfileSettingsPage() {
       .where(eq(seasons.groupId, profile.groupId)).orderBy(desc(seasons.createdAt)).limit(1),
     db.select({ id: deletionRequests.id, state: deletionRequests.state, outcome: deletionRequests.outcome, createdAt: deletionRequests.createdAt, resolvedAt: deletionRequests.resolvedAt })
       .from(deletionRequests).where(eq(deletionRequests.participantId, profile.id)).orderBy(desc(deletionRequests.createdAt)).limit(1),
+    db.select({ role: roleGrants.role }).from(roleGrants)
+      .where(and(eq(roleGrants.groupId, profile.groupId), eq(roleGrants.userId, session.user.id), isNull(roleGrants.revokedAt))),
   ]);
+  const roles = new Set<string>(roleRows.map(({ role }) => role));
+  const adminLinks = adminPages.filter((page) => page.roles.some((role) => roles.has(role))).map(({ href, label }) => ({ href, label }));
 
   const decisions = latestConsentDecisions(events);
   const scoring = currentScoringProfile[0];
@@ -116,6 +131,7 @@ export default async function ProfileSettingsPage() {
   };
   return <ProfileSettings
     groupName={profile.groupName}
+    adminLinks={adminLinks}
     email={session.user.email}
     participantId={profile.id}
     initialHasPhoto={Boolean(profile.hasPhoto)}

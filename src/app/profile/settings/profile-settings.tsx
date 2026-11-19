@@ -30,6 +30,7 @@ const consentCopy: Record<ConsentPurpose, { title: string; description: string }
 
 export function ProfileSettings(props: {
   groupName: string;
+  adminLinks: Array<{ href: string; label: string }>;
   email: string;
   participantId: string;
   initialHasPhoto: boolean;
@@ -154,6 +155,8 @@ export function ProfileSettings(props: {
       <p className="notice" aria-live="polite">{message}</p>
 
       <div className="data-actions"><div><strong>Your data</strong><span>Download your history or request a correction without rewriting prior records.</span></div><div className="evidence-actions"><Link className="button ghost" href="/disputes">Correction requests</Link><a className="button ghost" href="/api/profile/export">Download my data</a></div></div>
+
+      {props.adminLinks.length > 0 && <nav className="data-actions" aria-label="Group admin"><div><strong>Group admin</strong><span>Run the group: invite friends, set up seasons and review readings.</span></div><div className="evidence-actions">{props.adminLinks.map((link) => <Link key={link.href} className="button ghost" href={link.href}>{link.label}</Link>)}</div></nav>}
 
       <section className="panel" aria-labelledby="deletion-heading">
         <h2 id="deletion-heading">Request deletion</h2>
