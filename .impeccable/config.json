@@ -8,6 +8,12 @@
         "value": "sfmono-regular",
         "createdAt": "2026-11-16T03:42:51.976Z",
         "reason": "agent decided: system monospace stack used only for the admin scoring-config JSON textarea and import contract code block, where code needs fixed width"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "ui\",sans-serif",
+        "createdAt": "2026-11-19T06:06:52.025Z",
+        "reason": "agent: offline.html must be self-contained (service worker caches only this file), so the Urbanist web font can't load offline; system fallbacks are intentional"
       }
     ]
   }

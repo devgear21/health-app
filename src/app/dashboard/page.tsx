@@ -17,6 +17,7 @@ import { verifiedMeasurementIds } from "@/server/services/verification";
 import { db } from "@/server/db";
 import { badgeAwards, consentEvents, groups, memberships, participants, publications, scoreSnapshots, scoringConfigs, scoringProfiles, seasons } from "@/server/db/schema";
 import { AppBar } from "@/ui/app-bar";
+import { InstallCard } from "@/ui/install-card";
 import { Icon } from "@/ui/icons";
 import { LineArt } from "@/ui/line-art";
 import { markerStyle } from "@/ui/marker-style";
@@ -36,14 +37,14 @@ export default async function DashboardPage(){
   if(scope){const [events,profiles]=await Promise.all([db.select({purpose:consentEvents.purpose,decision:consentEvents.decision,occurredAt:consentEvents.occurredAt}).from(consentEvents).where(eq(consentEvents.participantId,scope.participantId)),db.select({id:scoringProfiles.id}).from(scoringProfiles).where(eq(scoringProfiles.participantId,scope.participantId)).limit(1)]);if(onboardingStep({decisions:latestConsentDecisions(events),hasScoringProfile:profiles.length>0})!=="complete")redirect("/welcome");}
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
   const [published]=await db.select({seasonId:seasons.id,seasonName:seasons.name,startsOn:seasons.startsOn,endsOn:seasons.endsOn,endedAt:seasons.endedAt,runId:publications.runId,sequence:publications.sequence,publishedAt:publications.publishedAt,rules:scoringConfigs.rules}).from(seasons).innerJoin(publications,eq(publications.id,seasons.currentPublicationId)).innerJoin(scoringConfigs,eq(scoringConfigs.id,seasons.configId)).where(and(eq(seasons.groupId,scope.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)).limit(1);
-  if(!published)return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><header className="page-header"><h1>No score yet</h1><p className="meta">{scope.groupName}</p></header><p className="lede">Keep adding readings. Your score appears here after the first update.</p><div className="actions"><Link className="button primary" href="/measurements/new">Add a reading</Link><Link className="button ghost" href="/history">Your readings</Link></div></main></>;
+  if(!published)return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/><header className="page-header"><h1>No score yet</h1><p className="meta">{scope.groupName}</p></header><p className="lede">Keep adding readings. Your score appears here after the first update.</p><div className="actions"><Link className="button primary" href="/measurements/new">Add a reading</Link><Link className="button ghost" href="/history">Your readings</Link></div></main></>;
   const [snapshot,previousPublication,awards,updates]=await Promise.all([
     db.select().from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,published.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]),
     db.select({runId:publications.runId}).from(publications).where(and(eq(publications.seasonId,published.seasonId),lt(publications.sequence,published.sequence))).orderBy(desc(publications.sequence)).limit(1).then(rows=>rows[0]),
     db.select({id:badgeAwards.id,title:badgeAwards.title,explanation:badgeAwards.explanation}).from(badgeAwards).where(and(eq(badgeAwards.runId,published.runId),eq(badgeAwards.participantId,scope.participantId))).orderBy(badgeAwards.badgeKey,badgeAwards.marker),
     db.select({id:publications.id,publishedAt:publications.publishedAt}).from(publications).where(and(eq(publications.seasonId,published.seasonId),eq(publications.state,"published"))),
   ]);
-  if(!snapshot)return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><section className="panel empty-state"><h1>You are not in the latest update</h1><p>You joined after it was published. Your score appears after the next update.</p><Link className="button ghost" href="/leaderboard">See the leaderboard</Link></section></main></>;
+  if(!snapshot)return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/><section className="panel empty-state"><h1>You are not in the latest update</h1><p>You joined after it was published. Your score appears after the next update.</p><Link className="button ghost" href="/leaderboard">See the leaderboard</Link></section></main></>;
   const previousSnapshot=previousPublication?await db.select({overallRank:scoreSnapshots.overallRank}).from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,previousPublication.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]):undefined;
   const verified=verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified;
   const rules=record(published.rules);const healthShare=typeof rules.healthShare==="string"?rules.healthShare:"70";const improvementShare=typeof rules.improvementShare==="string"?rules.improvementShare:"30";
@@ -59,7 +60,7 @@ export default async function DashboardPage(){
   const ticks=[0,1,2,3].map(step=>seasonStart+(seasonEnd-seasonStart)*step/3);
   const remaining=daysLeft(published.endsOn,now);
   const seasonSummary=`${published.seasonName}: ${shortDate(seasonStart)} to ${shortDate(seasonEnd)}, ${remaining.toLowerCase()}, ${updates.length} score update${updates.length===1?"":"s"} so far`;
-  return <><AppBar active="home"/><main className="settings-shell dashboard-shell">
+  return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/>
     <div className="home-layout">
       <div className="home-lead">
         <header className="home-identity"><div><h1>Hello, {scope.alias}</h1><p className="meta">{published.seasonName} · {remaining}</p></div><Link href={`/participants/${scope.participantId}`} aria-label="See how others see you">{scope.hasPhoto?<Image src={`/api/participants/${scope.participantId}/photo`} alt="" width={44} height={44} unoptimized/>:<span className="mini-avatar" aria-hidden="true">{scope.alias.slice(0,2).toUpperCase()}</span>}</Link></header>
