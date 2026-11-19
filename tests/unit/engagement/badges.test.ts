@@ -10,3 +10,17 @@ describe("versioned badge awards",()=>{
   it("does not award verified completion to an incomplete participant",()=>{expect(deriveBadgeAwards({trace:{...trace,missingMarkers:["hba1c"]},policy,previousOverallScores:[]}).some(row=>row.badgeKey==="verified_completion")).toBe(false);});
   it("keeps recognition separate from score output",()=>{const before=structuredClone(trace);deriveBadgeAwards({trace,policy,previousOverallScores:["80"]});expect(trace).toEqual(before);});
 });
+describe("weekly streak badge",()=>{
+  const streakPolicy={...policy,weeklyStreak:true};
+  it("awards a streak badge with no points, even before the participant is ranked",()=>{
+    const awards=deriveBadgeAwards({trace:{...trace,status:"provisional",overallScore:null},policy:streakPolicy,previousOverallScores:[],streakWeeks:4});
+    expect(awards).toEqual([{badgeKey:"weekly_streak",marker:"overall",title:"4-week streak",explanation:"Logged at least one reading every week for 4 weeks in a row.",criteriaVersion:"badge-v1"}]);
+  });
+  it("awards nothing without a streak or when the badge policy switches it off",()=>{
+    expect(deriveBadgeAwards({trace,policy:streakPolicy,previousOverallScores:[],streakWeeks:0}).some(row=>row.badgeKey==="weekly_streak")).toBe(false);
+    expect(deriveBadgeAwards({trace,policy:{...streakPolicy,weeklyStreak:false},previousOverallScores:[],streakWeeks:5}).some(row=>row.badgeKey==="weekly_streak")).toBe(false);
+  });
+  it("describes a one-week streak in the singular",()=>{
+    expect(deriveBadgeAwards({trace,policy:streakPolicy,previousOverallScores:[],streakWeeks:1}).find(row=>row.badgeKey==="weekly_streak")).toMatchObject({title:"1-week streak",explanation:"Logged at least one reading in the latest week."});
+  });
+});

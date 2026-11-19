@@ -1,0 +1,2 @@
+ALTER TABLE "badge_awards" DROP CONSTRAINT "badge_award_key";--> statement-breakpoint
+ALTER TABLE "badge_awards" ADD CONSTRAINT "badge_award_key" CHECK ("badge_awards"."badge_key" in ('verified_completion','healthy_maintenance','personal_best','marker_achievement','weekly_streak'));
