@@ -1,134 +1,480 @@
-# Health Leaderboard: what's built, how, and how it compares to the brief
+# Health Leaderboard: the simple version
 
-*Last updated: 15 November 2026.*
+*Last updated: 19 November 2026.*
 
-A private competition for invited friends. Each person gets a score out of 100 from six health markers, and is rewarded both for being healthy and for getting healthier. Built against the Developer Brief V1 and the Core Product Principle note (`req-docs/`).
+## The app in one breath
 
-**In short:** almost everything in the brief's Version 1 works. The main gaps are trend graphs, streaks and automatic wearable connections. Where the app differs from the brief, it's to keep things fair, private or low-effort, as the core principle note asks.
+It's a friendly health competition for a small group of invited friends. Everyone gets a score out of 100. You get points for being healthy now, and extra points for getting healthier over time. There's a table that shows who's ahead.
 
----
-
-## 1. What a participant can do
-
-- **Join by invitation**, agree to a short privacy note, and enter their date of birth, sex and height once.
-- **Add readings** from one simple form, for any of the six markers plus body weight. Readings count straight away.
-- **See the home screen:** their score, rank, movement since the last update, what to improve next, and one row per marker.
-- **See the leaderboard:** one table with Health, Improvement and Overall columns. Tap a column to re-sort it.
-- **See their progress:** for each marker, the baseline and current reading, the change, and the points it earned.
-- **See friends' profiles,** showing only what each friend has chosen to share.
-- **Attach a lab report** to a reading, which marks it **Verified**.
-- **Control sharing:** score only (the default), marker scores too, or readings too.
-- **Ask for a fix** to a reading, or challenge a reviewer's decision.
-
-## 2. What the admin can do
-
-- Invite and remove participants.
-- Set scoring through a form: marker weights, the 70/30 split, maintenance points, the progress formula and the ranking rule (5 of 6). The form won't save unless the weights add up to 100%.
-- Create a season (start, end, baseline and endpoint windows), run a calculation, and publish or withdraw an update.
-- Review flagged readings. Only unusual readings need a look.
-- Import readings from a file, which marks them Verified.
+**Where we are:** nearly everything the brief asked for is working. Three things are still missing: graphs, streaks, and linking to fitness watches.
 
 ---
 
-## 3. How the scoring works
+## 1. What a friend can do
 
-1. **Each marker gets a score from 0 to 100** using target zones, so lower isn't always better:
+- Join from an invite link and enter their date of birth, sex and height once.
+- Type in their health numbers using one simple form.
+- See their score, their place in the table, and what to work on next.
+- See the table of everyone, and sort it different ways.
+- See how much they've improved since the start.
+- Look at friends' pages, but only what each friend agreed to share.
+- Attach a lab report to a number, which gives it a "verified" tick.
+- Choose how much of their own information others can see.
+- Ask for a mistake to be fixed.
+- Install it on their phone like an app.
 
-   | Marker | Full points | Notes |
-   |---|---|---|
-   | VO₂ max | At or above the target for your age and sex | Score is your % of that target |
-   | Waist-to-height | 0.49 or below | Falls to 0 at 0.70 |
-   | HbA1c | 5.6% or below | %, or mmol/mol converted automatically |
-   | Blood pressure | 120/80 or below | Average of a 4-day block, day 1 dropped |
-   | Body fat | Inside the healthy range for your sex and age | |
-   | Sleep | 7–9 hours | 80% duration, 20% how regular your bedtime and wake-up are |
+## 2. What the person running it can do
 
-2. **Current Health Score** = each marker score × its weight (25/20/15/15/15/10).
-3. **Improvement Score** = how far each marker moved from baseline towards 100, weighted the same way.
-   - The gain is divided by the gap to 100, or by 20 if the gap is smaller. So a small gain near the top can't look huge, and a big gain from a low start doesn't run away with it (brief §6).
-   - Staying in the healthy zone all season earns a flat 25 points, so healthy people aren't punished for having nothing left to improve.
-4. **Overall** = 70% Health + 30% Improvement.
-5. **Ranking:** you need at least 5 of the 6 markers, and VO₂ max must be one of them. A missing marker's weight is shared across your other five, so the score is still out of 100, and you show as "5/6".
-6. **Settings are frozen when a season starts.** Admin changes apply to the next season.
-
-**Evidence needed before a marker counts:**
-
-| Marker | Readings needed |
-|---|---|
-| VO₂ max | 3 wearable readings within 14 days, or 1 lab or treadmill test |
-| Waist | 2 measurements within 1 cm of each other |
-| Blood pressure | 4 days, 2 readings a day |
-| Body fat | 3 readings with the same method |
-| Sleep | 10 nights within 14 days |
-| HbA1c | 1 lab result, with its context (e.g. known diabetes) |
+- Invite people and remove people.
+- Change how points are shared out, using a form.
+- Create a season and set its dates, including the start and end windows.
+- Work out the scores and show them to everyone.
+- Look at any numbers that seem strange.
+- Load in numbers from a file.
 
 ---
 
-## 4. Brief vs app, section by section
+## 3. How the score works, simply
 
-✅ Same as brief · 🔶 Done differently · ⏳ Not built yet
+1. **Six health checks.** Fitness (VO₂ max), waist size, blood sugar (HbA1c), resting heart rate, body fat and sleep. Some count for more than others. Fitness counts the most.
+2. **Each check gets a mark out of 100**, read off a straight line between two fixed **goalposts**: a healthy level (100 points) and a very unhealthy level (0 points). Going past healthy doesn't give extra marks. Your mark never depends on how anyone else did.
+3. **Health score:** how healthy you are at the end of the season.
+4. **Improvement score:** how much closer you got to healthy since the start. People who were already healthy and stayed healthy still get a fair share, so they're not punished for having nothing to fix.
+5. **Overall score:** mostly the health score, with a smaller part from improvement.
+6. **To be in the table** you need at least five of the six checks, and fitness must be one of them.
+7. **Rules are locked once a season starts,** so nobody can change them halfway through.
+8. **One reading isn't enough** for most checks. They need a few readings, so one lucky or unlucky day doesn't decide anything.
 
-| Brief section | Status | What we did and why |
+---
+
+## 4. The scoring rules in full, with examples
+
+These are the rules the app uses right now, with its default settings. Every example below matches what the app would calculate.
+
+### 4.1 The season and its two windows
+
+A season has a **start window** (the *baseline*) and an **end window** (the *endpoint*). The admin sets four dates when creating a season: baseline start, baseline end, endpoint start and endpoint end. Both windows are usually 14 days.
+
+```
+Season start ── [ baseline window ] ────── middle of season ────── [ endpoint window ] ── Season end
+                 "where you started"                                 "where you finished"
+```
+
+- **Baseline readings** give your starting mark for each check.
+- **Endpoint readings** give your finishing mark. That is your **health score**.
+- **Improvement** compares the two.
+- **Readings in the middle of the season are saved but don't change the score.** Everyone is measured at the same two points, which keeps it fair.
+- The windows are a couple of weeks long, not a single day, because most checks need several readings (see 4.3).
+- The app won't let the windows overlap or fall outside the season.
+
+### 4.2 Which readings count
+
+- Readings count **straight away**, unless they look odd. Odd ones wait for a reviewer. A reading looks odd if:
+  - the number is impossible-looking (sleep under 1 hour or over 16 hours, for example), or
+  - it jumps too much from the person's last reading of the same kind: VO₂ max by more than 10, waist by more than 8 cm, HbA1c by more than 1 point, resting heart rate by more than 20 bpm, body fat by more than 6 points.
+- A reviewer can still reject any reading later, and their decision always wins.
+- A corrected reading **replaces** the old one, but the old one stays in the history.
+- If someone withdraws their consent to health data, they get no score.
+- **Body weight** can be recorded and is shown to the person, but it never counts towards any score.
+
+### 4.3 Each check, one by one
+
+#### VO₂ max (fitness): counts for 25%
+
+**Readings needed:** 1 lab or treadmill test, **or** 3 readings from the same watch, all within 14 days. With 3 watch readings, the **middle** one is used, so one weird reading can't help or hurt.
+
+**Goalposts:** 100 points at the target for your age and sex, 0 points at zero. In other words, your VO₂ max as a % of your target, capped at 100.
+
+| Age | Men's target | Women's target |
 |---|---|---|
-| §1–3 Six markers, weights, score out of 100 | ✅ | Exactly as written. |
-| §2 Record VO₂ source; lab separate from wearable | ✅ | Every reading stores its method and device. |
-| §2 Body weight recorded, not scored | ✅ | Shown to the participant only. |
-| §4 Target zones, lower isn't always better | ✅ | Every marker caps at a healthy zone. |
-| §4 Excessively low values reduce the score | 🔶 | Very low readings (waist ratio under 0.40, body fat under the floor, BP under 90/60) are held back from scoring instead of scored lower. **Why:** they may need medical context, and we shouldn't reward or rank them either way. |
-| §4 Targets in editable tables | 🔶 | Targets are stored as data with a version number, but changing them needs a developer. **Why:** they rarely change, and a wrong edit would quietly break fairness. |
-| §5–6 Improvement score, capped, aimed at the target | ✅ | See section 3, step 3. |
-| §7 70/30 Overall, adjustable by admin | ✅ | Editable in the admin form. Takes effect from the next season. |
-| §8 Three leaderboards | 🔶 | All three are columns of **one** table you can re-sort. **Why:** §15 shows exactly this table, and one screen is simpler. |
-| §9 Seven category awards | ✅ | All seven. "Biggest improvement" means the biggest progress towards the target, not raw change, which follows §6's example. Ties share an award, and only people on the board can win. |
-| §10 Seasons with baselines | ✅ | 90-day seasons with 14-day baseline and endpoint windows. |
-| §10 30-day to all-time trends | ⏳ | Not built yet. The progress page has room for a graph on each marker. |
-| §10 History never overwritten | ✅ | Readings are never edited. A correction is a new reading that replaces the old one. |
-| §11 Verified vs self-reported | ✅ / 🔶 | Shown on the leaderboard ("✓ 4/6 verified"), home and profiles. **Difference:** attaching a report counts as verified even though nobody checks it. **Why:** lower effort, and the badge only says a report exists. |
-| §12 Wearable integrations | ⏳ | Not built. Manual entry and file import work. **Why:** time. The brief says manual entry must always remain available anyway. |
-| §13 Profile | 🔶 | Shows photo, alias, scores, rank, movement and awards. Age, sex, height and weight stay private. **Why:** §20 privacy wins over §13. |
-| §14 Simple home screen | ✅ | Score, rank and movement, then the six markers, each with its reading, score, change and contribution. Plus "what to improve next" from §23. |
-| §14 "↑ 2 this month" | 🔶 | Shows "since last update". **Why:** updates are when ranks actually change. |
-| §15 Leaderboard table and movement | ✅ | Shows ↑ / ↓ / — next to each rank. |
-| §16 Progress screen | ✅ / ⏳ | Baseline, current, change, % and health points earned. **Graphs not built yet.** |
-| §17 Admin panel | 🔶 | Through the form: weights, split, maximum improvement, ranking rule, dates, participants. Not through the form: target ranges, accepted methods and badge rules. **Why:** same reason as §4. |
-| §18 Anti-gaming | ✅ | Readings must use the same method or device to compare. Big jumps are flagged. Blood pressure is averaged. The device is recorded. There are no silent edits. |
-| §19 Missing data | ✅ | Missing data is never a zero. The ranking rule is 5 of 6, and incomplete profiles show "5/6". Readings count only inside the season's windows. |
-| §20 Privacy A / B / C | ✅ | Private by default, at score and rank only. |
-| §21–22 Keep V1 simple | ✅ | No extra biomarkers. |
-| §23 Five-second test | ✅ | Home answers my score, my rank, whether I'm improving, and what to improve next. On-screen wording is plain, with no medical jargon. |
-| Core note: low friction | ✅ | Readings count immediately, and only flagged ones are reviewed. |
-| Core note: streaks, personal bests | 🔶 | Personal best and other badges, yes. Streaks, no. |
+| 20–29 | 51.1 | 43.9 |
+| 30–39 | 48.3 | 42.4 |
+| 40–49 | 46.4 | 39.7 |
+| 50–59 | 43.4 | 36.7 |
+| 60–69 | 39.5 | 33.0 |
+| 70–79 | 36.7 | 30.9 |
 
----
+**Examples:**
+- Woman, 34, VO₂ max 38 → 38 ÷ 42.4 = **89.6**.
+- Man, 25, VO₂ max 55 → above his 51.1 target → **100** (no bonus for going over).
+- Watch readings of 40, 44 and 41 → middle one is **41**.
+- Watch readings of 40 and 44 only → **not counted yet** (needs 3).
+- Two readings from a Garmin and one from an Apple Watch → **not counted** (devices must match).
+- Treadmill test at 10 km/h on a 5% slope → the app works out a VO₂ max of **38.4** using the standard (FRIEND) treadmill formula.
 
-## 5. Key choices and why
+#### Waist-to-height: counts for 20%
 
-| Choice | Why |
+**Readings needed:** 2 waist measurements, taken the same way, no more than 1 cm apart. The app uses their average and divides by your height.
+
+**Goalposts:** 100 points at a ratio of 0.49 or less, 0 points at 0.70 or more. Under 0.40 → **held back** (not scored, may need medical context).
+
+**Examples (person is 180 cm tall):**
+- Waist 85 cm → ratio 0.47 → **100**.
+- Waist 99 cm → ratio 0.55 → **71.4**.
+- Waist 117 cm → ratio 0.65 → **23.8**.
+- Waist 70 cm → ratio 0.39 → **held back**.
+- Measurements of 85.0 and 85.6 cm → average 85.3 cm, **counted**.
+- Measurements of 85 and 86.5 cm → 1.5 cm apart → **not counted**, measure again.
+
+#### HbA1c (blood sugar): counts for 15%
+
+**Readings needed:** 1 lab or home-kit result, taken within the window (up to 2 days either side is allowed). If there's more than one, the latest is used. The person also confirms some context: was it inside the lab's normal range, is it reliable, do they have known diabetes, are they pregnant.
+
+**Goalposts:** 100 points at 5.6% or less, 0 points at 7.6%. That works out as **5 points lost for every 0.1% above 5.6**.
+- 6.5% or more → **held back** (this needs a doctor, not a game).
+- Known diabetes, pregnancy, result outside the lab's range, or reliability not confirmed → **held back**.
+- Results in mmol/mol are converted to % automatically.
+
+**Examples:**
+- 5.4% → **100**.
+- 5.9% → **85**.
+- 6.2% → **70**.
+- 6.6% → **held back**.
+- 40 mmol/mol → converted to about 5.8% → **89.4**.
+- 5.5% but the person has known diabetes → **held back**.
+
+#### Resting heart rate: counts for 15%
+
+This replaced blood pressure (see section 5). Blood pressure is no longer recorded at all.
+
+**Readings needed:** either a watch's **30-day average** (one reading is enough, because the watch has already smoothed it), **or** a pulse taken by hand on waking on **at least 3 different mornings**. With hand readings the **middle** value is used, and only the first reading of each morning counts.
+
+**Goalposts:** 100 points at 60 bpm or less, 0 points at 100 bpm or more.
+
+**Examples:**
+- 58 bpm → **100**.
+- 68 bpm → **80**.
+- 72 bpm → **70**.
+- 80 bpm → **50**.
+- 105 bpm → **0**.
+- Hand readings of 64, 70 and 66 on three mornings → middle one is **66** → **85**.
+- Hand readings on only 2 mornings → **not counted yet**.
+
+#### Body fat: counts for 15%
+
+**Readings needed:** 3 readings with the same method, the same device and the same conditions (for example, morning before eating). The app uses their average.
+
+**Goalposts:** based on your age and sex. 100 points up to the healthy level, 0 points at 12 percentage points above it.
+
+| | Too low (held back) | Full marks up to | 0 points at |
+|---|---|---|---|
+| Men 20–39 | under 8% | 20% | 32% |
+| Men 40–59 | under 11% | 22% | 34% |
+| Men 60–79 | under 13% | 25% | 37% |
+| Women 20–39 | under 21% | 33% | 45% |
+| Women 40–59 | under 23% | 34% | 46% |
+| Women 60–79 | under 24% | 36% | 48% |
+
+**Examples (man, 30):**
+- 15% → **100**.
+- 22.5% → **79.2**.
+- 26% → **50**.
+- 30% → **16.7**.
+- 33% → **0**.
+- 6% → **held back**.
+- Two readings on a smart scale and one at the gym → **not counted** (must match).
+
+#### Sleep: counts for 10%
+
+**Readings needed:** at least 10 different nights within 14 days, each with how long you slept plus bedtime and wake-up time.
+
+**Score has two parts:**
+
+1. **How long you sleep (80%).** Each night gets a mark, then they're averaged. Too little and too much both lose points: 100 points from 7 to 9 hours, sliding to 0 at 4 hours on the short side and at 12 hours on the long side.
+
+   | Hours | 4 or less | 5 | 6 | 6.5 | 7 to 9 | 10 | 12 or more |
+   |---|---|---|---|---|---|---|---|
+   | Mark | 0 | 33.3 | 66.7 | 83.3 | 100 | 66.7 | 0 |
+
+2. **How regular you are (20%).** How much your bedtime and wake-up time wobble from night to night. Wobbling by about half an hour or less is perfect. Wobbling by 2 hours or more scores nothing.
+
+The final sleep mark = the duration mark, reduced by up to 20% if your times are irregular.
+
+**Examples:**
+- 8 hours every night, same bedtime every night → **100**.
+- 6.5 hours every night, same bedtime → **83.3**.
+- 8 hours every night, but bedtime wobbles by about 75 minutes → regularity is 50 → **90**.
+- Only 8 nights logged → **not counted yet**.
+- Shift worker → **not counted** (needs a special rule first).
+
+### 4.4 Health score (how healthy you are now)
+
+Each check's end-of-season mark × its weight, added up.
+
+**Example:**
+
+| Check | Mark | Weight | Points |
+|---|---|---|---|
+| VO₂ max | 90 | 25% | 22.5 |
+| Waist-to-height | 100 | 20% | 20 |
+| HbA1c | 85 | 15% | 12.75 |
+| Resting heart rate | 75 | 15% | 11.25 |
+| Body fat | 75 | 15% | 11.25 |
+| Sleep | 90 | 10% | 9 |
+| **Health score** | | | **86.75** |
+
+### 4.5 Improvement score (how much healthier you got)
+
+For each check:
+
+> **Progress = how much you went up ÷ how far you had left to go to 100**
+> (if you had less than 20 left to go, divide by 20 instead)
+
+Going down scores 0, never negative. Progress can't go above 100.
+
+**Examples:**
+- 30 → 38: 8 ÷ 70 = **11.4**.
+- 55 → 56: 1 ÷ 45 = **2.2**. (So a big jump from a low start beats a tiny step from the middle, as the brief asks.)
+- 60 → 80: 20 ÷ 40 = **50**.
+- 90 → 95: only 10 left to go, so 5 ÷ 20 = **25**. (Stops a tiny step near the top looking huge.)
+- 80 → 70: went down → **0**.
+
+**The "stayed healthy" bonus:** if a check was **80 or above at both the start and the end**, it gets at least **25** improvement points, even if it didn't move. If real progress is bigger, the bigger one is used.
+- 95 → 95: progress 0, but stayed healthy → **25**.
+- 85 → 92: progress 7 ÷ 20 = 35, which beats 25 → **35**.
+- 70 → 85: started below 80, so no bonus. Progress 15 ÷ 30 → **50**.
+
+Then the same weights are applied.
+
+**Example (same person as above, with their start-of-season marks):**
+
+| Check | Start → End | Progress | Weight | Points |
+|---|---|---|---|---|
+| VO₂ max | 80 → 90 | 10 ÷ 20 = 50 | 25% | 12.5 |
+| Waist-to-height | 100 → 100 | 0, but stayed healthy → 25 | 20% | 5 |
+| HbA1c | 85 → 85 | 0, but stayed healthy → 25 | 15% | 3.75 |
+| Resting heart rate | 60 → 75 | 15 ÷ 40 = 37.5 | 15% | 5.63 |
+| Body fat | 50 → 75 | 25 ÷ 50 = 50 | 15% | 7.5 |
+| Sleep | 70 → 90 | 20 ÷ 30 = 66.7 | 10% | 6.67 |
+| **Improvement score** | | | | **41.04** |
+
+### 4.6 Overall score
+
+> **Overall = 70% of Health + 30% of Improvement**
+
+**Example:** 70% × 86.75 + 30% × 41.04 = 60.73 + 12.31 = **73.04**.
+
+### 4.7 Missing checks
+
+- A check counts as **missing** if it doesn't have enough readings in the start window **or** the end window, if it was held back, or if the start and end readings were taken differently (a smart scale at the start and a gym scan at the end, for example).
+- **Missing 1 check (not VO₂ max):** you're still ranked. The missing check's weight is shared among the other five, in proportion. You show as **"5/6"**.
+  - Example: missing HbA1c (15%). The other five add up to 85%, so each is scaled up to make 100%. VO₂ max becomes 29.4%, waist 23.5%, resting heart rate 17.6%, body fat 17.6% and sleep 11.8%. Using the marks above, the health score becomes **87.06**.
+- **Missing VO₂ max:** not ranked, even with the other five.
+- **Missing 2 or more:** not ranked.
+- Missing data is **never** counted as zero.
+- Someone who joins after the start window has closed has no starting point, so they aren't ranked that season.
+
+### 4.8 Ranking
+
+- Highest overall score is 1st.
+- Equal scores share a place. Example: two people tied for 3rd are both **3rd**, and the next person is **5th**.
+- The Health and Improvement columns are ranked the same way, on their own scores.
+
+### 4.9 Awards (the brief's seven)
+
+| Award | Who wins |
 |---|---|
-| **Review by exception:** readings count now, unusual ones get checked | The core note asks for low friction. Friends shouldn't wait days for a reviewer. |
-| **Rank on 5 of 6, VO₂ max required** | Missing one blood test shouldn't knock you out (§19). VO₂ max is the biggest weight, so you can't skip it. |
-| **Settings frozen per season** | Changing the rules mid-season would be unfair. Admins can still change them for the next season without a developer. |
-| **One lab or treadmill VO₂ test is enough, wearables need 3** | A lab test is accurate. Wearable estimates are noisy, so we use the middle of three. |
-| **HbA1c of 6.5% or more, known diabetes or pregnancy isn't scored** | That needs a doctor, not a game. The brief says not to treat HbA1c as a diet score. |
-| **Body fat improvement only with the same method** | Brief §18. A scale and a DEXA scan aren't comparable. |
-| **Awards by progress, not raw change** | Brief §6: 30→38 should beat 55→56. |
-| **Privacy defaults to score only** | Brief §20: private by default. |
-| **Runs on one PC, shareable through a secure tunnel** | Cheapest and fastest for a friends' group. A guide for moving to a server is in `docs/deployment-runbook.md`. |
-| **Launch checks self-confirmed by the owner** | A private, non-commercial friends' group. Recorded in `docs/adr/0002`. |
+| Biggest VO₂ max improvement | Biggest VO₂ max progress |
+| Biggest body composition improvement | Biggest body fat progress |
+| Biggest waist improvement | Biggest waist-to-height progress |
+| Biggest metabolic health improvement | Biggest HbA1c progress |
+| Best sleep/recovery improvement | Biggest sleep progress |
+| Most improved overall | 1st on the Improvement column |
+| Highest current health score | 1st on the Health column |
+
+- "Progress" means the progress number from 4.5, not the raw change. Example: 30 → 38 (progress 11.4) beats 55 → 60 (progress 11.1).
+- Only people who are ranked can win.
+- Ties share the award.
+- If nobody improved at all on a check, that award isn't given.
+
+### 4.10 Badges
+
+- **Verified completion:** all six checks counted, at the start and the end.
+- **Personal best:** your overall score is higher than every earlier update this season.
+- **Maintenance badge** (per check): stayed at 80 or above from start to end.
+- **Achievement badge** (per check): scored 90 or more on that check.
+
+### 4.11 What the admin can change
+
+From the admin form, for the **next** season: the weights (must add up to 100%), the 70/30 split, the "stayed healthy" bonus (25), the "divide by at least" number (20), how progress is worked out, and the ranking rule (5 of 6, VO₂ max required). The goalposts and the age/sex tables above need a developer to change.
 
 ---
 
-## 6. How it was checked
+## 5. Brief vs app
 
-- **Automated tests:** about 280 unit tests covering the scoring rules, ranking, awards, privacy and the admin form.
-- **Brief's examples:** the worked examples in the brief are tested (e.g. VO₂ 80 × 25% = 20 points, 82 × 0.7 + 70 × 0.3 = 78.4).
-- **Synthetic season:** 30 synthetic people run through the real engine. Their home, leaderboard, progress, profile and admin screens were checked in a browser, and the numbers add up.
-- **Not yet run:** the database and full browser test suites need a test database. Run them once before launch.
+**Done exactly as the brief asked:**
+the six checks' weights, marks out of 100, healthy ranges, the improvement score, the overall score, the seven awards, seasons with start and end windows, keeping old readings safe, verified ticks, the home screen, the leaderboard, the progress screen, stopping cheating, handling missing numbers, privacy settings, and keeping it simple.
+
+**Done differently, and why:**
+
+| What | Brief | App | Why |
+|---|---|---|---|
+| Blood pressure | A check, worth 15% | Replaced by **resting heart rate**, worth 15% | The *Scoring Methods Comparison* document (18 Nov) lists resting heart rate. It's also far easier to record: a watch figure or a pulse on waking, instead of 4 days of cuff readings. |
+| How a number becomes a mark | Not spelled out | Straight goalposts | The *Scoring Methods Comparison* document recommends goalposts. Of the six methods it compares, only goalposts work for all six checks with the data we have, and your mark never depends on anyone else. |
+| Very low numbers | Marked down | Held back from the score | They might be a medical matter, so we don't score them at all |
+| Healthy ranges and goalposts | Admin-editable | Only a developer can change them | They almost never change, and a wrong edit would make it unfair |
+| Three leaderboards | Three boards | One table you can sort three ways | The brief's own picture shows one table, and it's simpler |
+| Verified tick | Checked evidence | Given when a report is attached, without anyone checking it | Less work for everyone; the tick just means "there's a report" |
+| Checking readings | Review readings | Readings count straight away; only odd ones get a look | The Core Product Principle note asks for low effort |
+| Profile page | Show profile details | Age, height and weight stay hidden | The brief's privacy section comes first |
+| "Moved up this month" | Monthly movement | "Since the last update" | Places only change when scores are updated |
+| Badges | Including streaks | Personal bests and other badges work; streaks don't yet | Time |
+
+**Two places where the client's documents disagree.** These need his decision. They aren't mistakes.
+
+| Question | Developer Brief | Scoring Methods Comparison | App today |
+|---|---|---|---|
+| HbA1c and body fat weights | 15% and 15% | 20% and 10% | 15% and 15% (the Brief). Can be changed in the admin form for the next season. |
+| VO₂ max target for a man in his 50s | not given | 36.41 in the "Tom" example | 43.4, from the app's age/sex table |
+
+The app reproduces the document's "Tom" example exactly (Current Health Score **71.4**) when it uses the document's 20/10 weights. With the Brief's 15/15 weights, Tom would score **69.7**.
+
+**Not built yet:** graphs over time, streaks, linking fitness watches and apps, and changing goalposts from the admin screen.
+
+---
+
+## 6. How we know it works
+
+- **Automatic checks:** about 290 small tests that check the scoring maths, the table, the awards and privacy. They all pass.
+- **The documents' own sums:** every worked example in the brief and the "Tom" example in the Scoring Methods Comparison are written into tests, and give the same answers.
+- **Pretend season:** 30 pretend people enter readings through the app itself, a whole season is scored and published, and every screen is checked by eye.
+- **Still to do before friends start:** about 70 bigger tests need a test database and haven't been run yet.
 
 ## 7. Still to do
 
-1. Trend graphs (30-day to all-time) on the progress page.
-2. Wearable connections (WHOOP, Apple Health, Garmin).
+1. Graphs on the progress page.
+2. Linking fitness watches and apps.
 3. Streaks.
-4. Editing target ranges from the admin screen.
-5. Running the database and browser test suites once before friends start.
+4. Changing goalposts and healthy ranges from the admin screen.
+5. That last run of the bigger tests.
+6. A decision from the client on the two disagreements in section 5.
+
+---
+
+## 8. Meeting prep: mock Q&A (not for the client)
+
+**Remove this section before sending the document to the client.**
+
+### Ground rules
+
+- **If you don't know, say so.** "Good question. I'd rather give you the exact rule than guess. I'll confirm today." Then write it down.
+- **Bring it back to what he cares about:** is it fair, is it private, is it easy to use.
+- **Don't guess numbers.** Every rule and example is in section 4.
+- **Don't promise dates on the spot.**
+- **Raise the two disagreements in section 5 yourself.** It shows you're in control.
+
+### About the windows
+
+**Q: What's the difference between the baseline start/end and the endpoint start/end?**
+> Every season has two measuring windows. Baseline is where you started, at the beginning of the season. Endpoint is where you finished, at the end. Each one has a start date and an end date, so four dates in all, and the admin sets them when creating a season. Your health score comes from the endpoint window, and your improvement is the difference between the two.
+
+**Q: Why a window of two weeks, not a single day?**
+> Most checks need several readings: three watch readings for VO₂ max, ten nights of sleep, three body fat readings, three mornings of heart rate. One good or bad day can't decide anything.
+
+**Q: So if I go for a run in the middle of the season and log it, nothing happens?**
+> It's saved, but it doesn't change the score. Everyone is measured at the same two points, which is what makes it fair. Mid-season graphs are on the to-do list, so those readings will show up there.
+
+**Q: What if someone misses the baseline window?**
+> Then that check has no starting point, so it counts as missing. If it's only one check and not VO₂ max, they're still ranked on 5 of 6. If it's VO₂ max, or two or more checks, they're not ranked this season. They're never given a zero.
+
+**Q: What if someone joins halfway through?**
+> They can't be ranked this season because they have no starting point. They take part properly from the next season.
+
+**Q: Can the windows overlap?**
+> No. The app refuses dates where the endpoint starts before the baseline ends, or where either window falls outside the season.
+
+### About the scoring
+
+**Q: Where's blood pressure? It was in my brief.**
+> Your Scoring Methods Comparison document lists resting heart rate in its place, at the same 15% weight, so we followed that. It's also far easier for people: a watch gives a 30-day figure, or you take your pulse on three mornings. Blood pressure needed four days of cuff readings. If you want blood pressure back, it's a change we'd make for a future season.
+
+**Q: How does a number become a score out of 100?**
+> Each check has two goalposts: a healthy level worth 100 and a very unhealthy level worth 0. Your number sits on a straight line between them. Resting heart rate, for example, is 100 points at 60 bpm and 0 at 100 bpm, so 80 bpm gets 50. That's the method your comparison document recommended.
+
+**Q: Why goalposts and not, say, ranking people against each other?**
+> With goalposts, your score only depends on you. If your friend gets fitter, your score doesn't drop. Every real improvement earns points. And it's the only method from the document that works for all six checks with the data we have.
+
+**Q: Your document says Tom scores 71.4. Does the app agree?**
+> Yes, exactly, using the document's weights. But the document and the Brief give different weights for HbA1c and body fat: 20/10 against 15/15. The app uses the Brief's 15/15 today, which would give Tom 69.7. Which do you want? It's one change in the admin form for the next season. *(Then also mention the VO₂ target for Tom: 36.41 in the document, 43.4 in the app.)*
+
+**Q: Why is VO₂ max compulsory?**
+> It's the biggest weight, 25%, and the best single sign of fitness. If it were optional, people could skip the hardest test and still win.
+
+**Q: Why can someone who's already healthy still score improvement points?**
+> If you're at 80 or above at both the start and the end, you get a fixed 25 improvement points for staying healthy. Otherwise the fittest people would be punished for having nothing left to fix.
+
+**Q: Isn't it easy to look improved by going from 95 to 98?**
+> No. Near the top, progress is divided by at least 20, so a 3-point step at 95 is worth 15, not 60.
+
+**Q: What does "held back" mean?**
+> Some numbers point to a medical matter, not a game: HbA1c of 6.5% or more, diabetes, pregnancy, very low body fat, a very small waist. The app doesn't score those at all. It doesn't rank people on medical conditions.
+
+**Q: Is this medically accurate?**
+> It's a game informed by research, not a medical assessment. The targets come from published reference values, but the score isn't a diagnosis, and the app says so.
+
+### About fairness and cheating
+
+**Q: Can someone cheat?**
+> It's hard. Most checks need several readings. Start and end must use the same method and device. Big sudden jumps are flagged for a reviewer. Every reading records how it was taken. Nothing can be quietly edited.
+
+**Q: What does the "verified" tick mean?**
+> That a lab or medical report is attached. Nobody checks the report itself; the tick just means there is one. Readings loaded from a file are verified too.
+
+**Q: Do readings have to wait to be approved?**
+> No, they count straight away. Only odd-looking ones get a second look, which is what your Core Product Principle note asked for.
+
+**Q: What if someone enters a wrong number?**
+> They ask for a fix. The fix is saved as a new reading that replaces the old one, and the old one stays in the history.
+
+**Q: Can I change the rules mid-season?**
+> No, the rules lock when the season starts so nobody's score changes underneath them. You can change weights and the 70/30 split from the admin form for the next season.
+
+### About privacy and data
+
+**Q: Is the health data safe? Who can see what?**
+> Only invited people can sign in. Everyone starts fully private, showing only their score and place. Each person chooses whether to also share their marks or their readings. Age, height and weight are never shown to others. Uploaded reports are only visible to the owner and reviewers, and every time someone opens one, it's recorded.
+
+**Q: What's on people's phones?**
+> Nothing health-related. The installed app only stores an "offline" page; all the data stays on the server.
+
+**Q: What if someone wants out?**
+> They can withdraw consent. They stop being scored, and they can ask for their data to be deleted.
+
+### About how it was built
+
+**Q: How did you build it?**
+> It's a website that works on phones and computers, and you can install it like an app. Behind it is a database that safely stores everyone's readings. The scoring rules live in their own separate part of the code, so we could test them on their own very carefully.
+
+**Q: What's it built with?** *(only if he wants the technical names)*
+> Next.js and React for the website, TypeScript as the language, PostgreSQL for the database, Better Auth for logins. Tests use Vitest and Playwright.
+
+**Q: Did you use AI to build it?**
+> Answer honestly: yes, it was built with AI-assisted development. What matters is that every scoring rule is covered by automated tests, including the worked examples from his own documents.
+
+**Q: How do you know the scores are right?**
+> We put every worked example from the brief and the Tom example from the comparison document into automatic tests, and they all give the same answers. We also ran a full pretend season with 30 pretend people and checked the screens by hand.
+
+**Q: Where does it run?**
+> Right now on one computer, shared through a secure link. That's the cheapest and quickest option for a small group of friends. There's a written guide for moving it to a proper server.
+
+**Q: What if the computer breaks?**
+> There's a written backup and restore process. Before friends start, we'll take a backup and check it restores properly.
+
+### About what's missing
+
+**Q: Why isn't X built yet?**
+> We finished the parts that make the competition fair and working first. Graphs, streaks and watch linking are next.
+
+**Q: Can it connect to Apple Watch, Garmin or WHOOP?**
+> Not yet. People type numbers in, or we load them from a file. The brief says typing numbers in must always be possible anyway, so that part is done.
+
+**Q: How long would the missing parts take?**
+> "Let me check and come back to you." Don't give a date in the meeting.
+
+### Questions to ask him
+
+1. HbA1c 20% and body fat 10% (comparison document), or 15% and 15% (Brief)?
+2. Which VO₂ max target table should we use? The document's Tom example uses 36.41; the app uses 43.4 for men aged 50–59.
+3. Is he happy with resting heart rate replacing blood pressure?
+4. Which missing part matters most to him: graphs, streaks or watch linking?
+5. When should the first real season start, and how long should the start and end windows be?

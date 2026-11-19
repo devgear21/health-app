@@ -28,15 +28,15 @@ _Avoid_: Exclusion, rejection
 A marker's share of the total score. The weights of the active markers sum to 100% and are fixed for the season.
 
 **Current Health Score**:
-The weighted sum of a participant's marker scores at the end of the season. When a ranked participant is missing a marker, its weight is shared among their other markers so the score is still out of 100.
-_Avoid_: Health Score (in prose), fitness score
+The weighted sum of a participant's marker scores from the evidence currently inside each marker's scoring window. When a ranked participant is missing a marker, its weight is shared among their other markers so the score is still out of 100.
+_Avoid_: Health Score (in prose), fitness score, endpoint score
 
 **Progress**:
 How far a marker score moved from baseline towards 100, measured using the protected-gap formula.
 _Avoid_: Delta, change score
 
 **Maintenance Credit**:
-Fixed improvement credit for a marker where the participant stayed inside its healthy band at both baseline and endpoint. A high baseline on its own does not qualify.
+Fixed improvement credit for a marker where the participant is inside its healthy band at both baseline and now. A high baseline on its own does not qualify.
 
 **Healthy Band**:
 The approved range of marker scores that counts as already healthy for a marker, used only to decide maintenance credit.
@@ -63,7 +63,23 @@ A standing, invitation-only community of participants that runs a sequence of se
 _Avoid_: Group, cohort, league
 
 **Season**:
-A fixed-length period within a competition, with a baseline window at the start and an endpoint window at the end.
+A fixed-length period within a competition, with a baseline window at the start. Its final standings are its live standings on its last day.
+
+**Baseline Window**:
+The period at the start of a season whose evidence sets each participant's starting marker scores. It is fixed for the season.
+_Avoid_: Start window, baseline period
+
+**Scoring Window**:
+The rolling period of recent evidence that counts towards a marker's score today: by default the last 14 days, or longer for markers measured by occasional tests such as HbA1c. Each marker's length is set by its evidence rule.
+_Avoid_: Endpoint window, current window
+
+**Evidence Rule**:
+A marker's requirements for scorable evidence: how many measurements, how closely they must match, and how long its scoring window is. Evidence rules are part of the scoring configuration, so they are frozen when the season starts.
+_Avoid_: Test requirement, validation rule
+
+**Expired**:
+Evidence that has fallen out of its marker's scoring window and no longer counts. It is kept, but the marker becomes provisional until new evidence arrives.
+_Avoid_: Stale, deleted
 
 **Scoring Configuration**:
 The versioned set of marker weights, score split, formulas and policies that applies to a season. It is frozen when the season starts and never edited afterwards.
@@ -83,7 +99,7 @@ One of a season's leaderboards: Overall, Current Health, or Most Improved. Parti
 _Avoid_: Table, ranking (as a noun for the board)
 
 **Ranked**:
-A participant is ranked on a board when they have the evidence coverage that board requires and so receive a position on it. Coverage means at least the minimum number of markers (five of six by default), including every required marker (VO₂ max by default), each with eligible baseline and endpoint evidence. The same coverage rule applies to all three boards.
+A participant is ranked on a board when they have the evidence coverage that board requires and so receive a position on it. Coverage means at least the minimum number of markers (five of six by default), including every required marker (VO₂ max by default), each with eligible baseline evidence and eligible evidence inside its scoring window. The same coverage rule applies to all three boards.
 _Avoid_: Eligible, qualified
 
 **Incomplete**:
@@ -109,6 +125,18 @@ _Avoid_: Using it for what participants see; that is a publication
 **Publication**:
 A calculation run's results as released to participants: the leaderboard "as of" a date. A later publication can supersede it, but it is never overwritten. Participants see it called an "update".
 _Avoid_: Snapshot (participant-facing), release, results
+
+**Live Standings**:
+The boards during a season, refreshed by a daily publication, with each participant's movement over the past week.
+_Avoid_: Provisional results, interim board
+
+**Final Standings**:
+The live standings published on the season's last day. They are what category awards and season results are decided on.
+_Avoid_: Endpoint results
+
+**Streak**:
+The number of consecutive weeks in which a participant submitted at least one measurement. It earns a badge and never earns points.
+_Avoid_: Logging streak, daily streak
 
 ## Evidence
 
