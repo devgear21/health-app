@@ -8,8 +8,8 @@ const run = process.env.RUN_DB_TESTS === "1" ? describe : describe.skip;
 const baseRules = {
   activation: "simulation_only" as const,
   activationAllowed: false,
-  weights: { vo2: "25", waist_height: "20", hba1c: "15", blood_pressure: "15", body_fat: "15", sleep: "10" },
-  activeMarkers: ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"] as Array<"vo2" | "waist_height" | "hba1c" | "blood_pressure" | "body_fat" | "sleep">,
+  weights: { vo2: "25", waist_height: "20", hba1c: "15", resting_heart_rate: "15", body_fat: "15", sleep: "10" },
+  activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"] as Array<"vo2" | "waist_height" | "hba1c" | "resting_heart_rate" | "body_fat" | "sleep">,
   healthShare: "70",
   improvementShare: "30",
   progressMode: "protected" as const,
@@ -27,7 +27,7 @@ const baseRules = {
     vo2: { minimum: "80" },
     waist_height: { minimum: "80" },
     hba1c: { minimum: "80" },
-    blood_pressure: { minimum: "80" },
+    resting_heart_rate: { minimum: "80" },
     body_fat: { minimum: "80" },
     sleep: { minimum: "80" },
   },
@@ -133,7 +133,7 @@ run.sequential("season and configuration lifecycle", () => {
     expect(repeated).toMatchObject({ id: first.id, inputHash: first.inputHash, idempotent: true });
     const persisted = await pool.query(`select input_manifest, input_hash from calculation_runs where id = $1`, [first.id]);
     expect(persisted.rows[0].input_manifest).toMatchObject({
-      seasonId, groupId, configVersion: "simulation-v1", referenceVersion: "synthetic-ref-v1", engineVersion: "m5-v1",
+      seasonId, groupId, configVersion: "simulation-v1", referenceVersion: "synthetic-ref-v1", engineVersion: "m6-goalposts",
     });
     expect(persisted.rows[0].input_hash).toBe(first.inputHash);
     const queued = await pool.query(`select type, payload from jobs where payload->>'runId' = $1`, [first.id]);

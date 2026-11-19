@@ -18,7 +18,7 @@ const thresholds: Record<string, Array<[field: string, limit: string]>> = {
   vo2_max: [["value", "10"]],
   waist_circumference: [["value", "8"]],
   hba1c: [["value", "1"]],
-  blood_pressure: [["systolic", "40"], ["diastolic", "25"]],
+  resting_heart_rate: [["value", "20"]],
   body_fat: [["value", "6"]],
 };
 

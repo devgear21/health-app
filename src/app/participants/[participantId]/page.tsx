@@ -20,8 +20,8 @@ import { AppBar } from "@/ui/app-bar";
 import { Icon } from "@/ui/icons";
 import { badgeAwards, memberships, participants, publications, scoreSnapshots, scoringConfigs, seasons } from "@/server/db/schema";
 
-const markerKeys:MarkerKey[]=["vo2","waist_height","hba1c","blood_pressure","body_fat","sleep"];
-const markerLabels:Record<MarkerKey,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",blood_pressure:"Blood pressure",body_fat:"Body fat",sleep:"Sleep"};
+const markerKeys:MarkerKey[]=["vo2","waist_height","hba1c","resting_heart_rate","body_fat","sleep"];
+const markerLabels:Record<MarkerKey,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",resting_heart_rate:"Resting heart rate",body_fat:"Body fat",sleep:"Sleep"};
 
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 

@@ -12,7 +12,7 @@ const markerNames: Record<string, string> = {
   vo2: "VO₂ max",
   waist_height: "Waist-to-height",
   hba1c: "HbA1c",
-  blood_pressure: "Blood pressure",
+  resting_heart_rate: "Resting heart rate",
   body_fat: "Body fat",
   sleep: "Sleep",
 };

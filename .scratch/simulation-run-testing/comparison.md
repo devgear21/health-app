@@ -4,12 +4,12 @@ Population: 43 synthetic participants (seed 424242). Each row changes one lever 
 
 | Lever | Ranked | Top 3 Overall | Top 3 Most Improved | Mean \|Δ Overall rank\| | Biggest Overall mover | Ranked status changed |
 |---|---|---|---|---|---|---|
-| Draft baseline (protected progress, maintenance 25, six markers, duration-only sleep) | 38/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | – | – | none |
-| Maintenance credit 0 | 38/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), random-13 (3) | 1.63 | random-11 (-6) | none |
-| Maintenance credit 50 | 38/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 1.00 | maintainer (+3) | none |
-| Five markers (body fat removed, weights redistributed) | 38/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 1.16 | random-01 (+8) | none |
-| Capped progress (G=20) | 38/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 1.00 | random-05 (+3) | none |
-| Sleep duration + 80/20 consistency | 37/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 0.81 | high-baseline-only (+1) | shift-worker → unranked |
+| Draft baseline (protected progress, maintenance 25, six markers, duration-only sleep) | 35/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | – | – | none |
+| Maintenance credit 0 | 35/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), random-28 (3) | 2.23 | random-17 (+12) | none |
+| Maintenance credit 50 | 35/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 1.14 | random-28 (-7) | none |
+| Five markers (body fat removed, weights redistributed) | 38/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 2.14 | random-06 (-6) | random-03 → ranked, random-24 → ranked, random-04 → ranked |
+| Capped progress (G=20) | 35/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), random-06 (3) | 1.09 | random-06 (+7) | none |
+| Sleep duration + 80/20 consistency | 34/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 0.79 | high-baseline-only (+1) | shift-worker → unranked |
 
 ## Overall score by participant
 
@@ -19,42 +19,42 @@ Population: 43 synthetic participants (seed 424242). Each row changes one lever 
 | correction | 100.00 (#1) | 100.00 (#1) | 100.00 (#1) | 100.00 (#1) | 100.00 (#1) | 100.00 (#1) |
 | disputed | 100.00 (#1) | 100.00 (#1) | 100.00 (#1) | 100.00 (#1) | 100.00 (#1) | 100.00 (#1) |
 | golden | 83.13 (#3) | 77.50 (#3) | 88.75 (#3) | 84.12 (#3) | 83.13 (#3) | 83.13 (#3) |
-| high-baseline-only | 44.35 (#38) | 44.35 (#38) | 44.35 (#38) | 44.77 (#38) | 44.35 (#38) | 44.35 (#37) |
+| high-baseline-only | 44.47 (#35) | 44.47 (#35) | 44.47 (#35) | 44.08 (#38) | 44.47 (#35) | 44.47 (#34) |
 | late-joiner | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) |
-| maintainer | 77.50 (#7) | 70.00 (#11) | 85.00 (#4) | 77.50 (#6) | 77.50 (#8) | 77.50 (#7) |
+| maintainer | 77.50 (#7) | 70.00 (#13) | 85.00 (#5) | 77.50 (#8) | 77.50 (#8) | 77.50 (#7) |
 | missing-endpoint | unranked (sleep:sleep_evidence_missing) | unranked (sleep:sleep_evidence_missing) | unranked (sleep:sleep_evidence_missing) | unranked (sleep:sleep_evidence_missing) | unranked (sleep:sleep_evidence_missing) | unranked (sleep:sleep_evidence_missing) |
 | no-profile | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) |
-| random-01 | 70.60 (#17) | 68.33 (#15) | 76.83 (#15) | 76.73 (#9) | 71.33 (#17) | 70.60 (#16) |
-| random-02 | 73.37 (#13) | 69.62 (#14) | 77.12 (#14) | 72.64 (#16) | 76.25 (#11) | 73.37 (#12) |
-| random-03 | 75.78 (#10) | 72.78 (#7) | 81.14 (#12) | 75.48 (#12) | 76.82 (#10) | 75.78 (#9) |
-| random-04 | 57.89 (#35) | 54.14 (#35) | 61.64 (#36) | 55.46 (#35) | 57.89 (#35) | 57.89 (#34) |
-| random-05 | 71.72 (#15) | 69.85 (#13) | 76.54 (#16) | 70.70 (#17) | 75.78 (#12) | 71.72 (#14) |
-| random-06 | 68.41 (#21) | 64.66 (#23) | 73.29 (#19) | 66.81 (#21) | 69.54 (#20) | 68.41 (#20) |
-| random-07 | 59.72 (#34) | 56.72 (#34) | 62.72 (#34) | 62.12 (#30) | 59.72 (#34) | 59.72 (#33) |
-| random-08 | 77.16 (#9) | 72.66 (#8) | 81.91 (#9) | 77.10 (#8) | 79.56 (#6) | 77.16 (#8) |
-| random-09 | 63.63 (#30) | 59.13 (#30) | 68.13 (#31) | 61.18 (#31) | 63.63 (#31) | 63.63 (#29) |
-| random-10 | 63.62 (#31) | 58.74 (#32) | 68.49 (#30) | 61.17 (#32) | 63.62 (#32) | 63.62 (#30) |
-| random-11 | 72.29 (#14) | 64.79 (#20) | 79.79 (#13) | 73.22 (#15) | 72.29 (#15) | 72.29 (#13) |
-| random-12 | 65.29 (#28) | 58.91 (#31) | 71.66 (#26) | 63.13 (#28) | 65.29 (#29) | 65.29 (#27) |
-| random-13 | 80.13 (#4) | 76.86 (#4) | 84.78 (#6) | 80.59 (#4) | 80.58 (#4) | 80.13 (#4) |
-| random-14 | 67.21 (#25) | 62.33 (#27) | 72.08 (#25) | 65.39 (#25) | 67.21 (#27) | 67.21 (#24) |
-| random-15 | 68.47 (#20) | 65.36 (#19) | 72.40 (#22) | 66.87 (#20) | 69.16 (#22) | 68.47 (#19) |
-| random-16 | 67.85 (#22) | 65.51 (#18) | 72.35 (#23) | 66.15 (#22) | 68.67 (#24) | 67.85 (#21) |
-| random-17 | 62.20 (#33) | 57.51 (#33) | 67.45 (#33) | 59.50 (#34) | 62.33 (#33) | 62.20 (#32) |
-| random-18 | 69.57 (#18) | 65.82 (#17) | 75.94 (#18) | 75.56 (#11) | 70.00 (#19) | 69.57 (#17) |
-| random-19 | 68.88 (#19) | 64.76 (#22) | 73.01 (#20) | 67.38 (#19) | 70.98 (#18) | 68.88 (#18) |
-| random-20 | 55.90 (#37) | 54.03 (#36) | 57.78 (#37) | 52.09 (#37) | 55.90 (#37) | 55.90 (#36) |
-| random-21 | 66.57 (#27) | 64.78 (#21) | 70.32 (#28) | 64.64 (#27) | 67.55 (#26) | 66.57 (#26) |
-| random-22 | 79.85 (#5) | 75.72 (#5) | 84.12 (#7) | 78.94 (#5) | 79.85 (#5) | 79.85 (#5) |
-| random-23 | 77.76 (#6) | 73.26 (#6) | 82.26 (#8) | 75.60 (#10) | 79.24 (#7) | 77.76 (#6) |
-| random-24 | 57.86 (#36) | 53.74 (#37) | 61.99 (#35) | 54.40 (#36) | 57.86 (#36) | 57.86 (#35) |
-| random-25 | 71.20 (#16) | 68.25 (#16) | 76.07 (#17) | 70.08 (#18) | 71.56 (#16) | 71.20 (#15) |
-| random-26 | 66.72 (#26) | 63.72 (#24) | 71.45 (#27) | 64.82 (#26) | 69.02 (#23) | 66.72 (#25) |
-| random-27 | 64.83 (#29) | 60.70 (#28) | 68.95 (#29) | 62.59 (#29) | 66.89 (#28) | 64.83 (#28) |
-| random-28 | 67.44 (#24) | 62.57 (#26) | 72.32 (#24) | 65.67 (#24) | 67.85 (#25) | 67.44 (#23) |
-| random-29 | 63.42 (#32) | 59.86 (#29) | 67.54 (#32) | 60.93 (#33) | 64.23 (#30) | 63.42 (#31) |
-| random-30 | 67.72 (#23) | 62.85 (#25) | 72.60 (#21) | 66.00 (#23) | 69.19 (#21) | 67.72 (#22) |
+| random-01 | 79.35 (#4) | 75.53 (#5) | 85.00 (#5) | 79.68 (#4) | 79.35 (#4) | 79.35 (#4) |
+| random-02 | 76.82 (#9) | 70.44 (#10) | 84.07 (#9) | 76.70 (#10) | 76.82 (#11) | 76.82 (#8) |
+| random-03 | unranked (body_fat:body_fat_below_review_floor) | unranked (body_fat:body_fat_below_review_floor) | unranked (body_fat:body_fat_below_review_floor) | 79.00 (#6) | unranked (body_fat:body_fat_below_review_floor) | unranked (body_fat:body_fat_below_review_floor) |
+| random-04 | unranked (body_fat:body_fat_below_review_floor) | unranked (body_fat:body_fat_below_review_floor) | unranked (body_fat:body_fat_below_review_floor) | 75.49 (#12) | unranked (body_fat:body_fat_below_review_floor) | unranked (body_fat:body_fat_below_review_floor) |
+| random-05 | 71.67 (#20) | 69.20 (#16) | 77.72 (#17) | 70.64 (#23) | 71.89 (#20) | 71.67 (#19) |
+| random-06 | 74.80 (#13) | 71.56 (#9) | 78.55 (#15) | 72.23 (#19) | 78.55 (#6) | 74.80 (#12) |
+| random-07 | 57.77 (#33) | 53.65 (#33) | 61.90 (#33) | 54.29 (#37) | 57.77 (#33) | 57.77 (#32) |
+| random-08 | 59.83 (#32) | 57.68 (#30) | 62.83 (#32) | 60.37 (#34) | 61.32 (#30) | 59.83 (#31) |
+| random-09 | 52.32 (#34) | 50.45 (#34) | 54.20 (#34) | 55.94 (#36) | 52.90 (#34) | 52.32 (#33) |
+| random-10 | 66.59 (#25) | 61.34 (#27) | 71.84 (#25) | 64.66 (#29) | 66.59 (#27) | 66.59 (#24) |
+| random-11 | 69.32 (#22) | 64.07 (#23) | 74.57 (#22) | 67.87 (#25) | 69.32 (#24) | 69.32 (#21) |
+| random-12 | 79.28 (#5) | 76.28 (#4) | 84.52 (#8) | 79.59 (#5) | 79.28 (#5) | 79.28 (#5) |
+| random-13 | 66.12 (#26) | 62.67 (#25) | 70.62 (#26) | 64.11 (#30) | 66.67 (#26) | 66.12 (#25) |
+| random-14 | 72.46 (#17) | 66.83 (#20) | 78.08 (#16) | 73.40 (#18) | 74.67 (#15) | 72.46 (#16) |
+| random-15 | 64.83 (#29) | 61.17 (#28) | 69.33 (#28) | 62.59 (#33) | 64.98 (#29) | 64.83 (#28) |
+| random-16 | 72.44 (#18) | 67.57 (#19) | 77.32 (#20) | 71.55 (#21) | 74.21 (#18) | 72.44 (#17) |
+| random-17 | 72.33 (#19) | 72.08 (#7) | 77.40 (#19) | 71.70 (#20) | 73.06 (#19) | 72.33 (#18) |
+| random-18 | 75.27 (#12) | 69.72 (#15) | 82.02 (#11) | 74.88 (#14) | 76.42 (#12) | 75.27 (#11) |
+| random-19 | 78.28 (#6) | 71.70 (#8) | 85.03 (#4) | 78.42 (#7) | 78.28 (#7) | 78.28 (#6) |
+| random-20 | 66.98 (#24) | 63.60 (#24) | 70.35 (#27) | 65.12 (#27) | 69.52 (#23) | 66.98 (#23) |
+| random-21 | 68.73 (#23) | 65.10 (#22) | 73.79 (#23) | 66.96 (#26) | 69.67 (#22) | 68.73 (#22) |
+| random-22 | 65.86 (#27) | 59.86 (#29) | 71.86 (#24) | 63.81 (#31) | 65.86 (#28) | 65.86 (#26) |
+| random-23 | 60.18 (#31) | 56.43 (#32) | 63.93 (#31) | 57.12 (#35) | 60.18 (#32) | 60.18 (#30) |
+| random-24 | unranked (body_fat:body_fat_below_review_floor) | unranked (body_fat:body_fat_below_review_floor) | unranked (body_fat:body_fat_below_review_floor) | 71.38 (#22) | unranked (body_fat:body_fat_below_review_floor) | unranked (body_fat:body_fat_below_review_floor) |
+| random-25 | 74.50 (#16) | 68.13 (#18) | 80.88 (#12) | 73.97 (#17) | 74.88 (#14) | 74.50 (#15) |
+| random-26 | 60.45 (#30) | 56.70 (#31) | 64.20 (#30) | 64.94 (#28) | 60.45 (#31) | 60.45 (#29) |
+| random-27 | 65.27 (#28) | 61.90 (#26) | 68.65 (#29) | 63.11 (#32) | 67.78 (#25) | 65.27 (#27) |
+| random-28 | 75.70 (#11) | 73.82 (#6) | 77.57 (#18) | 75.38 (#13) | 77.35 (#10) | 75.70 (#10) |
+| random-29 | 70.15 (#21) | 65.92 (#21) | 76.52 (#21) | 68.85 (#24) | 70.42 (#21) | 70.15 (#20) |
+| random-30 | 76.00 (#10) | 68.93 (#17) | 83.50 (#10) | 75.74 (#11) | 76.00 (#13) | 76.00 (#9) |
 | rejected-evidence | unranked (hba1c:hba1c_evidence_missing) | unranked (hba1c:hba1c_evidence_missing) | unranked (hba1c:hba1c_evidence_missing) | unranked (hba1c:hba1c_evidence_missing) | unranked (hba1c:hba1c_evidence_missing) | unranked (hba1c:hba1c_evidence_missing) |
-| shift-worker | 77.50 (#7) | 70.00 (#11) | 85.00 (#4) | 77.50 (#6) | 77.50 (#8) | unranked (sleep:sleep_shift_work_policy_required) |
-| tie-a | 75.19 (#11) | 70.69 (#9) | 81.19 (#10) | 74.78 (#13) | 75.19 (#13) | 75.19 (#10) |
-| tie-b | 75.19 (#11) | 70.69 (#9) | 81.19 (#10) | 74.78 (#13) | 75.19 (#13) | 75.19 (#10) |
+| shift-worker | 77.50 (#7) | 70.00 (#13) | 85.00 (#5) | 77.50 (#8) | 77.50 (#8) | unranked (sleep:sleep_shift_work_policy_required) |
+| tie-a | 74.56 (#14) | 70.06 (#11) | 80.55 (#13) | 74.04 (#15) | 74.56 (#16) | 74.56 (#13) |
+| tie-b | 74.56 (#14) | 70.06 (#11) | 80.55 (#13) | 74.04 (#15) | 74.56 (#16) | 74.56 (#13) |

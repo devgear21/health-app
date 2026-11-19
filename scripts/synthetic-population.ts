@@ -26,7 +26,7 @@ export type Scenario =
   | "consent_withdrawn" // health-data consent withdrawn after all evidence was submitted
   | "rejected_evidence"; // reviewer rejects the baseline HbA1c
 
-export type MarkerValues = { vo2: number; waistCm: number; hba1c: number; systolic: number; diastolic: number; bodyFat: number; sleepHours: number };
+export type MarkerValues = { vo2: number; waistCm: number; hba1c: number; restingHr: number; bodyFat: number; sleepHours: number };
 
 export type Persona = {
   key: string;
@@ -63,9 +63,9 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 const between = (next: () => number, low: number, high: number) => round1(low + next() * (high - low));
 
 // Values that score 100 on every marker for a 30-39 Male, height 180 cm.
-const HEALTHY: MarkerValues = { vo2: 50, waistCm: 85, hba1c: 5.2, systolic: 115, diastolic: 75, bodyFat: 15, sleepHours: 7.5 };
+const HEALTHY: MarkerValues = { vo2: 50, waistCm: 85, hba1c: 5.2, restingHr: 58, bodyFat: 15, sleepHours: 7.5 };
 // Values that score clearly below the 80-point healthy bands.
-const UNHEALTHY: MarkerValues = { vo2: 33, waistCm: 102, hba1c: 6.2, systolic: 138, diastolic: 88, bodyFat: 24, sleepHours: 5.5 };
+const UNHEALTHY: MarkerValues = { vo2: 33, waistCm: 102, hba1c: 6.2, restingHr: 78, bodyFat: 24, sleepHours: 5.5 };
 
 function fixed(key: string, scenario: Scenario, baseline: MarkerValues, endpoint: MarkerValues): Persona {
   return { key, scenario, ageBand: "30-39", category: "Male", heightCm: 180, baseline, endpoint };
@@ -79,8 +79,7 @@ export function randomPersona(key: string, next: () => number): Persona {
     vo2: between(next, 28, 52),
     waistCm: round1(heightCm * (0.44 + next() * 0.16)),
     hba1c: between(next, 4.9, 6.3),
-    systolic: between(next, 108, 145),
-    diastolic: between(next, 68, 92),
+    restingHr: between(next, 52, 82),
     bodyFat: category === "Male" ? between(next, 12, 27) : between(next, 24, 39),
     sleepHours: between(next, 5.2, 8.4),
   };
@@ -90,8 +89,7 @@ export function randomPersona(key: string, next: () => number): Persona {
     vo2: round1(baseline.vo2 * (1 + 0.12 * trend)),
     waistCm: round1(baseline.waistCm * (1 - 0.05 * trend)),
     hba1c: round1(baseline.hba1c - 0.3 * trend),
-    systolic: round1(baseline.systolic - 8 * trend),
-    diastolic: round1(baseline.diastolic - 5 * trend),
+    restingHr: round1(baseline.restingHr - 4 * trend),
     bodyFat: round1(baseline.bodyFat * (1 - 0.08 * trend)),
     sleepHours: round1(Math.min(8.5, baseline.sleepHours + 0.6 * trend)),
   };
@@ -100,8 +98,8 @@ export function randomPersona(key: string, next: () => number): Persona {
 
 export function buildPopulation(seed: number, randomCount = 18): Persona[] {
   const next = rng(seed);
-  const tieValues: MarkerValues = { vo2: 41.2, waistCm: 92, hba1c: 5.7, systolic: 124, diastolic: 79, bodyFat: 19, sleepHours: 6.8 };
-  const tieEndpoint: MarkerValues = { ...tieValues, vo2: 44.1, systolic: 119 };
+  const tieValues: MarkerValues = { vo2: 41.2, waistCm: 92, hba1c: 5.7, restingHr: 66, bodyFat: 19, sleepHours: 6.8 };
+  const tieEndpoint: MarkerValues = { ...tieValues, vo2: 44.1, restingHr: 62 };
   return [
     // 38.64 / 48.3 = exactly 80% of the 30-39 Male VO2 target.
     fixed("golden", "golden", { ...HEALTHY, vo2: 38.64 }, { ...HEALTHY, vo2: 48.3 }),
@@ -137,11 +135,7 @@ export function readingsFor(persona: Persona, season: SeasonWindows = SEASON): R
       specs.push({ window, measurement: { marker: "waist_circumference", value: fmt(values.waistCm), unit: "cm" }, capturedAt: at(start, offset, "07:30:00"), method: "tape at navel" });
     }
     specs.push({ window, measurement: { marker: "hba1c", value: fmt(values.hba1c), unit: "%", labContext: { withinLabRange: true, reliable: true } }, capturedAt: at(start, 1, "09:00:00"), method: "lab venous", ...(window === "baseline" && persona.scenario === "rejected_evidence" ? { tag: "rejected" as const } : {}) });
-    for (let offset = 0; offset < 4; offset += 1) {
-      for (const time of ["08:00:00", "08:05:00"]) {
-        specs.push({ window, measurement: { marker: "blood_pressure", systolic: fmt(values.systolic), diastolic: fmt(values.diastolic), unit: "mmHg" }, capturedAt: at(start, offset, time), method: "upper-arm cuff", deviceModel: "Synthetic Cuff" });
-      }
-    }
+    specs.push({ window, measurement: { marker: "resting_heart_rate", value: fmt(values.restingHr), unit: "bpm" }, capturedAt: at(start, 3, "08:00:00"), method: "Wearable 30-day average", deviceModel: "Synthetic Band" });
     for (const offset of [0, 1, 2]) {
       specs.push({ window, measurement: { marker: "body_fat", value: fmt(values.bodyFat), unit: "%", conditionKey: "morning-fasted" }, capturedAt: at(start, offset, "06:45:00"), method: "bioimpedance scale", deviceModel: "Synthetic Scale" });
     }

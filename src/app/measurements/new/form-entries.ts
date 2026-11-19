@@ -4,7 +4,7 @@ export const markerOptions = [
   ["vo2_max", "VO₂ max"],
   ["waist_circumference", "Waist"],
   ["hba1c", "HbA1c"],
-  ["blood_pressure", "Blood pressure"],
+  ["resting_heart_rate", "Resting heart rate"],
   ["body_fat", "Body fat"],
   ["sleep", "Sleep"],
   ["body_weight", "Body weight (not scored)"],
@@ -17,7 +17,7 @@ export const guidance: Record<Marker, string> = {
   vo2_max: "One lab or treadmill test is enough. Wearable estimates need 3 readings within 14 days, from the same device.",
   waist_circumference: "Take two readings, one straight after the other. They should be within 1 cm of each other.",
   hba1c: "Enter the result from your lab report, dated on the day the blood was taken.",
-  blood_pressure: "Sit quietly for 5 minutes, then take two readings a minute apart. Do this on 4 days in a row (day 1 is practice and isn't counted).",
+  resting_heart_rate: "Easiest: enter the 30-day average resting heart rate from your watch or ring app. No wearable? Count your pulse for a full minute when you wake, before getting up, on 3 different mornings.",
   body_fat: "Use the same method, device and time of day every time. At least 3 readings in each window.",
   sleep: "Log at least 10 nights within 2 weeks. Use the times your wearable shows, or your best estimate.",
   body_weight: "Shown on your profile to track trends. It doesn't affect your score.",
@@ -52,11 +52,7 @@ export function submissions(form: FormData, marker: Marker): Submission[] {
   if (marker === "hba1c") return [{ measurement: { marker, value: text(form, "value"), unit: text(form, "unit"), labContext: {
     withinLabRange: form.get("flaggedLow") !== "yes", reliable: form.get("reliabilityConcern") !== "on", knownDiabetes: form.get("knownDiabetes") === "on", pregnant: form.get("pregnant") === "on",
   } }, capturedAt, method, deviceModel }];
-  if (marker === "blood_pressure") {
-    const readings = [["systolic", "diastolic"], ["systolic2", "diastolic2"]].filter(([systolic]) => text(form, systolic!));
-    // Readings a minute apart get distinct capture times so neither replaces the other.
-    return readings.map(([systolic, diastolic], index) => ({ measurement: { marker, systolic: text(form, systolic!), diastolic: text(form, diastolic!), unit: "mmHg" }, capturedAt: new Date(Date.parse(capturedAt) + index * 60_000).toISOString(), method, deviceModel }));
-  }
+  if (marker === "resting_heart_rate") return [{ measurement: { marker, value: text(form, "value"), unit: "bpm" }, capturedAt, method, deviceModel }];
   if (marker === "body_weight") return [{ measurement: { marker, value: text(form, "value"), unit: text(form, "unit") }, capturedAt, method, deviceModel }];
   return [{ measurement: { marker, value: text(form, "value"), unit: "%", conditionKey: text(form, "conditionKey") }, capturedAt, method, deviceModel }];
 }

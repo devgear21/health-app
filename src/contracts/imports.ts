@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const structuredImportVersion = z.literal("health-measurements-v1");
+export const structuredImportVersion = z.literal("health-measurements-v2");
 
 export const structuredImportColumns = [
   "schema_version",
@@ -11,8 +11,6 @@ export const structuredImportColumns = [
   "marker",
   "value",
   "unit",
-  "systolic",
-  "diastolic",
   "method",
   "device_model",
 ] as const;
@@ -32,11 +30,9 @@ export const structuredImportRow = z.object({
   source_event_id: z.string().trim().min(1).max(200),
   captured_at: z.string().datetime({ offset: true }),
   source_time_zone: timeZone,
-  marker: z.enum(["vo2_max", "waist_circumference", "hba1c", "blood_pressure", "body_fat", "body_weight", "sleep"]),
+  marker: z.enum(["vo2_max", "waist_circumference", "hba1c", "resting_heart_rate", "body_fat", "body_weight", "sleep"]),
   value: z.string().trim(),
   unit: z.string().trim(),
-  systolic: z.string().trim(),
-  diastolic: z.string().trim(),
   method: z.string().trim().min(1).max(100),
   device_model: z.string().trim().max(120),
 });

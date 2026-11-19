@@ -16,16 +16,11 @@ export type ProgressBlock = {
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
-/** Percentage change from baseline, per part for blood pressure, e.g. "+13.5%" or "−4.7%/−4.9%". */
+/** Percentage change from baseline, e.g. "+13.5%" or "−4.7%". */
 export function percentChange(baseline: string | null, current: string | null): string | null {
-  if (baseline === null || current === null) return null;
-  const before = baseline.split("/");
-  const after = current.split("/");
-  if (before.length !== after.length || before.some((part) => new Decimal(part).isZero())) return null;
-  return after.map((part, index) => {
-    const change = new Decimal(part).minus(before[index]!).div(before[index]!).times(100).toDecimalPlaces(1, Decimal.ROUND_HALF_UP);
-    return change.isZero() ? "0%" : `${change.isPositive() ? "+" : "−"}${change.abs().toString()}%`;
-  }).join("/");
+  if (baseline === null || current === null || new Decimal(baseline).isZero()) return null;
+  const change = new Decimal(current).minus(baseline).div(baseline).times(100).toDecimalPlaces(1, Decimal.ROUND_HALF_UP);
+  return change.isZero() ? "0%" : `${change.isPositive() ? "+" : "−"}${change.abs().toString()}%`;
 }
 
 export function buildProgressBlocks(input: { trace: unknown; activeMarkers: MarkerKey[] }): ProgressBlock[] {

@@ -206,13 +206,13 @@ test("authenticated participant surfaces remain readable and navigable", async (
     name: "browser-import.csv",
     mimeType: "text/csv",
     buffer: Buffer.from([
-      "schema_version,participant_id,source_event_id,captured_at,source_time_zone,marker,value,unit,systolic,diastolic,method,device_model",
-      `health-measurements-v1,${fixture.participantId},browser-provider-1,2026-02-01T08:00:00Z,Etc/UTC,vo2_max,43.2,ml/kg/min,,,supervised test,Browser Device`,
+      "schema_version,participant_id,source_event_id,captured_at,source_time_zone,marker,value,unit,method,device_model",
+      `health-measurements-v2,${fixture.participantId},browser-provider-1,2026-02-01T08:00:00Z,Etc/UTC,vo2_max,43.2,ml/kg/min,supervised test,Browser Device`,
     ].join("\n")),
   });
   await page.getByRole("button", { name: "Validate and import" }).click();
   await expect(page.getByText("Import completed: 1 added, 0 replayed, 0 failed.")).toBeVisible();
-  await expect(page.getByText("health-measurements-v1").last()).toBeVisible();
+  await expect(page.getByText("health-measurements-v2").last()).toBeVisible();
   await assertAccessiblePage(page);
 
   await page.goto("/admin/operations");

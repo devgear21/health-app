@@ -10,9 +10,9 @@ describe("structured measurement CSV v1", () => {
   it("parses quoted fields and all marker-specific shapes without changing scoring policy", () => {
     const csv = [
       header,
-      `health-measurements-v1,${participantId},evt-1,2026-01-10T08:00:00+05:00,Asia/Karachi,vo2_max,42.5,ml/kg/min,,,"Lab, supervised",Device A`,
-      `health-measurements-v1,${participantId},evt-2,2026-01-11T08:00:00+05:00,Asia/Karachi,blood_pressure,,mmHg,118,76,clinic cuff,Device B`,
-      `health-measurements-v1,${participantId},evt-3,2026-01-12T08:00:00+05:00,Asia/Karachi,sleep,435,minutes,,,wearable,Device C`,
+      `health-measurements-v2,${participantId},evt-1,2026-01-10T08:00:00+05:00,Asia/Karachi,vo2_max,42.5,ml/kg/min,"Lab, supervised",Device A`,
+      `health-measurements-v2,${participantId},evt-2,2026-01-11T08:00:00+05:00,Asia/Karachi,resting_heart_rate,58,bpm,Wearable 30-day average,Device B`,
+      `health-measurements-v2,${participantId},evt-3,2026-01-12T08:00:00+05:00,Asia/Karachi,sleep,435,minutes,wearable,Device C`,
     ].join("\n");
 
     const result = parseStructuredMeasurementCsv(csv);
@@ -20,7 +20,7 @@ describe("structured measurement CSV v1", () => {
     expect(result.rows).toHaveLength(3);
     expect(result.rows[0].input.measurement).toEqual({ marker: "vo2_max", value: "42.5", unit: "ml/kg/min" });
     expect(result.rows[0].input.method).toBe("Lab, supervised");
-    expect(result.rows[1].input.measurement).toEqual({ marker: "blood_pressure", systolic: "118", diastolic: "76", unit: "mmHg" });
+    expect(result.rows[1].input.measurement).toEqual({ marker: "resting_heart_rate", value: "58", unit: "bpm" });
     expect(result.rows[2].input.measurement).toEqual({ marker: "sleep", duration: "435", unit: "minutes" });
     expect(result.fileHash).toMatch(/^[a-f0-9]{64}$/);
   });
@@ -28,9 +28,11 @@ describe("structured measurement CSV v1", () => {
   it("isolates malformed rows and reports only bounded operational codes", () => {
     const csv = [
       header,
-      `health-measurements-v1,${participantId},good,2026-01-10T08:00:00Z,Etc/UTC,body_fat,19.2,%25,,,scan,Device A`,
-      `health-measurements-v1,not-a-uuid,bad,2026-01-10T08:00:00Z,Etc/UTC,vo2_max,42,ml/kg/min,,,test,Device A`,
-      `health-measurements-v1,${participantId},bad-bp,2026-01-10T08:00:00Z,Etc/UTC,blood_pressure,120,mmHg,120,80,cuff,Device B`,
+      `health-measurements-v2,${participantId},good,2026-01-10T08:00:00Z,Etc/UTC,body_fat,19.2,%25,scan,Device A`,
+      `health-measurements-v2,not-a-uuid,bad,2026-01-10T08:00:00Z,Etc/UTC,vo2_max,42,ml/kg/min,test,Device A`,
+      `health-measurements-v2,${participantId},bad-bp,2026-01-10T08:00:00Z,Etc/UTC,blood_pressure,120,mmHg,cuff,Device B`,
+      `health-measurements-v2,${participantId},bad-rhr,2026-01-10T08:00:00Z,Etc/UTC,resting_heart_rate,72,mmHg,watch,Device B`,
+      `health-measurements-v2,${participantId},rhr-unknown-method,2026-01-10T08:00:00Z,Etc/UTC,resting_heart_rate,72,bpm,Garmin RHR,Device B`,
       "too,few,columns",
     ].join("\n").replace("%25", "%");
 
@@ -38,8 +40,10 @@ describe("structured measurement CSV v1", () => {
     expect(result.rows.map((row) => row.sourceEventId)).toEqual(["good"]);
     expect(result.failures).toEqual([
       { line: 3, code: "invalid_row" },
-      { line: 4, code: "invalid_measurement" },
-      { line: 5, code: "column_count" },
+      { line: 4, code: "invalid_row" },
+      { line: 5, code: "invalid_measurement" },
+      { line: 6, code: "invalid_measurement" },
+      { line: 7, code: "column_count" },
     ]);
   });
 

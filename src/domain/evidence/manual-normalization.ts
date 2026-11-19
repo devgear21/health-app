@@ -5,7 +5,7 @@ export type ManualMeasurementInput =
   | { marker: "vo2_max"; value?: string; treadmill?: { speed: string; speedUnit: "km/h" | "mph"; gradePercent: string }; unit: "ml/kg/min" }
   | { marker: "waist_circumference"; value: string; unit: "cm" | "in" }
   | { marker: "hba1c"; value: string; unit: "%" | "mmol/mol" }
-  | { marker: "blood_pressure"; systolic: string; diastolic: string; unit: "mmHg" }
+  | { marker: "resting_heart_rate"; value: string; unit: "bpm" }
   | { marker: "body_fat"; value: string; unit: "%" }
   | { marker: "body_weight"; value: string; unit: "kg" | "lb" }
   | { marker: "sleep"; duration: string; unit: "minutes" | "hours" };
@@ -60,18 +60,13 @@ export function normalizeManualMeasurement(input: ManualMeasurementInput): Norma
       flags: outside(value, 2, 20) ? ["value_outside_plausible_range"] : [],
     };
   }
-  if (input.marker === "blood_pressure") {
-    const systolic = positive(input.systolic, "Systolic pressure");
-    const diastolic = positive(input.diastolic, "Diastolic pressure");
-    if (systolic.lte(diastolic)) throw new RangeError("Systolic pressure must be greater than diastolic pressure");
-    const flags: string[] = [];
-    if (outside(systolic, 50, 300)) flags.push("systolic_outside_plausible_range");
-    if (outside(diastolic, 30, 200)) flags.push("diastolic_outside_plausible_range");
+  if (input.marker === "resting_heart_rate") {
+    const value = positive(input.value, "Resting heart rate");
     return {
       marker: input.marker,
-      normalizedPayload: { systolic: canonical(systolic), diastolic: canonical(diastolic) },
-      normalizedUnit: "mmHg",
-      flags,
+      normalizedPayload: { value: canonical(value) },
+      normalizedUnit: "bpm",
+      flags: outside(value, 35, 120) ? ["value_outside_plausible_range"] : [],
     };
   }
   if (input.marker === "body_fat") {

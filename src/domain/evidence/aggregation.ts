@@ -1,6 +1,6 @@
 import { canonical, Decimal } from "@/domain/scoring/decimal";
 import { combineSleepScores, scoreSleepConsistency, scoreSleepDuration } from "@/domain/scoring/sleep";
-import { vo2SingleTestMethods } from "./methods";
+import { restingHeartRateSummaryMethods, vo2SingleTestMethods } from "./methods";
 
 export type TimedReading = { id: string; capturedAt: string; value: string; method: string; deviceModel?: string };
 export type AggregateResult = { status: "eligible"; value: string; selectedIds: string[] } | { status: "provisional"; value: null; reasons: string[] };
@@ -26,6 +26,11 @@ export function aggregateBodyFat(readings: Array<{ id: string; capturedAt: strin
 
 const provisional = (reason: string): AggregateResult => ({ status: "provisional", value: null, reasons: [reason] });
 const mean = (values: Decimal[]): Decimal => Decimal.sum(...values).div(values.length);
+function median(values: Decimal[]): Decimal {
+  const sorted = [...values].sort((a, b) => a.cmp(b));
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle]! : sorted[middle - 1]!.plus(sorted[middle]!).div(2);
+}
 
 export function aggregateVo2(all: TimedReading[]): AggregateResult {
   const tests = all.filter((reading) => vo2SingleTestMethods.includes(reading.method));
@@ -35,21 +40,17 @@ export function aggregateVo2(all: TimedReading[]): AggregateResult {
   if (new Date(ordered.at(-1)!.capturedAt).getTime() - new Date(ordered[0]!.capturedAt).getTime() > 14 * 24 * 60 * 60 * 1000) return provisional("vo2_window_exceeds_fourteen_days");
   const signature = `${ordered[0]!.method}|${ordered[0]!.deviceModel ?? ""}`;
   if (ordered.some((reading) => `${reading.method}|${reading.deviceModel ?? ""}` !== signature)) return provisional("vo2_method_or_device_mismatch");
-  const values = ordered.map((reading) => new Decimal(reading.value)).sort((a, b) => a.cmp(b));
-  const middle = Math.floor(values.length / 2);
-  const median = values.length % 2 ? values[middle]! : values[middle - 1]!.plus(values[middle]!).div(2);
-  return { status: "eligible", value: canonical(median), selectedIds: ordered.map((reading) => reading.id) };
+  return { status: "eligible", value: canonical(median(ordered.map((reading) => new Decimal(reading.value)))), selectedIds: ordered.map((reading) => reading.id) };
 }
 
-export function aggregateBloodPressure(readings: Array<{ id: string; capturedAt: string; systolic: string; diastolic: string; day: number }>): AggregateResult & { systolic?: string; diastolic?: string } {
-  const dayGroups = new Map<number, typeof readings>();
-  for (const reading of readings) dayGroups.set(reading.day, [...(dayGroups.get(reading.day) ?? []), reading]);
-  if (dayGroups.size < 4 || [...dayGroups.values()].some((group) => group.length < 2)) return provisional("blood_pressure_incomplete_four_day_block");
-  const selected = readings.filter((reading) => reading.day !== 1).sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
-  if (!selected.length) return provisional("blood_pressure_no_readings_after_day_one");
-  const systolic = canonical(mean(selected.map((reading) => new Decimal(reading.systolic))));
-  const diastolic = canonical(mean(selected.map((reading) => new Decimal(reading.diastolic))));
-  return { status: "eligible", value: `${systolic}/${diastolic}`, systolic, diastolic, selectedIds: selected.map((reading) => reading.id) };
+export function aggregateRestingHeartRate(all: Array<TimedReading & { date: string }>): AggregateResult {
+  const ordered = [...all].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
+  const summary = ordered.filter((reading) => restingHeartRateSummaryMethods.includes(reading.method)).at(-1);
+  if (summary) return { status: "eligible", value: canonical(new Decimal(summary.value)), selectedIds: [summary.id] };
+  // One reading per morning (the first), so repeat readings on one morning can't outvote the others.
+  const mornings = ordered.filter((reading, index) => ordered.findIndex((other) => other.date === reading.date) === index);
+  if (mornings.length < 3) return provisional("resting_heart_rate_minimum_three_mornings");
+  return { status: "eligible", value: canonical(median(mornings.map((reading) => new Decimal(reading.value)))), selectedIds: mornings.map((reading) => reading.id) };
 }
 
 function populationSd(values: number[]): string {
