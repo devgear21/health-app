@@ -6,6 +6,18 @@ const nextConfig: NextConfig = {
   // The managed execution host prefixes `tsc --showConfig` output with a PTY
   // warning that Next cannot parse. `pnpm typecheck` remains a mandatory gate.
   typescript: { ignoreBuildErrors: true },
+  async headers() {
+    return [
+      {
+        // Browsers must always re-check the service worker so new versions take over on the next visit.
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

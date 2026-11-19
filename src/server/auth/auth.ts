@@ -25,6 +25,12 @@ export const auth = betterAuth({
     sendOnSignIn: true,
     sendVerificationEmail: async ({ user, url }) => enqueueAuthEmail("verification", user.email, url),
   },
+  // 30 days, renewed at most daily while in use, so the installed app rarely asks friends to sign in again.
+  // A password reset still revokes every session.
+  session: {
+    expiresIn: 60 * 60 * 24 * 30,
+    updateAge: 60 * 60 * 24,
+  },
   rateLimit: {
     enabled: true,
     storage: "database",
