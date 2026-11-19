@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
+
 import { ScoringConfigForm } from "./scoring-config-form";
 
 type Config = { id:string; version:string; state:string; activation:string; frozenAt:string|null; effectiveFrom:string|null; createdAt:string };
@@ -15,7 +17,7 @@ const defaultRules = (official:boolean):Record<string,unknown> => ({
   weights:{vo2:"25",waist_height:"20",hba1c:"15",resting_heart_rate:"15",body_fat:"15",sleep:"10"},
   activeMarkers:["vo2","waist_height","hba1c","resting_heart_rate","body_fat","sleep"], minimumMarkers:5, requiredMarkers:["vo2"], healthShare:"70", improvementShare:"30",
   progressMode:"protected", progressGap:"20", maintenanceCredit:"25", referenceVersion:official?"brief-v1":"synthetic-ref-v1", lateEntryRule:"unranked",
-  evidencePolicy:{sleepMode:"combined",waistMaximumDifferenceCm:"1",bodyFatMinimumCount:3,hba1cTimingToleranceDays:2},
+  evidencePolicy:{sleepMode:"combined"}, evidenceRules:defaultEvidenceRules(),
   healthyBands:{vo2:{minimum:"80"},waist_height:{minimum:"80"},hba1c:{minimum:"80"},resting_heart_rate:{minimum:"80"},body_fat:{minimum:"80"},sleep:{minimum:"80"}},
 });
 
