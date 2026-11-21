@@ -1,18 +1,18 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 
 import { scoredMeasurementIds } from "@/domain/evidence/verification";
-import { buildLeaderboardTable, comparisonPublication, displayScore, lastUpdated, type BoardKey, type LeaderboardRow } from "@/domain/leaderboard/projection";
-import { standingsAreFinal } from "@/domain/scheduling/standings";
+import { buildLeaderboardTable, displayScore, lastUpdated, type BoardKey, type LeaderboardRow } from "@/domain/leaderboard/projection";
 import { auth } from "@/server/auth/auth";
 import { categoryAwardsForRun } from "@/server/services/category-awards";
 import { seasonStartFor } from "@/server/services/season-start";
+import { currentStandings } from "@/server/services/standings";
 import { verifiedMeasurementIds } from "@/server/services/verification";
 import { db } from "@/server/db";
-import { groups, memberships, calculationRuns, participants, publications, scoreSnapshots, scoringConfigs, seasons } from "@/server/db/schema";
+import { groups, memberships, participants, scoreSnapshots } from "@/server/db/schema";
 import { AppBar } from "@/ui/app-bar";
 import { Icon } from "@/ui/icons";
 import { SeasonStarting } from "@/ui/season-start";
@@ -38,10 +38,9 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
   const session=await auth.api.getSession({headers:await headers()});if(!session)redirect("/sign-in");
   const [scope]=await db.select({groupId:groups.id,groupName:groups.name,viewerParticipantId:participants.id,viewerTimeZone:participants.timeZone}).from(memberships).innerJoin(groups,eq(groups.id,memberships.groupId)).leftJoin(participants,and(eq(participants.groupId,memberships.groupId),eq(participants.userId,memberships.userId))).where(and(eq(memberships.userId,session.user.id),eq(memberships.status,"active"))).limit(1);
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active membership required</h1><p className="meta">Access restricted</p></section></main>;
-  const [published]=await db.select({seasonId:seasons.id,seasonName:seasons.name,seasonEndedAt:seasons.endedAt,seasonEndsOn:seasons.endsOn,publicationId:publications.id,runId:publications.runId,sequence:publications.sequence,publishedAt:publications.publishedAt,rules:scoringConfigs.rules,asOf:sql<string|null>`${calculationRuns.inputManifest}->>'asOf'`}).from(seasons).innerJoin(publications,eq(publications.id,seasons.currentPublicationId)).innerJoin(calculationRuns,eq(calculationRuns.id,publications.runId)).innerJoin(scoringConfigs,eq(scoringConfigs.id,seasons.configId)).where(and(eq(seasons.groupId,scope.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)).limit(1);
+  const published=await currentStandings(scope.groupId);
   if(!published){const start=await seasonStartFor(scope.groupId,scope.viewerParticipantId);return <><AppBar active="board"/><main className="settings-shell leaderboard-shell"><header className="page-header"><h1>{start?"Season starting":"No scores yet"}</h1><p className="meta">{scope.groupName}</p></header>{start?<SeasonStarting start={start}/>:<section className="panel empty-state"><p>Scores appear here after the first update.</p></section>}</main></>;}
-  const history=await db.select({runId:publications.runId,publishedAt:publications.publishedAt}).from(publications).where(and(eq(publications.seasonId,published.seasonId),eq(publications.state,"published")));
-  const previous=comparisonPublication(history,published);
+  const previous=published.previous;
   const [people,currentRows,previousRows]=await Promise.all([
     db.select({id:participants.id,alias:participants.alias,privacyPreset:participants.privacyPreset,hasPhoto:participants.photoStorageKey}).from(participants).where(and(eq(participants.groupId,scope.groupId),eq(participants.participationStatus,"active"))).orderBy(participants.alias).then(rows=>rows.map(row=>({...row,hasPhoto:Boolean(row.hasPhoto)}))),
     db.select({participantId:scoreSnapshots.participantId,eligibility:scoreSnapshots.eligibility,healthScore:scoreSnapshots.healthScore,improvementScore:scoreSnapshots.improvementScore,overallScore:scoreSnapshots.overallScore,healthRank:scoreSnapshots.healthRank,improvementRank:scoreSnapshots.improvementRank,overallRank:scoreSnapshots.overallRank,trace:scoreSnapshots.trace,reasonCodes:scoreSnapshots.reasonCodes}).from(scoreSnapshots).where(eq(scoreSnapshots.runId,published.runId)),
@@ -50,7 +49,7 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
   const verifiedIds=await verifiedMeasurementIds(currentRows.flatMap(row=>scoredMeasurementIds(row.trace)));
   const table=buildLeaderboardTable({participants:people,current:currentRows,previous:previousRows,verifiedMeasurementIds:verifiedIds},orderBy);
   const categoryAwards=await categoryAwardsForRun(published.runId,published.rules);
-  const awardsFinal=standingsAreFinal({seasonEnded:published.seasonEndedAt!==null,seasonEndsOn:published.seasonEndsOn,asOf:published.asOf});
+  const awardsFinal=published.final;
   return <><AppBar active="board"/><main className="settings-shell leaderboard-shell">
     <header className="page-header"><h1>Season standings</h1><p className="meta">{scope.groupName} · {published.seasonName} · {lastUpdated(published.publishedAt,new Date(),scope.viewerTimeZone??undefined)}</p></header>
     <nav className="board-sort" aria-label="Order the standings by">{sortOrder.map(board=><Link key={board} href={boardHref(board)} aria-current={board===orderBy?"true":undefined}>{boardNames[board]}</Link>)}</nav>

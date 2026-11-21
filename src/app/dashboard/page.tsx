@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import Link from "next/link";
 import Image from "next/image";
@@ -8,17 +8,17 @@ import { buildHomeMarkers, expiringSoon, improveNext } from "@/domain/dashboard/
 import { weeklyStreak } from "@/domain/engagement/badges";
 import { awardsHeldBy } from "@/domain/engagement/category-awards";
 import { scoredMeasurementIds, verifiedMarkers } from "@/domain/evidence/verification";
-import { comparisonPublication, displayScore, lastUpdated, unrankedReason } from "@/domain/leaderboard/projection";
+import { displayScore, lastUpdated, unrankedReason } from "@/domain/leaderboard/projection";
 import type { MarkerKey } from "@/domain/policies/config";
 import { latestConsentDecisions } from "@/domain/profiles/consent";
 import { onboardingStep } from "@/domain/profiles/scoring-attributes";
-import { standingsAreFinal } from "@/domain/scheduling/standings";
 import { auth } from "@/server/auth/auth";
 import { categoryAwardsForRun } from "@/server/services/category-awards";
 import { seasonStartFor } from "@/server/services/season-start";
+import { currentStandings } from "@/server/services/standings";
 import { verifiedMeasurementIds } from "@/server/services/verification";
 import { db } from "@/server/db";
-import { badgeAwards, consentEvents, groups, measurements, memberships, calculationRuns, participants, publications, scoreSnapshots, scoringConfigs, scoringProfiles, seasons } from "@/server/db/schema";
+import { badgeAwards, consentEvents, groups, measurements, memberships, participants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
 import { AppBar } from "@/ui/app-bar";
 import { InstallCard } from "@/ui/install-card";
 import { ExpiryNotices } from "@/ui/expiry-notices";
@@ -48,15 +48,15 @@ export default async function DashboardPage(){
   const now=new Date();
   const notices=<ExpiryNotices notices={await openNotices(scope.participantId)}/>;
   const streak=weeklyStreak({submittedAt:(await db.select({createdAt:measurements.createdAt}).from(measurements).where(eq(measurements.participantId,scope.participantId))).map(row=>row.createdAt.toISOString()),timeZone:scope.timeZone,asOf:now.toISOString()});
-  const [published]=await db.select({seasonId:seasons.id,seasonName:seasons.name,startsOn:seasons.startsOn,endsOn:seasons.endsOn,endedAt:seasons.endedAt,runId:publications.runId,sequence:publications.sequence,publishedAt:publications.publishedAt,rules:scoringConfigs.rules,asOf:sql<string|null>`${calculationRuns.inputManifest}->>'asOf'`}).from(seasons).innerJoin(publications,eq(publications.id,seasons.currentPublicationId)).innerJoin(calculationRuns,eq(calculationRuns.id,publications.runId)).innerJoin(scoringConfigs,eq(scoringConfigs.id,seasons.configId)).where(and(eq(seasons.groupId,scope.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)).limit(1);
+  const published=await currentStandings(scope.groupId);
   if(!published){const start=await seasonStartFor(scope.groupId,scope.participantId,now);return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<header className="page-header"><h1>{start?`Hello, ${scope.alias}`:"No score yet"}</h1><p className="meta">{scope.groupName}</p></header>{start?<SeasonStarting start={start}/>:<p className="lede">Keep adding readings. Your score appears here after the first update.</p>}<p className="home-note">{streakText(streak)}</p><div className="actions"><Link className="button primary" href="/measurements/new">Add a reading</Link><Link className="button ghost" href="/history">Your readings</Link></div></main></>;}
-  const [snapshot,awards,updates]=await Promise.all([
+  const updates=published.history;
+  const [snapshot,awards]=await Promise.all([
     db.select().from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,published.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]),
     db.select({id:badgeAwards.id,title:badgeAwards.title,explanation:badgeAwards.explanation}).from(badgeAwards).where(and(eq(badgeAwards.runId,published.runId),eq(badgeAwards.participantId,scope.participantId))).orderBy(badgeAwards.badgeKey,badgeAwards.marker),
-    db.select({id:publications.id,runId:publications.runId,publishedAt:publications.publishedAt}).from(publications).where(and(eq(publications.seasonId,published.seasonId),eq(publications.state,"published"))),
   ]);
   if(!snapshot)return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/><section className="panel empty-state"><h1>You are not in the latest update</h1><p>You joined after it was published. Your score appears after the next update.</p><Link className="button ghost" href="/leaderboard">See the leaderboard</Link></section></main></>;
-  const previousPublication=comparisonPublication(updates,published);
+  const previousPublication=published.previous;
   const previousSnapshot=previousPublication?await db.select({overallRank:scoreSnapshots.overallRank}).from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,previousPublication.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]):undefined;
   const verified=verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified;
   const rules=record(published.rules);const healthShare=typeof rules.healthShare==="string"?rules.healthShare:"70";const improvementShare=typeof rules.improvementShare==="string"?rules.improvementShare:"30";
@@ -66,7 +66,7 @@ export default async function DashboardPage(){
   const expiring=expiringSoon({trace:snapshot.trace,today,activeMarkers});
   const next=improveNext({trace:snapshot.trace,healthShare});
   const heldAwards=awardsHeldBy(await categoryAwardsForRun(published.runId,published.rules),scope.participantId);
-  const awardsFinal=standingsAreFinal({seasonEnded:published.endedAt!==null,seasonEndsOn:published.endsOn,asOf:published.asOf});
+  const awardsFinal=published.final;
   const ranked=snapshot.overallRank!==null&&snapshot.overallScore!==null;
   const movement=ranked&&typeof previousSnapshot?.overallRank==="number"?previousSnapshot.overallRank-snapshot.overallRank!:null;
   // The season strip: where today and each score update fall between the season's first and last day.

@@ -130,16 +130,25 @@ export function buildLeaderboardTable(input: { participants: LeaderboardParticip
   return { ranked, unranked };
 }
 
-type PublishedRun = { runId: string; publishedAt: Date };
+export type PublicationState = "published" | "superseded" | "unpublished";
+/**
+ * The publications that make up a season's standings history: the current one and every one it superseded. Each daily
+ * update supersedes the one before, so superseded publications are the history. Withdrawn (unpublished) ones are not.
+ */
+export const standingsHistoryStates = ["published", "superseded"] as const satisfies readonly PublicationState[];
+const inStandingsHistory = (state: PublicationState | undefined) => state === undefined || (standingsHistoryStates as readonly PublicationState[]).includes(state);
+
+type PublishedRun = { runId: string; publishedAt: Date; state?: PublicationState };
 const DAY_MS = 86_400_000;
 const utcDay = (time: Date) => time.toISOString().slice(0, 10);
 
 /**
  * The publication rank movement is measured against ("this week"): the latest one published on or before the day seven
  * days before `current`, or the earliest earlier publication when the season has fewer than seven days of them.
+ * Withdrawn publications are never compared against.
  */
 export function comparisonPublication<T extends PublishedRun>(history: readonly T[], current: PublishedRun): T | null {
-  const earlier = history.filter((publication) => publication.runId !== current.runId && publication.publishedAt < current.publishedAt)
+  const earlier = history.filter((publication) => inStandingsHistory(publication.state) && publication.runId !== current.runId && publication.publishedAt < current.publishedAt)
     .sort((left, right) => left.publishedAt.getTime() - right.publishedAt.getTime());
   const weekAgo = utcDay(new Date(current.publishedAt.getTime() - 7 * DAY_MS));
   return earlier.filter((publication) => utcDay(publication.publishedAt) <= weekAgo).at(-1) ?? earlier[0] ?? null;

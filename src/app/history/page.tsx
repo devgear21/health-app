@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { displayScore } from "@/domain/leaderboard/projection";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
+import { inStandingsHistory } from "@/server/services/standings";
 import { AppBar } from "@/ui/app-bar";
 import { groups, measurements, memberships, participants, publications, scoreSnapshots, seasons } from "@/server/db/schema";
 
@@ -20,7 +21,7 @@ export default async function HistoryPage(){
   const [scope]=await db.select({participantId:participants.id,groupId:groups.id,groupName:groups.name}).from(participants).innerJoin(groups,eq(groups.id,participants.groupId)).innerJoin(memberships,and(eq(memberships.groupId,participants.groupId),eq(memberships.userId,participants.userId))).where(and(eq(participants.userId,session.user.id),eq(memberships.status,"active"),eq(participants.participationStatus,"active"))).limit(1);
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
   const [updates,readings]=await Promise.all([
-    db.select({publicationId:publications.id,seasonName:seasons.name,publishedAt:publications.publishedAt,healthScore:scoreSnapshots.healthScore,improvementScore:scoreSnapshots.improvementScore,overallScore:scoreSnapshots.overallScore,overallRank:scoreSnapshots.overallRank}).from(publications).innerJoin(seasons,eq(seasons.id,publications.seasonId)).innerJoin(scoreSnapshots,and(eq(scoreSnapshots.runId,publications.runId),eq(scoreSnapshots.participantId,scope.participantId))).where(and(eq(seasons.groupId,scope.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)),
+    db.select({publicationId:publications.id,seasonName:seasons.name,publishedAt:publications.publishedAt,healthScore:scoreSnapshots.healthScore,improvementScore:scoreSnapshots.improvementScore,overallScore:scoreSnapshots.overallScore,overallRank:scoreSnapshots.overallRank}).from(publications).innerJoin(seasons,eq(seasons.id,publications.seasonId)).innerJoin(scoreSnapshots,and(eq(scoreSnapshots.runId,publications.runId),eq(scoreSnapshots.participantId,scope.participantId))).where(and(eq(seasons.groupId,scope.groupId),inStandingsHistory())).orderBy(desc(publications.publishedAt)),
     db.select({id:measurements.id,marker:measurements.marker,normalizedPayload:measurements.normalizedPayload,capturedAt:measurements.capturedAt,method:measurements.method}).from(measurements).where(eq(measurements.participantId,scope.participantId)).orderBy(desc(measurements.capturedAt)),
   ]);
   const score=(value:string|null)=>value===null?"—":displayScore(value);
