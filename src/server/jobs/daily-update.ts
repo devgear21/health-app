@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, desc, eq, inArray, like } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, like, or } from "drizzle-orm";
 
 import { expiriesFromTrace } from "@/domain/scheduling/expiry-notices";
-import { whatsDue, type Due, type DueNotice, type DueSeason } from "@/domain/scheduling/whats-due";
+import { dailyUpdateDate, FINAL_RUN_CATCH_UP_DAYS, whatsDue, type Due, type DueNotice, type DueSeason } from "@/domain/scheduling/whats-due";
 import { db } from "@/server/db";
 import { user } from "@/server/db/auth-schema";
 import { calculationRuns, memberships, outbox, participantNotices, participants, scoreSnapshots, seasons } from "@/server/db/schema";
@@ -58,10 +58,14 @@ async function createNotice(notice: DueNotice, email: string | undefined): Promi
  */
 export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; queued: number; notified: number; failed: number }> {
   const modes = env.OFFICIAL_ACTIVATION_ENABLED ? (["simulation", "official"] as const) : (["simulation"] as const);
-  const activeSeasons = await db.select({ seasonId: seasons.id, groupId: seasons.groupId, baselineEndsOn: seasons.baselineEndsOn, endsOn: seasons.endsOn })
-    .from(seasons).where(and(eq(seasons.state, "active"), inArray(seasons.mode, [...modes])));
-  if (!activeSeasons.length) return { due: { runs: [], notices: [] }, queued: 0, notified: 0, failed: 0 };
+  // Recently ended seasons are included so one ended on its last day still gets its final run; whatsDue decides.
+  const recentlyEnded = new Date(now.getTime() - (FINAL_RUN_CATCH_UP_DAYS + 1) * 86_400_000).toISOString().slice(0, 10);
+  const candidateSeasons = await db.select({ seasonId: seasons.id, groupId: seasons.groupId, baselineEndsOn: seasons.baselineEndsOn, endsOn: seasons.endsOn, state: seasons.state, endedAt: seasons.endedAt })
+    .from(seasons).where(and(inArray(seasons.mode, [...modes]), or(eq(seasons.state, "active"), and(eq(seasons.state, "ended"), gte(seasons.endsOn, recentlyEnded)))));
+  if (!candidateSeasons.length) return { due: { runs: [], notices: [] }, queued: 0, notified: 0, failed: 0 };
+  const activeSeasons = candidateSeasons.map(({ state, endedAt, ...season }) => ({ ...season, endedOn: state === "ended" && endedAt ? dailyUpdateDate(endedAt) : null }));
   const seasonIds = activeSeasons.map((season) => season.seasonId);
+  const activeSeasonIds = candidateSeasons.filter((season) => season.state === "active").map((season) => season.seasonId);
   const scheduled = await db.select({ seasonId: calculationRuns.seasonId, key: calculationRuns.idempotencyKey }).from(calculationRuns)
     .where(and(inArray(calculationRuns.seasonId, seasonIds), like(calculationRuns.idempotencyKey, "scheduled-calculation:%")));
   const dueSeasons: DueSeason[] = activeSeasons.map((season) => ({
@@ -70,7 +74,7 @@ export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; 
     endsOn: String(season.endsOn),
     queuedRunKeys: scheduled.filter((run) => run.seasonId === season.seasonId).map((run) => run.key),
   }));
-  const { expiries, emails } = await latestExpiries(seasonIds);
+  const { expiries, emails } = await latestExpiries(activeSeasonIds);
   const participantIds = [...new Set(expiries.map((expiry) => expiry.participantId))];
   const noticeKeys = participantIds.length
     ? (await db.select({ key: participantNotices.deduplicationKey }).from(participantNotices).where(inArray(participantNotices.participantId, participantIds))).map((row) => row.key)
