@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { projectEvidenceIssues } from "@/domain/operations/evidence-issues";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
-import { authorizationFailures, calculationRuns, evidenceFiles, groups, importBatches, jobs, measurements, memberships, participants, publications, roleGrants, scoreSnapshots, seasons } from "@/server/db/schema";
+import { authorizationFailures, calculationRuns, evidenceFiles, groups, importBatches, jobs, memberships, participants, publications, roleGrants, scoreSnapshots, seasons } from "@/server/db/schema";
 
 const markerNames: Record<string, string> = {
   vo2: "VO₂ max",
@@ -16,7 +16,6 @@ const markerNames: Record<string, string> = {
   body_fat: "Body fat",
   sleep: "Sleep",
 };
-const measurementMarker: Record<string, string> = { vo2_max: "vo2", waist_circumference: "waist_height" };
 
 export default async function OperationsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -34,19 +33,15 @@ export default async function OperationsPage() {
     id: calculationRuns.id,
     seasonId: seasons.id,
     seasonName: seasons.name,
-    endpointStartsOn: seasons.endpointStartsOn,
     completedAt: calculationRuns.completedAt,
   }).from(calculationRuns).innerJoin(seasons, eq(seasons.id, calculationRuns.seasonId))
     .where(and(eq(seasons.groupId, scope.groupId), eq(calculationRuns.state, "completed")))
     .orderBy(desc(calculationRuns.completedAt)).limit(1);
 
-  const [snapshotRows, captureRows, unpublishedRuns, fileStates, importStates, failedJobs, [authorizationFailureCount]] = await Promise.all([
+  const [snapshotRows, unpublishedRuns, fileStates, importStates, failedJobs, [authorizationFailureCount]] = await Promise.all([
     latestRun ? db.select({ participantId: scoreSnapshots.participantId, alias: participants.alias, reasonCodes: scoreSnapshots.reasonCodes })
       .from(scoreSnapshots).innerJoin(participants, eq(participants.id, scoreSnapshots.participantId))
       .where(eq(scoreSnapshots.runId, latestRun.id)) : Promise.resolve([]),
-    db.select({ participantId: measurements.participantId, marker: measurements.marker, capturedAt: max(measurements.capturedAt) })
-      .from(measurements).innerJoin(participants, eq(participants.id, measurements.participantId))
-      .where(eq(participants.groupId, scope.groupId)).groupBy(measurements.participantId, measurements.marker),
     db.select({ id: calculationRuns.id, seasonName: seasons.name, completedAt: calculationRuns.completedAt })
       .from(calculationRuns).innerJoin(seasons, eq(seasons.id, calculationRuns.seasonId))
       .leftJoin(publications, eq(publications.runId, calculationRuns.id))
@@ -65,11 +60,7 @@ export default async function OperationsPage() {
     db.select({ total: count() }).from(authorizationFailures).where(and(eq(authorizationFailures.groupId, scope.groupId), sql`${authorizationFailures.occurredAt} >= now() - interval '24 hours'`)),
   ]);
 
-  const issues = latestRun ? projectEvidenceIssues({
-    snapshots: snapshotRows,
-    latestCaptures: captureRows.flatMap((row) => row.capturedAt ? [{ participantId: row.participantId, marker: measurementMarker[row.marker] ?? row.marker, capturedAt: row.capturedAt }] : []),
-    endpointStartsOn: latestRun.endpointStartsOn,
-  }) : [];
+  const issues = latestRun ? projectEvidenceIssues({ snapshots: snapshotRows }) : [];
   const quarantinedFiles = fileStates.find((row) => row.state === "quarantined")?.total ?? 0;
   const failedImportBatches = importStates.filter((row) => row.state === "failed" || row.state === "completed_with_errors").reduce((sum, row) => sum + row.total, 0);
 

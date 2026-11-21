@@ -75,7 +75,7 @@ run.sequential("official season with owner-attested launch gates", () => {
 
     const season = await createSeason(ownerId, {
       groupId, configId: config.id, name: "Season 1", startsOn: "2027-01-01", endsOn: "2027-03-31",
-      baselineStartsOn: "2027-01-01", baselineEndsOn: "2027-01-14", endpointStartsOn: "2027-03-18", endpointEndsOn: "2027-03-31", correlationId: randomUUID(),
+      baselineStartsOn: "2027-01-01", baselineEndsOn: "2027-01-14", correlationId: randomUUID(),
     });
     expect(season.mode).toBe("official");
     await activateSeason(ownerId, { groupId, seasonId: season.id, reason: "Start", correlationId: randomUUID() }, new Date("2027-01-01T00:00:00Z"));

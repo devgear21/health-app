@@ -10,11 +10,7 @@ export type EvidenceIssue = {
 
 export function projectEvidenceIssues(input: {
   snapshots: Array<{ participantId: string; alias: string; reasonCodes: unknown }>;
-  latestCaptures: Array<{ participantId: string; marker: string; capturedAt: Date }>;
-  endpointStartsOn: string;
 }): EvidenceIssue[] {
-  const endpointStart = Date.parse(`${input.endpointStartsOn}T00:00:00Z`);
-  const latest = new Map(input.latestCaptures.map((row) => [`${row.participantId}:${row.marker}`, row.capturedAt.getTime()]));
   const issues = new Map<string, EvidenceIssue>();
 
   for (const snapshot of input.snapshots) {
@@ -30,10 +26,8 @@ export function projectEvidenceIssues(input: {
       if (reason.includes("method") && reason.includes("device")) category = "method_mismatch";
       else if (reason.includes("method_changed") || reason.includes("method_mismatch")) category = "method_mismatch";
       else if (reason.includes("device_changed") || reason.includes("device_mismatch")) category = "device_mismatch";
-      else if (reason.includes("missing") || reason.includes("incomplete") || reason.includes("minimum_")) {
-        const capturedAt = latest.get(`${snapshot.participantId}:${marker}`);
-        category = capturedAt !== undefined && capturedAt < endpointStart ? "stale" : "missing";
-      }
+      else if (reason.includes("expired")) category = "stale";
+      else if (reason.includes("missing") || reason.includes("incomplete") || reason.includes("minimum_")) category = "missing";
       if (!category) continue;
       const key = `${snapshot.participantId}:${marker}:${category}`;
       if (!issues.has(key)) issues.set(key, { participantId: snapshot.participantId, alias: snapshot.alias, marker, category, reasonCode });
