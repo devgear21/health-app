@@ -1,4 +1,4 @@
-export type EvidenceIssueCategory = "missing" | "stale" | "method_mismatch" | "device_mismatch";
+export type EvidenceIssueCategory = "missing" | "expired" | "method_mismatch" | "device_mismatch";
 
 export type EvidenceIssue = {
   participantId: string;
@@ -26,7 +26,7 @@ export function projectEvidenceIssues(input: {
       if (reason.includes("method") && reason.includes("device")) category = "method_mismatch";
       else if (reason.includes("method_changed") || reason.includes("method_mismatch")) category = "method_mismatch";
       else if (reason.includes("device_changed") || reason.includes("device_mismatch")) category = "device_mismatch";
-      else if (reason.includes("expired")) category = "stale";
+      else if (reason.includes("expired")) category = "expired";
       else if (reason.includes("missing") || reason.includes("incomplete") || reason.includes("minimum_")) category = "missing";
       if (!category) continue;
       const key = `${snapshot.participantId}:${marker}:${category}`;

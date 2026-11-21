@@ -1,6 +1,8 @@
 import { formatReading, readingChange, units } from "@/domain/dashboard/home";
+import { countsTowardScore } from "@/domain/evidence/review-policy";
 import type { MarkerKey } from "@/domain/policies/config";
 import { canonical, Decimal } from "@/domain/scoring/decimal";
+import { sourceMarkers } from "@/domain/policies/markers";
 
 /** One marker's progress through the season, as on the Progress screen (brief §16). */
 export type ProgressBlock = {
@@ -38,10 +40,28 @@ export type MarkerGraph = { marker: MarkerKey; unit: string; from: string; to: s
 export type ScorePoint = { date: string; score: number };
 export type ScoreGraph = { from: string; to: string; points: ScorePoint[] };
 
-/** A stored measurement as the graphs read it. */
-export type GraphReading = { id: string; marker: string; capturedAt: Date; normalizedPayload: unknown; supersedesId: string | null };
+/**
+ * A stored measurement as the graphs read it. The review fields, when given, leave out readings that do not count
+ * towards a score (rejected, or flagged and waiting for a reviewer), as the calculation does.
+ */
+export type GraphReading = { id: string; marker: string; capturedAt: Date; normalizedPayload: unknown; supersedesId: string | null; reviewDecision?: string | null; intakeFlags?: readonly string[] };
 
-const sourceMarkers: Record<MarkerKey, string> = { vo2: "vo2_max", waist_height: "waist_circumference", hba1c: "hba1c", resting_heart_rate: "resting_heart_rate", body_fat: "body_fat", sleep: "sleep" };
+const passesReview = (reading: GraphReading) => countsTowardScore({ latestDecision: reading.reviewDecision ?? null, flags: reading.intakeFlags ?? [] });
+
+/**
+ * The readings a friend's graphs may show: those captured since the season started plus any scored in it (a
+ * pre-season baseline reading counts), and none once the friend has withdrawn health-data consent.
+ */
+export function peerGraphReadings<T extends GraphReading>(readings: readonly T[], input: { trace: unknown; seasonStartsOn: string; healthDataWithdrawn: boolean }): T[] {
+  if (input.healthDataWithdrawn) return [];
+  const markers = record(record(input.trace).markers);
+  const scored = new Set(Object.values(markers).flatMap((entry) => ["baselineSelectedIds", "currentSelectedIds"].flatMap((key) => {
+    const ids = record(entry)[key];
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  })));
+  return readings.filter((reading) => scored.has(reading.id) || day(reading.capturedAt) >= input.seasonStartsOn.slice(0, 10));
+}
+
 /** Graphs plot the reading as recorded, so waist is shown in centimetres rather than as a ratio. */
 const graphUnits: Record<MarkerKey, string> = { ...units, waist_height: "cm" };
 
@@ -79,7 +99,7 @@ export function buildMarkerGraphs(input: { readings: GraphReading[]; trace: unkn
   const trace = record(input.trace);
   const markers = record(trace.markers);
   const superseded = new Set(input.readings.flatMap((reading) => (reading.supersedesId ? [reading.supersedesId] : [])));
-  const live = input.readings.filter((reading) => !superseded.has(reading.id));
+  const live = input.readings.filter((reading) => !superseded.has(reading.id) && passesReview(reading));
   return input.activeMarkers.map((marker) => {
     const scored = record(markers[marker]);
     const ids = (value: unknown) => new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []);

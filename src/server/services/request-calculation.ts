@@ -12,11 +12,10 @@ import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
 import { auditEvents, calculationRuns, jobs, scoringConfigs, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
+import { DAILY_UPDATE_SERVICE, type Initiator } from "./initiator";
 import { SeasonLifecycleError } from "./season-lifecycle";
 
 export const CALCULATION_ENGINE_VERSION = "m6-goalposts";
-/** The service identity recorded on everything the scheduled daily update does. */
-export const DAILY_UPDATE_SERVICE = "daily-update";
 
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
@@ -24,7 +23,7 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-type Requester = { actorId: string; correlationId: string } | { serviceIdentity: string; correlationId: string };
+type Requester = Initiator & { correlationId: string };
 type Schedule = Pick<DueRun, "kind" | "dueOn" | "key">;
 
 export async function requestSeasonCalculation(actorId: string, rawInput: z.input<typeof requestCalculationInput>, now = new Date()) {

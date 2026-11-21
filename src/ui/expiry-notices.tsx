@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-type Notice = { id: string; kind: "warning" | "expired"; text: string; simulation: boolean };
+import type { Notice } from "@/domain/scheduling/expiry-notices";
 
 /** The participant's undismissed expiry notices on the home screen, each with a dismiss button. */
 export function ExpiryNotices({ notices }: { notices: Notice[] }) {

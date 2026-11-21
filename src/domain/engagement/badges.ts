@@ -1,6 +1,8 @@
 import type { MarkerKey } from "@/domain/policies/config";
 import { Decimal } from "@/domain/scoring/decimal";
 import type { ParticipantScoreTrace } from "@/domain/scoring/engine";
+import { markerLabels } from "@/domain/policies/markers";
+import { DAY_MS, localDate } from "@/domain/dates";
 
 export type BadgePolicy = { version:string; verifiedCompletion:boolean; healthyMaintenance:boolean; personalBest:boolean; markerAchievementThreshold:string; weeklyStreak?:boolean };
 export type BadgeAward = { badgeKey:"verified_completion"|"healthy_maintenance"|"personal_best"|"marker_achievement"|"weekly_streak"; marker:MarkerKey|"overall"; title:string; explanation:string; criteriaVersion:string };
@@ -15,13 +17,21 @@ export function deriveBadgeAwards(input:{trace:ParticipantScoreTrace;policy:Badg
   const threshold=new Decimal(policy.markerAchievementThreshold);
   for(const marker of Object.keys(trace.markers).sort() as MarkerKey[]){
     const markerTrace=trace.markers[marker];if(!markerTrace)continue;
-    if(policy.healthyMaintenance&&markerTrace.maintenanceEligible)awards.push({badgeKey:"healthy_maintenance",marker,title:`${label(marker)} maintenance`,explanation:"Stayed in the healthy range from the start of the season to the end.",criteriaVersion:policy.version});
-    if(new Decimal(markerTrace.currentScore).gte(threshold))awards.push({badgeKey:"marker_achievement",marker,title:`${label(marker)} achievement`,explanation:`Scored ${policy.markerAchievementThreshold} or more on this marker.`,criteriaVersion:policy.version});
+    if(policy.healthyMaintenance&&markerTrace.maintenanceEligible)awards.push({badgeKey:"healthy_maintenance",marker,title:`${markerLabels[marker]} maintenance`,explanation:"Stayed in the healthy range from the start of the season to the end.",criteriaVersion:policy.version});
+    if(new Decimal(markerTrace.currentScore).gte(threshold))awards.push({badgeKey:"marker_achievement",marker,title:`${markerLabels[marker]} achievement`,explanation:`Scored ${policy.markerAchievementThreshold} or more on this marker.`,criteriaVersion:policy.version});
   }
   return awards;
 }
 
 /** Consecutive Monday-to-Sunday weeks (in the participant's time zone) with at least one submitted measurement, counted back from the current week. The current, unfinished week adds to the streak when it has a submission and never breaks it. */
+/**
+ * The submission times that count towards the weekly streak: every submitted reading except rejected and superseded
+ * ones (a reading still waiting for review counts). The home screen and the calculation both use this definition.
+ */
+export function streakSubmissions(measurements:ReadonlyArray<{submittedAt:string;reviewDecision:string|null;superseded:boolean}>):string[]{
+  return measurements.filter(measurement=>measurement.reviewDecision!=="rejected"&&!measurement.superseded).map(measurement=>measurement.submittedAt);
+}
+
 export function weeklyStreak(input:{submittedAt:string[];timeZone:string;asOf:string}):number{
   const weeks=new Set(input.submittedAt.filter(at=>Date.parse(at)<=Date.parse(input.asOf)).map(at=>weekIndex(at,input.timeZone)));
   const current=weekIndex(input.asOf,input.timeZone);
@@ -31,10 +41,8 @@ export function weeklyStreak(input:{submittedAt:string[];timeZone:string;asOf:st
 }
 
 function weekIndex(instant:string,timeZone:string):number{
-  const localDay=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(instant));
-  const epochDay=Math.floor(Date.parse(`${localDay}T00:00:00Z`)/86_400_000);
+  const epochDay=Math.floor(Date.parse(`${localDate(new Date(instant),timeZone)}T00:00:00Z`)/DAY_MS);
   // 1970-01-01 was a Thursday; shifting by 3 makes weeks start on Monday.
   return Math.floor((epochDay+3)/7);
 }
 
-function label(marker:MarkerKey):string{return ({vo2:"VO₂",waist_height:"Waist-to-height",hba1c:"HbA1c",resting_heart_rate:"Resting heart rate",body_fat:"Body fat",sleep:"Sleep"})[marker];}

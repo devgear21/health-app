@@ -1,14 +1,16 @@
 import { restingHeartRateSummaryMethods, vo2SingleTestMethods } from "@/domain/evidence/methods";
 import type { MarkerKey } from "@/domain/policies/config";
 import type { EvidenceRules } from "@/domain/policies/evidence-rules";
+import { sourceMarkers } from "@/domain/policies/markers";
+import { DAY_MS } from "@/domain/dates";
 
 /** A participant's counting reading (not superseded, not rejected), as stored: source marker name, method and capture time. */
 export type ChecklistReading = { marker: string; method: string; capturedAt: string };
 /** One line of the "Season starting" checklist: whether the marker has enough for a baseline, and if not what it still needs. */
 export type ChecklistItem = { marker: MarkerKey; done: boolean; needs: string | null };
+/** What a participant sees while the season is starting: when live standings begin and their baseline checklist (null for a viewer with no participant). */
+export type SeasonStart = { seasonName: string; baselineEndsOn: string; liveFrom: string; checklist: ChecklistItem[] | null };
 
-const DAY_MS = 86_400_000;
-const sourceMarkers: Record<MarkerKey, string> = { vo2: "vo2_max", waist_height: "waist_circumference", hba1c: "hba1c", resting_heart_rate: "resting_heart_rate", body_fat: "body_fat", sleep: "sleep" };
 
 /** Before the baseline window closes there are no live standings; participants see the "Season starting" checklist instead. */
 export function seasonStarting(input: { baselineEndsOn: string; today: string }): boolean {

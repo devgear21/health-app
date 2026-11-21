@@ -1,9 +1,9 @@
 import Link from "next/link";
 
-import type { SeasonStart } from "@/server/services/season-start";
+import type { SeasonStart } from "@/domain/dashboard/season-start";
 import { Icon } from "@/ui/icons";
+import { markerLabels } from "@/domain/policies/markers";
 
-const markerLabels = { vo2: "VO₂ max", waist_height: "Waist-to-height", hba1c: "HbA1c", resting_heart_rate: "Resting heart rate", body_fat: "Body fat", sleep: "Sleep" } as const;
 const longDate = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 /** The "Season starting" state shown before the baseline window closes, with the viewer's baseline checklist when they have one. */

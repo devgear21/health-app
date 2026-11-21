@@ -1,3 +1,5 @@
+import type { PublicationState } from "@/domain/leaderboard/projection";
+
 import type { ScheduledRunKind } from "./whats-due";
 
 /**
@@ -16,4 +18,14 @@ export function publicationEmail(input: { schedule: ScheduledRunKind | null; rep
  */
 export function standingsAreFinal(input: { seasonEnded: boolean; seasonEndsOn: string; asOf: string | null }): boolean {
   return input.seasonEnded && input.asOf !== null && input.asOf.slice(0, 10) >= input.seasonEndsOn.slice(0, 10);
+}
+
+/**
+ * Whether the daily update holds back from publishing a season's scheduled runs: an admin withdrew the latest
+ * publication, and publishing again is left to them. Scheduled runs still calculate; they are just not published.
+ * Once an admin publishes by hand the latest publication is live again and auto-publishing resumes.
+ */
+export function scheduledPublishingPaused(publications: ReadonlyArray<{ sequence: number; state: PublicationState }>): boolean {
+  const latest = publications.reduce<{ sequence: number; state: PublicationState } | null>((found, publication) => (!found || publication.sequence > found.sequence ? publication : found), null);
+  return latest?.state === "unpublished";
 }
