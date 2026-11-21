@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 
 import { scoringRulesInput } from "@/contracts/seasons";
+import { calculationAsOf } from "@/domain/calculation/as-of";
 import { calculateParticipant, type CalculationMeasurement } from "@/domain/calculation/participant";
 import { deriveBadgeAwards, weeklyStreak } from "@/domain/engagement/badges";
 import { countsTowardScore } from "@/domain/evidence/review-policy";
@@ -23,7 +24,7 @@ type ClaimedJob = { id: string; payload: unknown; attempts: number };
 type RunRow = {
   id: string; season_id: string; cutoff_at: Date | string; config_version: string; reference_version: string;
   state: "pending" | "running" | "completed" | "failed"; group_id: string; mode: "simulation" | "official";
-  ends_on: string; baseline_starts_on: string; baseline_ends_on: string; endpoint_starts_on: string; endpoint_ends_on: string;
+  ends_on: string; baseline_starts_on: string; baseline_ends_on: string; as_of: string | null;
   rules: unknown;
 };
 type ParticipantRow = { participant_id: string; time_zone: string; profile_version: number | null; age_band: string | null; date_of_birth: string | null; reference_category: string | null; verified_height_cm: string | null };
@@ -68,8 +69,8 @@ function rankMap(rows: Array<{ participantId: string; score: string | null }>): 
 export async function executeCalculationRun(runId: string, now = new Date()): Promise<void> {
   const runResult = await db.execute<RunRow>(sql`
     select cr.id, cr.season_id, cr.cutoff_at, cr.config_version, cr.reference_version, cr.state,
-      s.group_id, s.mode, s.ends_on, s.baseline_starts_on, s.baseline_ends_on, s.endpoint_starts_on, s.endpoint_ends_on,
-      sc.rules
+      s.group_id, s.mode, s.ends_on, s.baseline_starts_on, s.baseline_ends_on,
+      cr.input_manifest->>'asOf' as_of, sc.rules
     from calculation_runs cr
     join seasons s on s.id = cr.season_id
     join scoring_configs sc on sc.id = s.config_id
@@ -126,10 +127,8 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
   `);
 
   const config = asConfig(run, rules);
-  // Scoring windows end on the evidence cutoff's day, but never after the season's last day.
-  const cutoffDay = toIso(run.cutoff_at).slice(0, 10);
-  const seasonEnd = String(run.ends_on).slice(0, 10);
-  const asOf = cutoffDay < seasonEnd ? cutoffDay : seasonEnd;
+  // The as-of date is fixed when the run is requested; runs queued before it was recorded derive it the same way.
+  const asOf = run.as_of ?? calculationAsOf({ cutoffAt: new Date(run.cutoff_at), seasonEndsOn: String(run.ends_on) });
   const calculations = participantResult.rows.map((participant) => {
     const validCategory = participant.reference_category === "Male" || participant.reference_category === "Female";
     const profile = participant.profile_version !== null && participant.age_band && validCategory && participant.verified_height_cm ? {

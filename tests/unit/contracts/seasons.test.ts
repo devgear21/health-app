@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { scoringRulesInput } from "@/contracts/seasons";
+import { createSeasonInput, scoringRulesInput, seasonWindowsValid } from "@/contracts/seasons";
 
 const rules = {
   activation: "simulation_only" as const,
@@ -73,5 +73,25 @@ describe("season scoring rules", () => {
 
   it("needs only the sleep mode in the evidence policy once evidence rules hold the rest", () => {
     expect(scoringRulesInput.parse({ ...rules, evidencePolicy: { sleepMode: "combined" } }).evidencePolicy).toEqual({ sleepMode: "combined" });
+  });
+});
+
+describe("season windows", () => {
+  const season = { startsOn: "2027-01-01", endsOn: "2027-03-31", baselineStartsOn: "2027-01-01", baselineEndsOn: "2027-01-14" };
+
+  it("creates a season from its dates and baseline window alone, with no endpoint window", () => {
+    const parsed = createSeasonInput.parse({ ...season, groupId: crypto.randomUUID(), configId: crypto.randomUUID(), name: "Spring", correlationId: crypto.randomUUID(), endpointStartsOn: "2027-03-18", endpointEndsOn: "2027-03-31" });
+    expect(parsed).not.toHaveProperty("endpointStartsOn");
+    expect(parsed).not.toHaveProperty("endpointEndsOn");
+    expect(seasonWindowsValid(season)).toBe(true);
+  });
+
+  it("keeps the baseline window inside the season, closing before the season's last day", () => {
+    expect(seasonWindowsValid({ ...season, baselineStartsOn: "2026-12-31" })).toBe(false);
+    expect(seasonWindowsValid({ ...season, baselineStartsOn: "2027-01-15" })).toBe(false);
+    expect(seasonWindowsValid({ ...season, baselineEndsOn: "2027-03-31" })).toBe(false);
+    expect(seasonWindowsValid({ ...season, baselineEndsOn: "2027-03-30" })).toBe(true);
+    expect(seasonWindowsValid({ ...season, baselineStartsOn: "2027-01-14" })).toBe(true);
+    expect(seasonWindowsValid({ ...season, endsOn: "2027-01-01", baselineEndsOn: "2027-01-01" })).toBe(false);
   });
 });

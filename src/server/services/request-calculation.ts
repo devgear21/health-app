@@ -6,6 +6,7 @@ import { and, eq, max } from "drizzle-orm";
 import { z } from "zod";
 
 import { requestCalculationInput } from "@/contracts/seasons";
+import { calculationAsOf } from "@/domain/calculation/as-of";
 import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
 import { auditEvents, calculationRuns, jobs, scoringConfigs, seasons } from "@/server/db/schema";
@@ -30,7 +31,7 @@ export async function requestSeasonCalculation(actorId: string, rawInput: z.inpu
       id: seasons.id, groupId: seasons.groupId, state: seasons.state, mode: seasons.mode,
       activatedAt: seasons.activatedAt, configId: seasons.configId,
       baselineStartsOn: seasons.baselineStartsOn, baselineEndsOn: seasons.baselineEndsOn,
-      endpointStartsOn: seasons.endpointStartsOn, endpointEndsOn: seasons.endpointEndsOn,
+      endsOn: seasons.endsOn,
       configVersion: scoringConfigs.version, configState: scoringConfigs.state,
       configHash: scoringConfigs.contentHash, rules: scoringConfigs.rules,
     }).from(seasons).innerJoin(scoringConfigs, eq(scoringConfigs.id, seasons.configId))
@@ -52,10 +53,8 @@ export async function requestSeasonCalculation(actorId: string, rawInput: z.inpu
       configHash: season.configHash,
       referenceVersion: rules.referenceVersion,
       engineVersion: CALCULATION_ENGINE_VERSION,
-      windows: {
-        baseline: { startsOn: season.baselineStartsOn, endsOn: season.baselineEndsOn },
-        endpoint: { startsOn: season.endpointStartsOn, endsOn: season.endpointEndsOn },
-      },
+      windows: { baseline: { startsOn: season.baselineStartsOn, endsOn: season.baselineEndsOn } },
+      asOf: calculationAsOf({ cutoffAt: input.cutoffAt, seasonEndsOn: season.endsOn }),
     };
     const inputHash = createHash("sha256").update(canonicalJson(manifest)).digest("hex");
     const idempotencyKey = `season-calculation:${season.id}:${inputHash}`;
