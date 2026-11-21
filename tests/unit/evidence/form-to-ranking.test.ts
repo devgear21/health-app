@@ -50,9 +50,9 @@ describe("measurement form to ranked score", () => {
     const { trace } = calculateParticipant({
       participantId: "p1", config, referenceVersion: "synthetic-ref-v1",
       profile: { profileVersion: "1", ageBand: "30-39", referenceCategory: "Female", verifiedHeightCm: "168", heightVersion: "1", referenceVersion: "synthetic-ref-v1" },
-      evidencePolicy: rules.evidencePolicy, healthyBands: rules.healthyBands, measurements,
+      evidencePolicy: rules.evidencePolicy, evidenceRules: rules.evidenceRules, healthyBands: rules.healthyBands, measurements,
       baselineWindow: { start: "2027-01-01T00:00:00Z", endExclusive: "2027-01-15T00:00:00Z" },
-      currentWindow: { start: "2027-03-18T00:00:00Z", endExclusive: "2027-04-01T00:00:00Z" },
+      asOf: "2027-03-31",
     });
     expect(trace.reasons).toEqual([]);
     expect(trace.status).toBe("eligible");

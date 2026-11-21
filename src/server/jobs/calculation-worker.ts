@@ -23,7 +23,7 @@ type ClaimedJob = { id: string; payload: unknown; attempts: number };
 type RunRow = {
   id: string; season_id: string; cutoff_at: Date | string; config_version: string; reference_version: string;
   state: "pending" | "running" | "completed" | "failed"; group_id: string; mode: "simulation" | "official";
-  baseline_starts_on: string; baseline_ends_on: string; endpoint_starts_on: string; endpoint_ends_on: string;
+  ends_on: string; baseline_starts_on: string; baseline_ends_on: string; endpoint_starts_on: string; endpoint_ends_on: string;
   rules: unknown;
 };
 type ParticipantRow = { participant_id: string; time_zone: string; profile_version: number | null; age_band: string | null; date_of_birth: string | null; reference_category: string | null; verified_height_cm: string | null };
@@ -68,7 +68,7 @@ function rankMap(rows: Array<{ participantId: string; score: string | null }>): 
 export async function executeCalculationRun(runId: string, now = new Date()): Promise<void> {
   const runResult = await db.execute<RunRow>(sql`
     select cr.id, cr.season_id, cr.cutoff_at, cr.config_version, cr.reference_version, cr.state,
-      s.group_id, s.mode, s.baseline_starts_on, s.baseline_ends_on, s.endpoint_starts_on, s.endpoint_ends_on,
+      s.group_id, s.mode, s.ends_on, s.baseline_starts_on, s.baseline_ends_on, s.endpoint_starts_on, s.endpoint_ends_on,
       sc.rules
     from calculation_runs cr
     join seasons s on s.id = cr.season_id
@@ -126,6 +126,10 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
   `);
 
   const config = asConfig(run, rules);
+  // Scoring windows end on the evidence cutoff's day, but never after the season's last day.
+  const cutoffDay = toIso(run.cutoff_at).slice(0, 10);
+  const seasonEnd = String(run.ends_on).slice(0, 10);
+  const asOf = cutoffDay < seasonEnd ? cutoffDay : seasonEnd;
   const calculations = participantResult.rows.map((participant) => {
     const validCategory = participant.reference_category === "Male" || participant.reference_category === "Female";
     const profile = participant.profile_version !== null && participant.age_band && validCategory && participant.verified_height_cm ? {
@@ -142,11 +146,11 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
     }));
     const calculation = calculateParticipant({
       participantId: participant.participant_id, config, referenceVersion: run.reference_version, profile,
-      evidencePolicy: { sleepMode: rules.evidencePolicy.sleepMode, waistMaximumDifferenceCm: rules.evidenceRules.waist_height.maximumSpreadCm, bodyFatMinimumCount: rules.evidenceRules.body_fat.minimumReadings, hba1cTimingToleranceDays: rules.evidencePolicy.hba1cTimingToleranceDays ?? 2 }, healthyBands: rules.healthyBands,
+      evidencePolicy: { sleepMode: rules.evidencePolicy.sleepMode }, evidenceRules: rules.evidenceRules, healthyBands: rules.healthyBands,
       measurements,
       healthDataWithdrawn: healthDataWithdrawnAt(consentResult.rows.filter((event) => event.participant_id === participant.participant_id).map((event) => ({ purpose: event.purpose, decision: event.decision, occurredAt: new Date(event.occurred_at) })), new Date(run.cutoff_at)),
       baselineWindow: { start: `${run.baseline_starts_on}T00:00:00Z`, endExclusive: `${dayAfter(run.baseline_ends_on)}T00:00:00Z` },
-      currentWindow: { start: `${run.endpoint_starts_on}T00:00:00Z`, endExclusive: `${dayAfter(run.endpoint_ends_on)}T00:00:00Z` },
+      asOf,
     });
     const streakWeeks = weeklyStreak({ submittedAt: measurements.map((measurement) => measurement.submittedAt), timeZone: participant.time_zone, asOf: toIso(run.cutoff_at) });
     return { participantId: participant.participant_id, calculation, streakWeeks };
