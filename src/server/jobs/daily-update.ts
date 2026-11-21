@@ -1,12 +1,12 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, like, or } from "drizzle-orm";
+import { and, eq, gte, inArray, like, or } from "drizzle-orm";
 
 import { expiriesFromTrace } from "@/domain/scheduling/expiry-notices";
 import { dailyUpdateDate, FINAL_RUN_CATCH_UP_DAYS, whatsDue, type Due, type DueNotice, type DueSeason } from "@/domain/scheduling/whats-due";
 import { db } from "@/server/db";
 import { user } from "@/server/db/auth-schema";
-import { calculationRuns, memberships, outbox, participantNotices, participants, scoreSnapshots, seasons } from "@/server/db/schema";
+import { calculationRuns, memberships, outbox, participantNotices, participants, publications, scoreSnapshots, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
 import { expiryWarningNotification } from "@/server/notifications/expiry-warning";
 import { queueScheduledCalculation } from "@/server/services/request-calculation";
@@ -15,14 +15,15 @@ import { queueScheduledCalculation } from "@/server/services/request-calculation
 export const DAILY_UPDATE_CHECK_MS = 60_000;
 
 /**
- * Marker expiry dates from each active season's latest completed calculation, for participants who are still taking
+ * Marker expiry dates from each active season's published standings, for participants who are still taking
  * part, with the email address a warning goes to.
  */
 async function latestExpiries(seasonIds: string[]) {
   if (!seasonIds.length) return { expiries: [], emails: new Map<string, string>() };
-  const latestRuns = await db.selectDistinctOn([calculationRuns.seasonId], { runId: calculationRuns.id, seasonId: calculationRuns.seasonId }).from(calculationRuns)
-    .where(and(inArray(calculationRuns.seasonId, seasonIds), eq(calculationRuns.state, "completed")))
-    .orderBy(calculationRuns.seasonId, desc(calculationRuns.completedAt));
+  // The published run, not merely the latest completed one: notices must match the standings participants can see.
+  const latestRuns = await db.select({ runId: publications.runId, seasonId: seasons.id }).from(seasons)
+    .innerJoin(publications, eq(publications.id, seasons.currentPublicationId))
+    .where(and(inArray(seasons.id, seasonIds), eq(publications.state, "published")));
   if (!latestRuns.length) return { expiries: [], emails: new Map<string, string>() };
   const rows = await db.select({ runId: scoreSnapshots.runId, participantId: scoreSnapshots.participantId, trace: scoreSnapshots.trace, email: user.email }).from(scoreSnapshots)
     .innerJoin(participants, eq(participants.id, scoreSnapshots.participantId))
