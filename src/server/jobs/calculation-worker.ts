@@ -153,7 +153,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
       baselineWindow: { start: `${run.baseline_starts_on}T00:00:00Z`, endExclusive: `${addDays(run.baseline_ends_on, 1)}T00:00:00Z` },
       asOf,
     });
-    const streakWeeks = weeklyStreak({ submittedAt: streakSubmissions(rows.map((row) => ({ submittedAt: toIso(row.created_at), reviewDecision: row.decision, superseded: row.superseded }))), timeZone: participant.time_zone, asOf: toIso(run.cutoff_at) });
+    const streakWeeks = weeklyStreak({ submittedAt: streakSubmissions(rows.map((row) => ({ submittedAt: toIso(row.created_at), reviewDecision: row.decision }))), timeZone: participant.time_zone, asOf: toIso(run.cutoff_at) });
     return { participantId: participant.participant_id, calculation, streakWeeks };
   });
 

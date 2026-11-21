@@ -28,16 +28,23 @@ describe("weekly streak",()=>{
 });
 
 describe("which submissions count towards the streak",()=>{
-  it("counts every submitted reading except rejected and superseded ones, including ones still waiting for review",()=>{
+  it("counts every submitted reading except rejected ones, including ones still waiting for review",()=>{
     expect(streakSubmissions([
-      {submittedAt:"2026-11-02T09:00:00Z",reviewDecision:null,superseded:false},
-      {submittedAt:"2026-11-03T09:00:00Z",reviewDecision:"eligible",superseded:false},
-      {submittedAt:"2026-11-04T09:00:00Z",reviewDecision:"rejected",superseded:false},
-      {submittedAt:"2026-11-05T09:00:00Z",reviewDecision:null,superseded:true},
+      {submittedAt:"2026-11-02T09:00:00Z",reviewDecision:null},
+      {submittedAt:"2026-11-03T09:00:00Z",reviewDecision:"eligible"},
+      {submittedAt:"2026-11-04T09:00:00Z",reviewDecision:"rejected"},
     ])).toEqual(["2026-11-02T09:00:00Z","2026-11-03T09:00:00Z"]);
   });
+  it("keeps a corrected reading's week: the superseded original counts when it was submitted and the correction in its own week",()=>{
+    const submittedAt=streakSubmissions([
+      {submittedAt:"2026-11-03T09:00:00Z",reviewDecision:null},
+      {submittedAt:"2026-11-12T09:00:00Z",reviewDecision:null},
+    ]);
+    expect(submittedAt).toEqual(["2026-11-03T09:00:00Z","2026-11-12T09:00:00Z"]);
+    expect(weeklyStreak({submittedAt,timeZone:"UTC",asOf})).toBe(2);
+  });
   it("so a week whose only reading was rejected breaks the streak",()=>{
-    const submittedAt=streakSubmissions([{submittedAt:"2026-11-10T09:00:00Z",reviewDecision:"rejected",superseded:false},{submittedAt:"2026-11-03T09:00:00Z",reviewDecision:null,superseded:false}]);
+    const submittedAt=streakSubmissions([{submittedAt:"2026-11-10T09:00:00Z",reviewDecision:"rejected"},{submittedAt:"2026-11-03T09:00:00Z",reviewDecision:null}]);
     expect(weeklyStreak({submittedAt,timeZone:"UTC",asOf})).toBe(0);
   });
 });
