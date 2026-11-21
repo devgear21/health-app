@@ -7,6 +7,11 @@ export type MarkerEvidence = {
   selectedIds: string[]; score: string | null; eligibility: "eligible" | "provisional" | "withheld"; comparable: boolean; maintenanceEligible: boolean; reasons: string[];
   /** The combined reading behind the score, in the marker's display unit. For display only. */
   reading?: string;
+  /**
+   * The date (YYYY-MM-DD) the evidence behind this marker stops counting if nothing new arrives:
+   * the first as-of date at which the marker would no longer qualify. On an expired marker, the date it expired.
+   */
+  expiresOn?: string;
 };
 export type EngineInput = { config: ScoringConfig; baseline: Partial<Record<MarkerKey, MarkerEvidence>>; current: Partial<Record<MarkerKey, MarkerEvidence>> };
 

@@ -1,5 +1,6 @@
 // Draft scoring rules used as the Simulation baseline (values from docs/policy-register.md).
 import { withoutBodyFat } from "@/domain/policies/config";
+import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 
 export type BaseRules = Record<string, unknown> & { activeMarkers: string[] };
 
@@ -15,7 +16,8 @@ export const draftRules = {
   maintenanceCredit: "25",
   referenceVersion: "synthetic-ref-v1",
   lateEntryRule: "unranked" as const,
-  evidencePolicy: { sleepMode: "duration-only" as "duration-only" | "combined", waistMaximumDifferenceCm: "1", bodyFatMinimumCount: 3, hba1cTimingToleranceDays: 2 },
+  evidencePolicy: { sleepMode: "duration-only" as "duration-only" | "combined" },
+  evidenceRules: defaultEvidenceRules(),
   healthyBands: {
     vo2: { minimum: "80" }, waist_height: { minimum: "80" }, hba1c: { minimum: "80" },
     resting_heart_rate: { minimum: "80" }, body_fat: { minimum: "80" }, sleep: { minimum: "80" },
