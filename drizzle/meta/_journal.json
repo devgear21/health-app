@@ -204,6 +204,13 @@
       "when": 1795276149431,
       "tag": "0028_seasons_without_endpoint_window",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795276732145,
+      "tag": "0029_daily_update_service_publications",
+      "breakpoints": true
     }
   ]
 }

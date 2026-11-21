@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import Link from "next/link";
 import Image from "next/image";
@@ -12,12 +12,13 @@ import { comparisonPublication, displayScore, lastUpdated, unrankedReason } from
 import type { MarkerKey } from "@/domain/policies/config";
 import { latestConsentDecisions } from "@/domain/profiles/consent";
 import { onboardingStep } from "@/domain/profiles/scoring-attributes";
+import { standingsAreFinal } from "@/domain/scheduling/standings";
 import { auth } from "@/server/auth/auth";
 import { categoryAwardsForRun } from "@/server/services/category-awards";
 import { seasonStartFor } from "@/server/services/season-start";
 import { verifiedMeasurementIds } from "@/server/services/verification";
 import { db } from "@/server/db";
-import { badgeAwards, consentEvents, groups, measurements, memberships, participants, publications, scoreSnapshots, scoringConfigs, scoringProfiles, seasons } from "@/server/db/schema";
+import { badgeAwards, consentEvents, groups, measurements, memberships, calculationRuns, participants, publications, scoreSnapshots, scoringConfigs, scoringProfiles, seasons } from "@/server/db/schema";
 import { AppBar } from "@/ui/app-bar";
 import { InstallCard } from "@/ui/install-card";
 import { Icon } from "@/ui/icons";
@@ -44,7 +45,7 @@ export default async function DashboardPage(){
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
   const now=new Date();
   const streak=weeklyStreak({submittedAt:(await db.select({createdAt:measurements.createdAt}).from(measurements).where(eq(measurements.participantId,scope.participantId))).map(row=>row.createdAt.toISOString()),timeZone:scope.timeZone,asOf:now.toISOString()});
-  const [published]=await db.select({seasonId:seasons.id,seasonName:seasons.name,startsOn:seasons.startsOn,endsOn:seasons.endsOn,endedAt:seasons.endedAt,runId:publications.runId,sequence:publications.sequence,publishedAt:publications.publishedAt,rules:scoringConfigs.rules}).from(seasons).innerJoin(publications,eq(publications.id,seasons.currentPublicationId)).innerJoin(scoringConfigs,eq(scoringConfigs.id,seasons.configId)).where(and(eq(seasons.groupId,scope.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)).limit(1);
+  const [published]=await db.select({seasonId:seasons.id,seasonName:seasons.name,startsOn:seasons.startsOn,endsOn:seasons.endsOn,endedAt:seasons.endedAt,runId:publications.runId,sequence:publications.sequence,publishedAt:publications.publishedAt,rules:scoringConfigs.rules,asOf:sql<string|null>`${calculationRuns.inputManifest}->>'asOf'`}).from(seasons).innerJoin(publications,eq(publications.id,seasons.currentPublicationId)).innerJoin(calculationRuns,eq(calculationRuns.id,publications.runId)).innerJoin(scoringConfigs,eq(scoringConfigs.id,seasons.configId)).where(and(eq(seasons.groupId,scope.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)).limit(1);
   if(!published){const start=await seasonStartFor(scope.groupId,scope.participantId,now);return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/><header className="page-header"><h1>{start?`Hello, ${scope.alias}`:"No score yet"}</h1><p className="meta">{scope.groupName}</p></header>{start?<SeasonStarting start={start}/>:<p className="lede">Keep adding readings. Your score appears here after the first update.</p>}<p className="home-note">{streakText(streak)}</p><div className="actions"><Link className="button primary" href="/measurements/new">Add a reading</Link><Link className="button ghost" href="/history">Your readings</Link></div></main></>;}
   const [snapshot,awards,updates]=await Promise.all([
     db.select().from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,published.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]),
@@ -62,6 +63,7 @@ export default async function DashboardPage(){
   const expiring=expiringSoon({trace:snapshot.trace,today,activeMarkers});
   const next=improveNext({trace:snapshot.trace,healthShare});
   const heldAwards=awardsHeldBy(await categoryAwardsForRun(published.runId,published.rules),scope.participantId);
+  const awardsFinal=standingsAreFinal({seasonEnded:published.endedAt!==null,seasonEndsOn:published.endsOn,asOf:published.asOf});
   const ranked=snapshot.overallRank!==null&&snapshot.overallScore!==null;
   const movement=ranked&&typeof previousSnapshot?.overallRank==="number"?previousSnapshot.overallRank-snapshot.overallRank!:null;
   // The season strip: where today and each score update fall between the season's first and last day.
@@ -96,7 +98,7 @@ export default async function DashboardPage(){
           </span>
         </Link></li>)}</ul>
         {heldAwards.length+awards.length>0&&<div className="home-section"><h2>Awards and badges</h2></div>}
-        {heldAwards.length+awards.length>0&&<section className="award-strip" aria-label="Your awards and badges">{heldAwards.map(award=><span className="category-award" key={award.key} title={published.endedAt?"Final award for the season":"You hold this award right now"}><Icon name="award" size={16}/>{award.title}{published.endedAt?"":" (current holder)"}</span>)}{awards.map(award=><span key={award.id} title={award.explanation}><Icon name="verified" size={16}/>{award.title}</span>)}</section>}
+        {heldAwards.length+awards.length>0&&<section className="award-strip" aria-label="Your awards and badges">{heldAwards.map(award=><span className="category-award" key={award.key} title={awardsFinal?"Final award for the season":"You hold this award right now"}><Icon name="award" size={16}/>{award.title}{awardsFinal?"":" (current holder)"}</span>)}{awards.map(award=><span key={award.id} title={award.explanation}><Icon name="verified" size={16}/>{award.title}</span>)}</section>}
       </div>
     </div>
     <p className="safety-line">A game score from your readings, not medical advice.</p>

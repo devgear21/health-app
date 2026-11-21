@@ -16,6 +16,7 @@ import { rankCompetition } from "@/domain/scoring/ranking";
 import { db } from "@/server/db";
 import { auditEvents, badgeAwards, calculationRuns, jobs, scoreSnapshots } from "@/server/db/schema";
 import { env } from "@/server/env";
+import { publishScheduledRun } from "@/server/services/publications";
 
 const MAX_ATTEMPTS = 5;
 const LEASE_MS = 5 * 60_000;
@@ -209,6 +210,9 @@ export async function runCalculationOnce(options: { now?: Date; leaseOwner?: str
   try {
     if (!runId) throw new Error("invalid_calculation_job_payload");
     await executeCalculationRun(runId, now);
+    // Runs the daily update queued publish themselves; admin-requested runs wait for an admin. A retry after a
+    // failed publication recalculates nothing (the run is already completed) and only publishes.
+    await publishScheduledRun(runId, now);
     await db.update(jobs).set({ state: "completed", leasedUntil: null, leaseOwner: null, lastErrorCode: null }).where(and(eq(jobs.id, job.id), eq(jobs.leaseOwner, leaseOwner)));
     return "completed";
   } catch (error) {
