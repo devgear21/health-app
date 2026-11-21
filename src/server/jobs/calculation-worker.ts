@@ -103,11 +103,12 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
   const measurementResult = await db.execute<MeasurementRow>(sql`
     select m.id, m.participant_id, m.marker, m.captured_at, m.created_at, m.normalized_payload,
       m.original_payload, m.original_unit, m.method, m.device_model, m.source_time_zone, m.intake_flags,
-      review.decision, exists(select 1 from measurements successor where successor.supersedes_id = m.id) superseded
+      review.decision,
+      exists(select 1 from measurements successor where successor.supersedes_id = m.id and successor.created_at <= ${run.cutoff_at}) superseded
     from measurements m
     join participants p on p.id = m.participant_id
     left join lateral (
-      select er.decision from evidence_reviews er where er.measurement_id = m.id
+      select er.decision from evidence_reviews er where er.measurement_id = m.id and er.created_at <= ${run.cutoff_at}
       order by er.created_at desc, er.id desc limit 1
     ) review on true
     where p.group_id = ${run.group_id}::uuid
