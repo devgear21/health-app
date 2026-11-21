@@ -90,6 +90,35 @@ describe("what's due: the season's last day", () => {
   });
 });
 
+describe("what's due: a season an admin has ended", () => {
+  it("still queues the final run when the season was ended on its last day, before the run was due", () => {
+    const ended: DueSeason = { ...season, endedOn: "2026-09-30" };
+    expect(whatsDue({ now: new Date("2026-10-01T01:00:00Z"), seasons: [ended] }).runs.map((run) => [run.kind, run.dueOn]))
+      .toEqual([["final", "2026-09-30"]]);
+  });
+
+  it("still queues the final run when the season was ended after its last day", () => {
+    const ended: DueSeason = { ...season, endedOn: "2026-10-02" };
+    expect(whatsDue({ now: new Date("2026-10-03T09:00:00Z"), seasons: [ended] }).runs.map((run) => run.kind)).toEqual(["final"]);
+  });
+
+  it("queues no daily runs for an ended season while waiting for the final run", () => {
+    const ended: DueSeason = { ...season, endedOn: "2026-09-30" };
+    expect(whatsDue({ now: new Date("2026-09-30T18:00:00Z"), seasons: [ended] }).runs).toEqual([]);
+  });
+
+  it("queues nothing for a season ended before its last day", () => {
+    const ended: DueSeason = { ...season, endedOn: "2026-09-20" };
+    expect(whatsDue({ now: new Date("2026-09-21T09:00:00Z"), seasons: [ended] }).runs).toEqual([]);
+    expect(whatsDue({ now: new Date("2026-10-01T09:00:00Z"), seasons: [ended] }).runs).toEqual([]);
+  });
+
+  it("does not queue a final run for a season that ended long ago", () => {
+    const ended: DueSeason = { ...season, endedOn: "2026-09-30" };
+    expect(whatsDue({ now: new Date("2026-11-30T09:00:00Z"), seasons: [ended] }).runs).toEqual([]);
+  });
+});
+
 describe("what's due: expiry notices", () => {
   const counting: DueExpiry = { participantId: "p-1", seasonId: "season-1", marker: "hba1c", expiresOn: "2026-08-17", expired: false };
 

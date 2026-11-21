@@ -1,3 +1,5 @@
+import { addDays, localDate } from "@/domain/dates";
+
 /**
  * "What's due": the single decision point for the daily update. Given the active seasons, what is already queued and the
  * current time, it says which scheduled work to carry out. It is pure; the daily trigger in the background worker acts on it.
@@ -15,6 +17,11 @@ export type DueSeason = {
   endsOn: string;
   /** Keys of the scheduled runs already queued or done for this season. */
   queuedRunKeys: readonly string[];
+  /**
+   * The UK date an admin ended the season, or absent while it is active. A season ended on or after its last day still
+   * gets its final run (and nothing else); one ended early gets no more runs.
+   */
+  endedOn?: string | null;
 };
 
 export type ScheduledRunKind = "daily" | "final";
@@ -61,6 +68,8 @@ export type Due = { runs: DueRun[]; notices: DueNotice[] };
 
 /** How many days ahead a participant is warned, and how long after expiry a missed expiry notice is still created. */
 export const EXPIRY_NOTICE_DAYS = 7;
+/** How long after its last day an ended season can still get a missed final run, so long-finished seasons get none. */
+export const FINAL_RUN_CATCH_UP_DAYS = 14;
 
 export function expiryNoticeKey(participantId: string, marker: string, expiresOn: string, kind: NoticeKind): string {
   return `expiry-notice:${participantId}:${marker}:${expiresOn}:${kind}`;
@@ -68,15 +77,6 @@ export function expiryNoticeKey(participantId: string, marker: string, expiresOn
 
 export function scheduledRunKey(seasonId: string, kind: ScheduledRunKind, dueOn: string): string {
   return `scheduled-calculation:${seasonId}:${kind}:${dueOn}`;
-}
-
-function addDays(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
-/** The calendar date (YYYY-MM-DD) of an instant in a time zone. */
-function localDate(instant: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
 }
 
 /** The instant at which the wall clock in a time zone shows the given date and hour. */
@@ -88,6 +88,9 @@ function localInstant(date: string, hour: number, timeZone: string): Date {
   const wall = Date.parse(`${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}Z`);
   return new Date(guess - (wall - guess));
 }
+
+/** The UK calendar date of an instant, the date the daily update works in. */
+export const dailyUpdateDate = (instant: Date) => localDate(instant, DAILY_UPDATE_TIME_ZONE);
 
 const updateTimeOn = (date: string) => localInstant(date, DAILY_UPDATE_HOUR, DAILY_UPDATE_TIME_ZONE);
 
@@ -105,6 +108,9 @@ export function whatsDue(input: { now: Date; seasons: readonly DueSeason[]; expi
   const latest = input.now >= updateTimeOn(today) ? today : addDays(today, -1);
   const runs = input.seasons.flatMap((season): DueRun[] => {
     let run: DueRun | null = null;
+    if (season.endedOn) {
+      if (season.endedOn < season.endsOn || latest <= season.endsOn || latest > addDays(season.endsOn, FINAL_RUN_CATCH_UP_DAYS)) return [];
+    }
     if (latest > season.endsOn) {
       run = { kind: "final", seasonId: season.seasonId, groupId: season.groupId, dueOn: season.endsOn, cutoffAt: updateTimeOn(addDays(season.endsOn, 1)), key: scheduledRunKey(season.seasonId, "final", season.endsOn) };
     } else if (latest > season.baselineEndsOn) {

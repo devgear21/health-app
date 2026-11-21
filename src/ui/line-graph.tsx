@@ -1,11 +1,11 @@
 import Link from "next/link";
 
 import { graphRangeLabels, graphRanges, type GraphRange, type MarkerGraph, type ScoreGraph } from "@/domain/dashboard/progress";
-import type { MarkerKey } from "@/domain/policies/config";
 
 import { markerStyle } from "./marker-style";
+import { markerLabels } from "@/domain/policies/markers";
+import { DAY_MS } from "@/domain/dates";
 
-const markerLabels: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "Waist", hba1c: "HbA1c", resting_heart_rate: "Resting heart rate", body_fat: "Body fat", sleep: "Sleep" };
 
 const width = 320;
 const height = 140;
@@ -23,7 +23,7 @@ function Plot({ from, to, points, baseline, label }: { from: string; to: string;
   const high = Math.max(...values);
   const margin = high === low ? Math.max(Math.abs(high) * 0.05, 1) : (high - low) * 0.1;
   const [min, max] = [low - margin, high + margin];
-  const [start, end] = [time(from), Math.max(time(to), time(from) + 86_400_000)];
+  const [start, end] = [time(from), Math.max(time(to), time(from) + DAY_MS)];
   const x = (date: string) => pad.left + ((time(date) - start) / (end - start)) * (width - pad.left - pad.right);
   const y = (value: number) => pad.top + (1 - (value - min) / (max - min)) * (height - pad.top - pad.bottom);
   const counted = points.filter((point) => point.counted);

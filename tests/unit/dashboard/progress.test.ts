@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMarkerGraphs, buildProgressBlocks, buildScoreGraph, type GraphRange, percentChange } from "@/domain/dashboard/progress";
+import { buildMarkerGraphs, buildProgressBlocks, buildScoreGraph, type GraphRange, peerGraphReadings, percentChange } from "@/domain/dashboard/progress";
 
 const trace = {
   status: "eligible",
@@ -91,6 +91,30 @@ describe("marker graphs", () => {
     });
     expect(graph).toMatchObject({ unit: "cm", baseline: 90.5 });
     expect(empty).toEqual({ marker: "sleep", unit: "h", from: "2026-05-31", to: "2026-06-30", points: [], baseline: null });
+  });
+
+  it("leaves out readings a reviewer rejected or that are flagged and waiting for review", () => {
+    const reviewed = [
+      { ...reading("ok", "hba1c", "2026-06-01", "5.7"), reviewDecision: null, intakeFlags: [] },
+      { ...reading("approved", "hba1c", "2026-06-02", "5.6"), reviewDecision: "eligible", intakeFlags: ["large_change_from_previous"] },
+      { ...reading("rejected", "hba1c", "2026-06-03", "9.9"), reviewDecision: "rejected", intakeFlags: [] },
+      { ...reading("flagged", "hba1c", "2026-06-04", "9.8"), reviewDecision: null, intakeFlags: ["large_change_from_previous"] },
+    ];
+    const [graph] = buildMarkerGraphs({ readings: reviewed, trace: graphTrace, activeMarkers: ["hba1c"], range: "all", now });
+    expect(graph.points.map((point) => point.id)).toEqual(["ok", "approved"]);
+  });
+});
+
+describe("a friend's reading graphs", () => {
+  const reading = (id: string, day: string) => ({ id, marker: "hba1c", capturedAt: new Date(`${day}T08:00:00Z`), normalizedPayload: { value: "5.6" }, supersedesId: null });
+  const readings = [reading("last-season", "2025-11-01"), reading("pre-season-baseline", "2026-02-20"), reading("in-season", "2026-04-01")];
+  const trace = { markers: { hba1c: { baselineSelectedIds: ["pre-season-baseline"], currentSelectedIds: ["in-season"] } } };
+
+  it("shows only this season's readings and the readings scored in it", () => {
+    expect(peerGraphReadings(readings, { trace, seasonStartsOn: "2026-03-01", healthDataWithdrawn: false }).map((item) => item.id)).toEqual(["pre-season-baseline", "in-season"]);
+  });
+  it("shows no readings once the friend has withdrawn health-data consent", () => {
+    expect(peerGraphReadings(readings, { trace, seasonStartsOn: "2026-03-01", healthDataWithdrawn: true })).toEqual([]);
   });
 });
 

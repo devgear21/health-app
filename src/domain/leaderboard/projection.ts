@@ -1,6 +1,8 @@
 import { verifiedMarkers } from "@/domain/evidence/verification";
 import type { MarkerKey } from "@/domain/policies/config";
 import { Decimal } from "@/domain/scoring/decimal";
+import { markerNamesInText } from "@/domain/policies/markers";
+import { addDays, DAY_MS, localDate, safeTimeZone, zonedDateTime } from "@/domain/dates";
 
 export type LeaderboardParticipant = { id: string; alias: string; privacyPreset: "score_rank" | "marker_scores" | "approved_measurements"; hasPhoto?: boolean };
 export type LeaderboardSnapshot = {
@@ -32,18 +34,17 @@ export type UnrankedRow = { participantId: string; alias: string; hasPhoto: bool
 
 const scoreField = { overall: "overallScore", health: "healthScore", improvement: "improvementScore" } as const;
 const rankField = { overall: "overallRank", health: "healthRank", improvement: "improvementRank" } as const;
-const markerNames: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "waist-to-height", hba1c: "HbA1c", resting_heart_rate: "resting heart rate", body_fat: "body fat", sleep: "sleep" };
 
 type TraceSummary = { markers?: unknown; coveredMarkers?: unknown; missingMarkers?: unknown; reasons?: unknown };
 const asTrace = (trace: unknown): TraceSummary | null => (trace && typeof trace === "object" && !Array.isArray(trace) ? (trace as TraceSummary) : null);
-const markerList = (value: unknown): MarkerKey[] => (Array.isArray(value) ? value.filter((marker): marker is MarkerKey => typeof marker === "string" && marker in markerNames) : []);
+const markerList = (value: unknown): MarkerKey[] => (Array.isArray(value) ? value.filter((marker): marker is MarkerKey => typeof marker === "string" && marker in markerNamesInText) : []);
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function visibleMarkerScores(snapshot: LeaderboardSnapshot, preset: LeaderboardParticipant["privacyPreset"]): Partial<Record<MarkerKey, string>> | null {
   const markers = asTrace(snapshot.trace)?.markers;
   if (preset === "score_rank" || !markers || typeof markers !== "object" || Array.isArray(markers)) return null;
   const result: Partial<Record<MarkerKey, string>> = {};
-  for (const marker of Object.keys(markerNames) as MarkerKey[]) {
+  for (const marker of Object.keys(markerNamesInText) as MarkerKey[]) {
     const entry = (markers as Record<string, unknown>)[marker];
     if (entry && typeof entry === "object" && !Array.isArray(entry)) {
       const value = (entry as { currentScore?: unknown }).currentScore;
@@ -72,7 +73,7 @@ const reasonsOf = (trace: unknown): string[] => {
 
 /** Markers whose evidence has left its scoring window, from reasons like `hba1c:hba1c_evidence_expired`. */
 function expiredMarkers(reasons: string[]): MarkerKey[] {
-  return [...new Set(reasons.flatMap((reason) => reason.match(/^([a-z_0-9]+):\1_evidence_expired$/)?.[1] ?? []))].filter((marker): marker is MarkerKey => marker in markerNames);
+  return [...new Set(reasons.flatMap((reason) => reason.match(/^([a-z_0-9]+):\1_evidence_expired$/)?.[1] ?? []))].filter((marker): marker is MarkerKey => marker in markerNamesInText);
 }
 
 /** "HbA1c expired", naming only the marker, never its value; null when nothing expired. */
@@ -88,7 +89,7 @@ export function unrankedReason(trace: unknown): string {
   if (reasons.includes("health_data_consent_withdrawn")) return "Not sharing health data";
   const expired = expiredMarkers(reasons);
   const withExpired = (needs: string | null) => [needs, expiredNote(trace)].filter(Boolean).join(" · ");
-  const required = reasons.flatMap((reason) => reason.match(/^coverage:required_marker_missing:(.+)$/)?.[1] ?? []).filter((marker): marker is MarkerKey => marker in markerNames);
+  const required = reasons.flatMap((reason) => reason.match(/^coverage:required_marker_missing:(.+)$/)?.[1] ?? []).filter((marker): marker is MarkerKey => marker in markerNamesInText);
   if (required.length) {
     const needed = required.filter((marker) => !expired.includes(marker));
     return withExpired(needed.length ? `Needs ${joinNames(needed)}` : null);
@@ -103,7 +104,7 @@ export function unrankedReason(trace: unknown): string {
 }
 
 function joinNames(markers: MarkerKey[]): string {
-  const names = markers.map((marker) => markerNames[marker]);
+  const names = markers.map((marker) => markerNamesInText[marker]);
   return capitalise(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!);
 }
 
@@ -130,33 +131,35 @@ export function buildLeaderboardTable(input: { participants: LeaderboardParticip
   return { ranked, unranked };
 }
 
-type PublishedRun = { runId: string; publishedAt: Date };
-const DAY_MS = 86_400_000;
+export type PublicationState = "published" | "superseded" | "unpublished";
+/**
+ * The publications that make up a season's standings history: the current one and every one it superseded. Each daily
+ * update supersedes the one before, so superseded publications are the history. Withdrawn (unpublished) ones are not.
+ */
+export const standingsHistoryStates = ["published", "superseded"] as const satisfies readonly PublicationState[];
+const inStandingsHistory = (state: PublicationState | undefined) => state === undefined || (standingsHistoryStates as readonly PublicationState[]).includes(state);
+
+type PublishedRun = { runId: string; publishedAt: Date; state?: PublicationState };
 const utcDay = (time: Date) => time.toISOString().slice(0, 10);
 
 /**
  * The publication rank movement is measured against ("this week"): the latest one published on or before the day seven
  * days before `current`, or the earliest earlier publication when the season has fewer than seven days of them.
+ * Withdrawn publications are never compared against.
  */
 export function comparisonPublication<T extends PublishedRun>(history: readonly T[], current: PublishedRun): T | null {
-  const earlier = history.filter((publication) => publication.runId !== current.runId && publication.publishedAt < current.publishedAt)
+  const earlier = history.filter((publication) => inStandingsHistory(publication.state) && publication.runId !== current.runId && publication.publishedAt < current.publishedAt)
     .sort((left, right) => left.publishedAt.getTime() - right.publishedAt.getTime());
   const weekAgo = utcDay(new Date(current.publishedAt.getTime() - 7 * DAY_MS));
   return earlier.filter((publication) => utcDay(publication.publishedAt) <= weekAgo).at(-1) ?? earlier[0] ?? null;
 }
 
-function zoned(time: Date, timeZone: string) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(time).map((part) => [part.type, part.value]));
-  return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
-}
-
 /** "Updated today at 02:05", "Updated yesterday at 02:05" or "Updated 14 Nov at 02:05", in the viewer's time zone. */
 export function lastUpdated(publishedAt: Date, now: Date, timeZone = "Europe/London"): string {
-  let zone = timeZone;
-  try { new Intl.DateTimeFormat("en-GB", { timeZone: zone }); } catch { zone = "UTC"; }
-  const published = zoned(publishedAt, zone);
-  const today = zoned(now, zone).day;
-  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
+  const zone = safeTimeZone(timeZone);
+  const published = zonedDateTime(publishedAt, zone);
+  const today = localDate(now, zone);
+  const yesterday = addDays(today, -1);
   const day = published.day === today ? "today" : published.day === yesterday ? "yesterday"
     : new Date(`${published.day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   return `Updated ${day} at ${published.time}`;

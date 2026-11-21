@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeaderboardTable, comparisonPublication, displayScore, lastUpdated, unrankedReason, type LeaderboardSnapshot } from "@/domain/leaderboard/projection";
+import { buildLeaderboardTable, comparisonPublication, displayScore, lastUpdated, standingsHistoryStates, unrankedReason, type LeaderboardSnapshot } from "@/domain/leaderboard/projection";
 
 const participants = [
   { id:"a", alias:"Alpha", privacyPreset:"score_rank" as const },
@@ -112,5 +112,19 @@ describe("movement this week",()=>{
   });
   it("has nothing to compare against on the first publication",()=>{
     expect(comparisonPublication(history,at("2026-11-01","r1"))).toBeNull();
+  });
+  it("compares against superseded publications, since every daily update supersedes the one before",()=>{
+    const daily=history.map((publication,index)=>({...publication,state:index===history.length-1?"published" as const:"superseded" as const}));
+    expect(comparisonPublication(daily,at("2026-11-15","r5"))?.runId).toBe("r3");
+  });
+  it("never compares against a withdrawn publication",()=>{
+    const withWithdrawn=history.map(publication=>({...publication,state:publication.runId==="r3"?"unpublished" as const:"superseded" as const}));
+    expect(comparisonPublication(withWithdrawn,at("2026-11-15","r5"))?.runId).toBe("r2");
+  });
+});
+
+describe("standings history",()=>{
+  it("holds published and superseded publications but not withdrawn ones",()=>{
+    expect(standingsHistoryStates).toEqual(["published","superseded"]);
   });
 });

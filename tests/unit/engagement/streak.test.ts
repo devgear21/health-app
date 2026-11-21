@@ -1,5 +1,5 @@
 import { describe,expect,it } from "vitest";
-import { weeklyStreak } from "@/domain/engagement/badges";
+import { streakSubmissions, weeklyStreak } from "@/domain/engagement/badges";
 
 // 2026-11-19 is a Thursday; its week runs Mon 16 Nov to Sun 22 Nov.
 const asOf="2026-11-19T12:00:00Z";
@@ -24,5 +24,20 @@ describe("weekly streak",()=>{
     expect(weeklyStreak({submittedAt:["2026-11-15T23:30:00Z"],timeZone:"Europe/Berlin",asOf:"2026-11-17T12:00:00Z"})).toBe(1);
     expect(weeklyStreak({submittedAt:["2026-11-15T23:30:00Z","2026-11-08T12:00:00Z"],timeZone:"Europe/Berlin",asOf:"2026-11-17T12:00:00Z"})).toBe(1);
     expect(weeklyStreak({submittedAt:["2026-11-15T23:30:00Z","2026-11-08T12:00:00Z"],timeZone:"UTC",asOf:"2026-11-17T12:00:00Z"})).toBe(2);
+  });
+});
+
+describe("which submissions count towards the streak",()=>{
+  it("counts every submitted reading except rejected and superseded ones, including ones still waiting for review",()=>{
+    expect(streakSubmissions([
+      {submittedAt:"2026-11-02T09:00:00Z",reviewDecision:null,superseded:false},
+      {submittedAt:"2026-11-03T09:00:00Z",reviewDecision:"eligible",superseded:false},
+      {submittedAt:"2026-11-04T09:00:00Z",reviewDecision:"rejected",superseded:false},
+      {submittedAt:"2026-11-05T09:00:00Z",reviewDecision:null,superseded:true},
+    ])).toEqual(["2026-11-02T09:00:00Z","2026-11-03T09:00:00Z"]);
+  });
+  it("so a week whose only reading was rejected breaks the streak",()=>{
+    const submittedAt=streakSubmissions([{submittedAt:"2026-11-10T09:00:00Z",reviewDecision:"rejected",superseded:false},{submittedAt:"2026-11-03T09:00:00Z",reviewDecision:null,superseded:false}]);
+    expect(weeklyStreak({submittedAt,timeZone:"UTC",asOf})).toBe(0);
   });
 });

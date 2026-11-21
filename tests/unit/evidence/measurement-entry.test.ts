@@ -41,7 +41,7 @@ describe("VO₂ max readings needed", () => {
   });
 
   it("still needs three wearable estimates", () => {
-    expect(aggregateVo2([reading("a", "Wearable estimate")])).toEqual({ status: "provisional", value: null, reasons: ["vo2_minimum_three_readings"] });
+    expect(aggregateVo2([reading("a", "Wearable estimate")])).toEqual({ status: "provisional", value: null, reasons: ["vo2_minimum_readings"] });
   });
 });
 

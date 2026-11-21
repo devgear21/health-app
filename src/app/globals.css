@@ -155,7 +155,7 @@ nav, .admin-header { align-items: center; display: flex; justify-content: space-
 .home-note.improve-next { background: var(--lime-soft); border-color: #dcea8c; }
 .expiry-notice { align-items: center; display: flex; gap: .75rem; justify-content: space-between; }
 .expiry-notice.is-warning { background: var(--amber-soft); border-color: transparent; color: var(--amber-ink); }
-.expiry-notice.is-expired { background: var(--red-soft); border-color: transparent; }
+.expiry-notice.is-expired { background: var(--amber-soft); border-color: transparent; color: var(--amber-ink); }
 .expiry-notice .button { flex: none; }
 .home-note.expiring-soon ul { margin: .35rem 0 0; padding-left: 1.1rem; }
 .season-starting h2 { font-size: 1.25rem; }
@@ -174,7 +174,7 @@ nav, .admin-header { align-items: center; display: flex; justify-content: space-
 .status.active, .status.eligible, .status.frozen, .status.completed, .status.published { background: var(--mint); color: #33491f; }
 .status.removed, .status.revoked, .status.expired, .status.rejected, .status.not_comparable, .status.outside_scope, .status.unpublished, .status.failed, .status.withdrawn { background: var(--red-soft); color: var(--red); }
 .status.accepted { background: var(--blue-soft); color: var(--blue-ink); }
-.status.provisional, .status.draft, .status.pending, .status.running, .status.missing, .status.stale, .status.method_mismatch, .status.device_mismatch, .status.completed_with_errors { background: var(--amber-soft); color: var(--amber-ink); }
+.status.provisional, .status.draft, .status.pending, .status.running, .status.missing, .operation-exceptions .status.expired, .status.method_mismatch, .status.device_mismatch, .status.completed_with_errors { background: var(--amber-soft); color: var(--amber-ink); }
 .status.superseded { background: var(--sunken); color: var(--muted); }
 .verified-chip, .coverage-chip { border-radius: .45rem; font-size: .75rem; font-weight: 600; justify-self: start; padding: .15rem .45rem; }
 .verified-chip { background: var(--mint); color: #33491f; }
@@ -631,7 +631,7 @@ th { color: var(--muted); font-size: .8125rem; font-weight: 500; }
 /* Progress graphs: plain SVG line graphs (see src/ui/line-graph.tsx). */
 .progress-graphs { display: grid; gap: .75rem; margin: 0 0 1.25rem; }
 .range-selector { background: var(--sunken); border-radius: 999px; display: flex; gap: .2rem; justify-self: start; max-width: 100%; overflow-x: auto; padding: .25rem; }
-.range-selector a { border-radius: 999px; color: var(--muted); font-size: .8125rem; font-weight: 600; padding: .4rem .8rem; text-decoration: none; white-space: nowrap; }
+.range-selector a { border-radius: 999px; color: var(--muted); font-size: .8125rem; font-weight: 600; align-items: center; display: inline-flex; min-height: 2.75rem; padding: .4rem .8rem; text-decoration: none; white-space: nowrap; }
 .range-selector a:hover { color: var(--ink); }
 .range-selector a[aria-current="page"] { background: var(--surface); color: var(--ink); }
 .graph-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }

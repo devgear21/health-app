@@ -10,7 +10,7 @@ describe("VO2 evidence aggregation", () => {
     ])).toEqual({ status: "eligible", value: "42", selectedIds: ["a", "b", "c"] });
   });
   it("does not invent missing repeats or accept method/device mismatch", () => {
-    expect(aggregateVo2([{ id: "a", capturedAt: "2026-01-01T00:00:00Z", value: "40", method: "watch", deviceModel: "A" }])).toEqual({ status: "provisional", value: null, reasons: ["vo2_minimum_three_readings"] });
+    expect(aggregateVo2([{ id: "a", capturedAt: "2026-01-01T00:00:00Z", value: "40", method: "watch", deviceModel: "A" }])).toEqual({ status: "provisional", value: null, reasons: ["vo2_minimum_readings"] });
     expect(aggregateVo2([
       { id: "a", capturedAt: "2026-01-01T00:00:00Z", value: "40", method: "watch", deviceModel: "A" },
       { id: "b", capturedAt: "2026-01-02T00:00:00Z", value: "41", method: "watch", deviceModel: "B" },
@@ -28,7 +28,7 @@ describe("sleep evidence aggregation", () => {
     wakeMinute: index % 2 ? 490 : 470,
   }));
   it("requires ten complete days in a 14-day window", () => {
-    expect(aggregateSleepDays(complete.slice(0, 9), "duration-only")).toEqual({ status: "provisional", value: null, reasons: ["sleep_minimum_ten_complete_days"] });
+    expect(aggregateSleepDays(complete.slice(0, 9), "duration-only")).toEqual({ status: "provisional", value: null, reasons: ["sleep_minimum_complete_days"] });
   });
   it("averages daily duration scores rather than scoring average duration", () => {
     const days = complete.map((day, index) => ({ ...day, durationHours: index < 5 ? 4 : 8 }));
