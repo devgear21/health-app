@@ -61,6 +61,21 @@ export function buildHomeMarkers(input: { trace: unknown; activeMarkers: MarkerK
   });
 }
 
+export type ExpiringMarker = { marker: MarkerKey; expiresOn: string };
+
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** Counted markers whose evidence stops counting within the next `days` days (from today, inclusive), soonest first. */
+export function expiringSoon(input: { trace: unknown; today: string; activeMarkers: MarkerKey[]; days?: number }): ExpiringMarker[] {
+  const current = record(record(record(input.trace).evidence).current);
+  const until = addDays(input.today, input.days ?? 7);
+  return input.activeMarkers.flatMap((marker) => {
+    const entry = record(current[marker]);
+    const expiresOn = text(entry.expiresOn);
+    return entry.eligibility !== "provisional" && expiresOn && expiresOn >= input.today && expiresOn <= until ? [{ marker, expiresOn }] : [];
+  }).sort((left, right) => left.expiresOn.localeCompare(right.expiresOn));
+}
+
 /**
  * What the participant could most usefully improve next: a marker that is not counting yet, or else the counted marker
  * with the most points still available on their overall score.
