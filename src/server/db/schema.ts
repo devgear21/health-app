@@ -93,10 +93,10 @@ export const scoringConfigs = pgTable("scoring_configs", {
 ]);
 
 export const seasons = pgTable("seasons", {
-  id: uuid("id").primaryKey().defaultRandom(), groupId: uuid("group_id").notNull().references(() => groups.id), name: text("name").notNull(), mode: seasonMode("mode").notNull().default("simulation"), startsOn: date("starts_on").notNull(), endsOn: date("ends_on").notNull(), baselineStartsOn: date("baseline_starts_on").notNull(), baselineEndsOn: date("baseline_ends_on").notNull(), endpointStartsOn: date("endpoint_starts_on").notNull(), endpointEndsOn: date("endpoint_ends_on").notNull(), state: lifecycleState("state").notNull().default("draft"), configId: uuid("config_id").notNull().references(() => scoringConfigs.id), currentPublicationId: uuid("current_publication_id").references((): AnyPgColumn => publications.id), createdAt: createdAt(), activatedAt: timestamp("activated_at", { withTimezone: true }), endedAt: timestamp("ended_at", { withTimezone: true }),
+  id: uuid("id").primaryKey().defaultRandom(), groupId: uuid("group_id").notNull().references(() => groups.id), name: text("name").notNull(), mode: seasonMode("mode").notNull().default("simulation"), startsOn: date("starts_on").notNull(), endsOn: date("ends_on").notNull(), baselineStartsOn: date("baseline_starts_on").notNull(), baselineEndsOn: date("baseline_ends_on").notNull(), state: lifecycleState("state").notNull().default("draft"), configId: uuid("config_id").notNull().references(() => scoringConfigs.id), currentPublicationId: uuid("current_publication_id").references((): AnyPgColumn => publications.id), createdAt: createdAt(), activatedAt: timestamp("activated_at", { withTimezone: true }), endedAt: timestamp("ended_at", { withTimezone: true }),
 }, (t) => [
   check("season_dates", sql`${t.endsOn} > ${t.startsOn}`),
-  check("season_windows", sql`${t.baselineStartsOn} >= ${t.startsOn} and ${t.baselineEndsOn} >= ${t.baselineStartsOn} and ${t.endpointStartsOn} > ${t.baselineEndsOn} and ${t.endpointEndsOn} >= ${t.endpointStartsOn} and ${t.endpointEndsOn} <= ${t.endsOn}`),
+  check("season_windows", sql`${t.baselineStartsOn} >= ${t.startsOn} and ${t.baselineEndsOn} >= ${t.baselineStartsOn} and ${t.baselineEndsOn} < ${t.endsOn}`),
   unique("season_group_name").on(t.groupId, t.name),
 ]);
 
