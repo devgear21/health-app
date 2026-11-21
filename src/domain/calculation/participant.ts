@@ -9,6 +9,7 @@ import type { EvidenceRules } from "@/domain/policies/evidence-rules";
 import { canonical, Decimal } from "@/domain/scoring/decimal";
 import { scoreParticipant, type MarkerEvidence, type ParticipantScoreTrace } from "@/domain/scoring/engine";
 import { scoreBodyFat, scoreHba1c, scoreRestingHeartRate, scoreVo2, scoreWaistHeight, type ScoreResult } from "@/domain/scoring/markers";
+import { sourceMarkers } from "@/domain/policies/markers";
 
 export type CalculationMeasurement = {
   id: string;
@@ -87,7 +88,6 @@ function localDate(measurement: CalculationMeasurement): string {
 }
 
 const DAY_MS = 86_400_000;
-const sourceMarkers: Record<MarkerKey, string> = { vo2: "vo2_max", waist_height: "waist_circumference", hba1c: "hba1c", resting_heart_rate: "resting_heart_rate", body_fat: "body_fat", sleep: "sleep" };
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 const utcDay = (instant: string) => new Date(Date.parse(instant)).toISOString().slice(0, 10);
 const endOf = (asOf: string) => `${addDays(asOf, 1)}T00:00:00Z`;

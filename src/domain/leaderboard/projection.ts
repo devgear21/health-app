@@ -1,6 +1,7 @@
 import { verifiedMarkers } from "@/domain/evidence/verification";
 import type { MarkerKey } from "@/domain/policies/config";
 import { Decimal } from "@/domain/scoring/decimal";
+import { markerNamesInText } from "@/domain/policies/markers";
 
 export type LeaderboardParticipant = { id: string; alias: string; privacyPreset: "score_rank" | "marker_scores" | "approved_measurements"; hasPhoto?: boolean };
 export type LeaderboardSnapshot = {
@@ -32,18 +33,17 @@ export type UnrankedRow = { participantId: string; alias: string; hasPhoto: bool
 
 const scoreField = { overall: "overallScore", health: "healthScore", improvement: "improvementScore" } as const;
 const rankField = { overall: "overallRank", health: "healthRank", improvement: "improvementRank" } as const;
-const markerNames: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "waist-to-height", hba1c: "HbA1c", resting_heart_rate: "resting heart rate", body_fat: "body fat", sleep: "sleep" };
 
 type TraceSummary = { markers?: unknown; coveredMarkers?: unknown; missingMarkers?: unknown; reasons?: unknown };
 const asTrace = (trace: unknown): TraceSummary | null => (trace && typeof trace === "object" && !Array.isArray(trace) ? (trace as TraceSummary) : null);
-const markerList = (value: unknown): MarkerKey[] => (Array.isArray(value) ? value.filter((marker): marker is MarkerKey => typeof marker === "string" && marker in markerNames) : []);
+const markerList = (value: unknown): MarkerKey[] => (Array.isArray(value) ? value.filter((marker): marker is MarkerKey => typeof marker === "string" && marker in markerNamesInText) : []);
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function visibleMarkerScores(snapshot: LeaderboardSnapshot, preset: LeaderboardParticipant["privacyPreset"]): Partial<Record<MarkerKey, string>> | null {
   const markers = asTrace(snapshot.trace)?.markers;
   if (preset === "score_rank" || !markers || typeof markers !== "object" || Array.isArray(markers)) return null;
   const result: Partial<Record<MarkerKey, string>> = {};
-  for (const marker of Object.keys(markerNames) as MarkerKey[]) {
+  for (const marker of Object.keys(markerNamesInText) as MarkerKey[]) {
     const entry = (markers as Record<string, unknown>)[marker];
     if (entry && typeof entry === "object" && !Array.isArray(entry)) {
       const value = (entry as { currentScore?: unknown }).currentScore;
@@ -72,7 +72,7 @@ const reasonsOf = (trace: unknown): string[] => {
 
 /** Markers whose evidence has left its scoring window, from reasons like `hba1c:hba1c_evidence_expired`. */
 function expiredMarkers(reasons: string[]): MarkerKey[] {
-  return [...new Set(reasons.flatMap((reason) => reason.match(/^([a-z_0-9]+):\1_evidence_expired$/)?.[1] ?? []))].filter((marker): marker is MarkerKey => marker in markerNames);
+  return [...new Set(reasons.flatMap((reason) => reason.match(/^([a-z_0-9]+):\1_evidence_expired$/)?.[1] ?? []))].filter((marker): marker is MarkerKey => marker in markerNamesInText);
 }
 
 /** "HbA1c expired", naming only the marker, never its value; null when nothing expired. */
@@ -88,7 +88,7 @@ export function unrankedReason(trace: unknown): string {
   if (reasons.includes("health_data_consent_withdrawn")) return "Not sharing health data";
   const expired = expiredMarkers(reasons);
   const withExpired = (needs: string | null) => [needs, expiredNote(trace)].filter(Boolean).join(" · ");
-  const required = reasons.flatMap((reason) => reason.match(/^coverage:required_marker_missing:(.+)$/)?.[1] ?? []).filter((marker): marker is MarkerKey => marker in markerNames);
+  const required = reasons.flatMap((reason) => reason.match(/^coverage:required_marker_missing:(.+)$/)?.[1] ?? []).filter((marker): marker is MarkerKey => marker in markerNamesInText);
   if (required.length) {
     const needed = required.filter((marker) => !expired.includes(marker));
     return withExpired(needed.length ? `Needs ${joinNames(needed)}` : null);
@@ -103,7 +103,7 @@ export function unrankedReason(trace: unknown): string {
 }
 
 function joinNames(markers: MarkerKey[]): string {
-  const names = markers.map((marker) => markerNames[marker]);
+  const names = markers.map((marker) => markerNamesInText[marker]);
   return capitalise(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!);
 }
 

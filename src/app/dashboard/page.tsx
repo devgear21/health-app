@@ -9,7 +9,6 @@ import { weeklyStreak } from "@/domain/engagement/badges";
 import { awardsHeldBy } from "@/domain/engagement/category-awards";
 import { scoredMeasurementIds, verifiedMarkers } from "@/domain/evidence/verification";
 import { displayScore, lastUpdated, unrankedReason } from "@/domain/leaderboard/projection";
-import type { MarkerKey } from "@/domain/policies/config";
 import { latestConsentDecisions } from "@/domain/profiles/consent";
 import { onboardingStep } from "@/domain/profiles/scoring-attributes";
 import { auth } from "@/server/auth/auth";
@@ -29,9 +28,8 @@ import { LineArt } from "@/ui/line-art";
 import { markerStyle } from "@/ui/marker-style";
 import { PinHero } from "@/ui/pin-hero";
 import { SeasonStarting } from "@/ui/season-start";
+import { markerLabels, markerOrder } from "@/domain/policies/markers";
 
-const markerKeys:MarkerKey[]=["vo2","waist_height","hba1c","resting_heart_rate","body_fat","sleep"];
-const markerLabels:Record<MarkerKey,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",resting_heart_rate:"Resting heart rate",body_fat:"Body fat",sleep:"Sleep"};
 
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 function strings(value:unknown):string[]{return Array.isArray(value)?value.filter((item):item is string=>typeof item==="string"):[];}
@@ -61,7 +59,7 @@ export default async function DashboardPage(){
   const previousSnapshot=previousPublication?await db.select({overallRank:scoreSnapshots.overallRank}).from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,previousPublication.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]):undefined;
   const verified=verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified;
   const rules=record(published.rules);const healthShare=typeof rules.healthShare==="string"?rules.healthShare:"70";const improvementShare=typeof rules.improvementShare==="string"?rules.improvementShare:"30";
-  const activeMarkers=markerKeys.filter(marker=>strings(rules.activeMarkers).includes(marker));
+  const activeMarkers=markerOrder.filter(marker=>strings(rules.activeMarkers).includes(marker));
   const rows=buildHomeMarkers({trace:snapshot.trace,activeMarkers,healthShare,improvementShare});
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:safeZone(scope.timeZone),year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
   const expiring=expiringSoon({trace:snapshot.trace,today,activeMarkers});

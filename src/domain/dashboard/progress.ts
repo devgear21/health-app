@@ -2,6 +2,7 @@ import { formatReading, readingChange, units } from "@/domain/dashboard/home";
 import { countsTowardScore } from "@/domain/evidence/review-policy";
 import type { MarkerKey } from "@/domain/policies/config";
 import { canonical, Decimal } from "@/domain/scoring/decimal";
+import { sourceMarkers } from "@/domain/policies/markers";
 
 /** One marker's progress through the season, as on the Progress screen (brief §16). */
 export type ProgressBlock = {
@@ -61,7 +62,6 @@ export function peerGraphReadings<T extends GraphReading>(readings: readonly T[]
   return readings.filter((reading) => scored.has(reading.id) || day(reading.capturedAt) >= input.seasonStartsOn.slice(0, 10));
 }
 
-const sourceMarkers: Record<MarkerKey, string> = { vo2: "vo2_max", waist_height: "waist_circumference", hba1c: "hba1c", resting_heart_rate: "resting_heart_rate", body_fat: "body_fat", sleep: "sleep" };
 /** Graphs plot the reading as recorded, so waist is shown in centimetres rather than as a ratio. */
 const graphUnits: Record<MarkerKey, string> = { ...units, waist_height: "cm" };
 

@@ -1,6 +1,7 @@
 import type { MarkerKey } from "@/domain/policies/config";
 import { Decimal } from "@/domain/scoring/decimal";
 import type { ParticipantScoreTrace } from "@/domain/scoring/engine";
+import { markerLabels } from "@/domain/policies/markers";
 
 export type BadgePolicy = { version:string; verifiedCompletion:boolean; healthyMaintenance:boolean; personalBest:boolean; markerAchievementThreshold:string; weeklyStreak?:boolean };
 export type BadgeAward = { badgeKey:"verified_completion"|"healthy_maintenance"|"personal_best"|"marker_achievement"|"weekly_streak"; marker:MarkerKey|"overall"; title:string; explanation:string; criteriaVersion:string };
@@ -15,8 +16,8 @@ export function deriveBadgeAwards(input:{trace:ParticipantScoreTrace;policy:Badg
   const threshold=new Decimal(policy.markerAchievementThreshold);
   for(const marker of Object.keys(trace.markers).sort() as MarkerKey[]){
     const markerTrace=trace.markers[marker];if(!markerTrace)continue;
-    if(policy.healthyMaintenance&&markerTrace.maintenanceEligible)awards.push({badgeKey:"healthy_maintenance",marker,title:`${label(marker)} maintenance`,explanation:"Stayed in the healthy range from the start of the season to the end.",criteriaVersion:policy.version});
-    if(new Decimal(markerTrace.currentScore).gte(threshold))awards.push({badgeKey:"marker_achievement",marker,title:`${label(marker)} achievement`,explanation:`Scored ${policy.markerAchievementThreshold} or more on this marker.`,criteriaVersion:policy.version});
+    if(policy.healthyMaintenance&&markerTrace.maintenanceEligible)awards.push({badgeKey:"healthy_maintenance",marker,title:`${markerLabels[marker]} maintenance`,explanation:"Stayed in the healthy range from the start of the season to the end.",criteriaVersion:policy.version});
+    if(new Decimal(markerTrace.currentScore).gte(threshold))awards.push({badgeKey:"marker_achievement",marker,title:`${markerLabels[marker]} achievement`,explanation:`Scored ${policy.markerAchievementThreshold} or more on this marker.`,criteriaVersion:policy.version});
   }
   return awards;
 }
@@ -45,4 +46,3 @@ function weekIndex(instant:string,timeZone:string):number{
   return Math.floor((epochDay+3)/7);
 }
 
-function label(marker:MarkerKey):string{return ({vo2:"VO₂",waist_height:"Waist-to-height",hba1c:"HbA1c",resting_heart_rate:"Resting heart rate",body_fat:"Body fat",sleep:"Sleep"})[marker];}
