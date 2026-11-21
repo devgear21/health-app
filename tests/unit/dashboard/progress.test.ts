@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildProgressBlocks, percentChange } from "@/domain/dashboard/progress";
+import { buildMarkerGraphs, buildProgressBlocks, type GraphRange, percentChange } from "@/domain/dashboard/progress";
 
 const trace = {
   status: "eligible",
@@ -42,5 +42,44 @@ describe("percentage change", () => {
     expect(percentChange("22.4", "22.4")).toBe("0%");
     expect(percentChange("0", "5")).toBeNull();
     expect(percentChange(null, "5")).toBeNull();
+  });
+});
+
+describe("marker graphs", () => {
+  const now = new Date("2026-06-30T12:00:00Z");
+  const reading = (id: string, marker: string, day: string, value: string, supersedesId: string | null = null) =>
+    ({ id, marker, capturedAt: new Date(`${day}T08:00:00Z`), normalizedPayload: { value }, supersedesId });
+  const graphTrace = {
+    markers: { hba1c: { baselineSelectedIds: ["h1"], currentSelectedIds: ["h3"], baselineScore: "70", currentScore: "75" } },
+    evidence: { baseline: { hba1c: { reading: "5.9" } }, current: { hba1c: { reading: "5.6" } } },
+  };
+  const readings = [
+    reading("h1", "hba1c", "2026-03-01", "5.9"),
+    reading("h2", "hba1c", "2026-05-01", "5.8"),
+    reading("h2b", "hba1c", "2026-05-01", "5.7", "h2"),
+    reading("h3", "hba1c", "2026-06-20", "5.6"),
+    reading("w1", "body_weight", "2026-06-20", "80"),
+  ];
+
+  it("plots counted readings apart from ones that no longer count, and leaves superseded readings out", () => {
+    const [graph] = buildMarkerGraphs({ readings, trace: graphTrace, activeMarkers: ["hba1c"], range: "all", now });
+    expect(graph.marker).toBe("hba1c");
+    expect(graph.points).toEqual([
+      { id: "h1", date: "2026-03-01", value: 5.9, counted: false },
+      { id: "h2b", date: "2026-05-01", value: 5.7, counted: false },
+      { id: "h3", date: "2026-06-20", value: 5.6, counted: true },
+    ]);
+    expect(graph.baseline).toBe(5.9);
+    expect(graph.from).toBe("2026-03-01");
+    expect(graph.to).toBe("2026-06-30");
+  });
+
+  it("keeps only readings inside the selected range", () => {
+    const ids = (range: GraphRange) => buildMarkerGraphs({ readings, trace: graphTrace, activeMarkers: ["hba1c"], range, now })[0];
+    expect(ids("30d").points.map((point) => point.id)).toEqual(["h3"]);
+    expect(ids("30d").from).toBe("2026-05-31");
+    expect(ids("90d").points.map((point) => point.id)).toEqual(["h2b", "h3"]);
+    expect(ids("6m").from).toBe("2025-12-30");
+    expect(ids("12m").from).toBe("2025-06-30");
   });
 });
