@@ -1,3 +1,5 @@
+import { addDays, localDate } from "@/domain/dates";
+
 /**
  * "What's due": the single decision point for the daily update. Given the active seasons, what is already queued and the
  * current time, it says which scheduled work to carry out. It is pure; the daily trigger in the background worker acts on it.
@@ -75,15 +77,6 @@ export function expiryNoticeKey(participantId: string, marker: string, expiresOn
 
 export function scheduledRunKey(seasonId: string, kind: ScheduledRunKind, dueOn: string): string {
   return `scheduled-calculation:${seasonId}:${kind}:${dueOn}`;
-}
-
-function addDays(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
-/** The calendar date (YYYY-MM-DD) of an instant in a time zone. */
-function localDate(instant: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
 }
 
 /** The instant at which the wall clock in a time zone shows the given date and hour. */

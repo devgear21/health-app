@@ -10,6 +10,7 @@ import { canonical, Decimal } from "@/domain/scoring/decimal";
 import { scoreParticipant, type MarkerEvidence, type ParticipantScoreTrace } from "@/domain/scoring/engine";
 import { scoreBodyFat, scoreHba1c, scoreRestingHeartRate, scoreVo2, scoreWaistHeight, type ScoreResult } from "@/domain/scoring/markers";
 import { sourceMarkers } from "@/domain/policies/markers";
+import { addDays, DAY_MS } from "@/domain/dates";
 
 export type CalculationMeasurement = {
   id: string;
@@ -87,8 +88,6 @@ function localDate(measurement: CalculationMeasurement): string {
   }
 }
 
-const DAY_MS = 86_400_000;
-const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 const utcDay = (instant: string) => new Date(Date.parse(instant)).toISOString().slice(0, 10);
 const endOf = (asOf: string) => `${addDays(asOf, 1)}T00:00:00Z`;
 

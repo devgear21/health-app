@@ -2,13 +2,13 @@ import { restingHeartRateSummaryMethods, vo2SingleTestMethods } from "@/domain/e
 import type { MarkerKey } from "@/domain/policies/config";
 import type { EvidenceRules } from "@/domain/policies/evidence-rules";
 import { sourceMarkers } from "@/domain/policies/markers";
+import { DAY_MS } from "@/domain/dates";
 
 /** A participant's counting reading (not superseded, not rejected), as stored: source marker name, method and capture time. */
 export type ChecklistReading = { marker: string; method: string; capturedAt: string };
 /** One line of the "Season starting" checklist: whether the marker has enough for a baseline, and if not what it still needs. */
 export type ChecklistItem = { marker: MarkerKey; done: boolean; needs: string | null };
 
-const DAY_MS = 86_400_000;
 
 /** Before the baseline window closes there are no live standings; participants see the "Season starting" checklist instead. */
 export function seasonStarting(input: { baselineEndsOn: string; today: string }): boolean {

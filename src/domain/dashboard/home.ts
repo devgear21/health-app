@@ -1,5 +1,6 @@
 import type { MarkerKey } from "@/domain/policies/config";
 import { canonical, Decimal } from "@/domain/scoring/decimal";
+import { addDays } from "@/domain/dates";
 
 /** One marker on the home screen. Everything is display-ready except the score and contribution, which stay exact. */
 export type HomeMarkerRow = {
@@ -63,7 +64,6 @@ export function buildHomeMarkers(input: { trace: unknown; activeMarkers: MarkerK
 
 export type ExpiringMarker = { marker: MarkerKey; expiresOn: string };
 
-const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** Counted markers whose evidence stops counting within the next `days` days (from today, inclusive), soonest first. */
 export function expiringSoon(input: { trace: unknown; today: string; activeMarkers: MarkerKey[]; days?: number }): ExpiringMarker[] {

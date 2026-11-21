@@ -2,6 +2,7 @@ import type { MarkerKey } from "@/domain/policies/config";
 import { Decimal } from "@/domain/scoring/decimal";
 import type { ParticipantScoreTrace } from "@/domain/scoring/engine";
 import { markerLabels } from "@/domain/policies/markers";
+import { DAY_MS, localDate } from "@/domain/dates";
 
 export type BadgePolicy = { version:string; verifiedCompletion:boolean; healthyMaintenance:boolean; personalBest:boolean; markerAchievementThreshold:string; weeklyStreak?:boolean };
 export type BadgeAward = { badgeKey:"verified_completion"|"healthy_maintenance"|"personal_best"|"marker_achievement"|"weekly_streak"; marker:MarkerKey|"overall"; title:string; explanation:string; criteriaVersion:string };
@@ -40,8 +41,7 @@ export function weeklyStreak(input:{submittedAt:string[];timeZone:string;asOf:st
 }
 
 function weekIndex(instant:string,timeZone:string):number{
-  const localDay=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(instant));
-  const epochDay=Math.floor(Date.parse(`${localDay}T00:00:00Z`)/86_400_000);
+  const epochDay=Math.floor(Date.parse(`${localDate(new Date(instant),timeZone)}T00:00:00Z`)/DAY_MS);
   // 1970-01-01 was a Thursday; shifting by 3 makes weeks start on Monday.
   return Math.floor((epochDay+3)/7);
 }
