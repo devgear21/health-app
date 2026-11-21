@@ -23,6 +23,93 @@ export function percentChange(baseline: string | null, current: string | null): 
   return change.isZero() ? "0%" : `${change.isPositive() ? "+" : "−"}${change.abs().toString()}%`;
 }
 
+/** The graph ranges the brief lists: 30 days, 90 days, 6 months, 12 months and all time. */
+export const graphRanges = ["30d", "90d", "6m", "12m", "all"] as const;
+export type GraphRange = (typeof graphRanges)[number];
+export const graphRangeLabels: Record<GraphRange, string> = { "30d": "30 days", "90d": "90 days", "6m": "6 months", "12m": "12 months", all: "All time" };
+
+export function parseGraphRange(value: unknown): GraphRange {
+  return graphRanges.includes(value as GraphRange) ? (value as GraphRange) : "90d";
+}
+
+/** One reading on a marker graph. `counted` is false for readings that no longer count (expired or outside the scoring window). */
+export type GraphPoint = { id: string; date: string; value: number; counted: boolean };
+export type MarkerGraph = { marker: MarkerKey; unit: string; from: string; to: string; points: GraphPoint[]; baseline: number | null };
+export type ScorePoint = { date: string; score: number };
+export type ScoreGraph = { from: string; to: string; points: ScorePoint[] };
+
+/** A stored measurement as the graphs read it. */
+export type GraphReading = { id: string; marker: string; capturedAt: Date; normalizedPayload: unknown; supersedesId: string | null };
+
+const sourceMarkers: Record<MarkerKey, string> = { vo2: "vo2_max", waist_height: "waist_circumference", hba1c: "hba1c", resting_heart_rate: "resting_heart_rate", body_fat: "body_fat", sleep: "sleep" };
+/** Graphs plot the reading as recorded, so waist is shown in centimetres rather than as a ratio. */
+const graphUnits: Record<MarkerKey, string> = { ...units, waist_height: "cm" };
+
+const day = (date: Date): string => date.toISOString().slice(0, 10);
+
+function rangeStart(range: GraphRange, now: Date): Date | null {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  if (range === "all") return null;
+  if (range === "30d") start.setUTCDate(start.getUTCDate() - 30);
+  else if (range === "90d") start.setUTCDate(start.getUTCDate() - 90);
+  else start.setUTCMonth(start.getUTCMonth() - (range === "6m" ? 6 : 12));
+  return start;
+}
+
+function readingValue(payload: unknown): number | null {
+  const row = record(payload);
+  const value = text(row.value) ?? text(row.durationHours);
+  if (value === null) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function window(range: GraphRange, now: Date, dates: string[]): { from: string; to: string; start: string | null } {
+  const start = rangeStart(range, now);
+  const to = day(now);
+  if (start) return { from: day(start), to, start: day(start) };
+  return { from: dates.length ? dates.reduce((a, b) => (a < b ? a : b)) : to, to, start: null };
+}
+
+/**
+ * Per active marker, the participant's readings over the selected range, the counted ones marked apart from those that
+ * no longer count, with superseded readings left out, and the baseline value as a line in the readings' own units.
+ */
+export function buildMarkerGraphs(input: { readings: GraphReading[]; trace: unknown; activeMarkers: MarkerKey[]; range: GraphRange; now: Date }): MarkerGraph[] {
+  const trace = record(input.trace);
+  const markers = record(trace.markers);
+  const superseded = new Set(input.readings.flatMap((reading) => (reading.supersedesId ? [reading.supersedesId] : [])));
+  const live = input.readings.filter((reading) => !superseded.has(reading.id));
+  return input.activeMarkers.map((marker) => {
+    const scored = record(markers[marker]);
+    const ids = (value: unknown) => new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []);
+    const counted = ids(scored.currentSelectedIds);
+    const baselineIds = ids(scored.baselineSelectedIds);
+    const all = live
+      .filter((reading) => reading.marker === sourceMarkers[marker])
+      .flatMap((reading) => { const value = readingValue(reading.normalizedPayload); return value === null ? [] : [{ reading, value }]; });
+    const baselineValues = all.filter(({ reading }) => baselineIds.has(reading.id)).map(({ value }) => value);
+    const baseline = baselineValues.length ? baselineValues.reduce((sum, value) => sum + value, 0) / baselineValues.length : null;
+    const range = window(input.range, input.now, all.map(({ reading }) => day(reading.capturedAt)));
+    const points = all
+      .filter(({ reading }) => range.start === null || day(reading.capturedAt) >= range.start)
+      .sort((a, b) => a.reading.capturedAt.getTime() - b.reading.capturedAt.getTime())
+      .map(({ reading, value }) => ({ id: reading.id, date: day(reading.capturedAt), value, counted: counted.has(reading.id) }));
+    return { marker, unit: graphUnits[marker], from: range.from, to: range.to, points, baseline };
+  });
+}
+
+/** The participant's overall score from each published update in the range, oldest first. Updates where they had no score are skipped. */
+export function buildScoreGraph(input: { updates: Array<{ publishedAt: Date; overallScore: string | null }>; range: GraphRange; now: Date }): ScoreGraph {
+  const scored = input.updates.flatMap((update) => (update.overallScore === null ? [] : [{ date: day(update.publishedAt), at: update.publishedAt.getTime(), score: Number(update.overallScore) }]));
+  const range = window(input.range, input.now, scored.map((update) => update.date));
+  const points = scored
+    .filter((update) => range.start === null || update.date >= range.start)
+    .sort((a, b) => a.at - b.at)
+    .map(({ date, score }) => ({ date, score }));
+  return { from: range.from, to: range.to, points };
+}
+
 export function buildProgressBlocks(input: { trace: unknown; activeMarkers: MarkerKey[] }): ProgressBlock[] {
   const trace = record(input.trace);
   const markers = record(trace.markers);
