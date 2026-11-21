@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { calculateParticipant, type CalculationMeasurement } from "@/domain/calculation/participant";
 import type { MarkerKey, ScoringConfig } from "@/domain/policies/config";
+import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 import { scoreParticipant, type MarkerEvidence } from "@/domain/scoring/engine";
 
 // Worked example from req-docs/Scoring_Methods_Comparison.pdf (18 November 2026), Method 1: Tom, a 58-year-old man.
 const tom = { profileVersion: "profile-v1", ageBand: "50-59", referenceCategory: "Male" as const, verifiedHeightCm: "175", heightVersion: "height-v1", referenceVersion: "ref-v1" };
-const evidencePolicy = { sleepMode: "duration-only" as const, waistMaximumDifferenceCm: "1", bodyFatMinimumCount: 3, hba1cTimingToleranceDays: 2 };
-const windows = { baselineWindow: { start: "2027-01-01T00:00:00Z", endExclusive: "2027-01-15T00:00:00Z" }, currentWindow: { start: "2027-03-01T00:00:00Z", endExclusive: "2027-03-15T00:00:00Z" } };
+const evidencePolicy = { sleepMode: "duration-only" as const };
+const windows = { evidenceRules: defaultEvidenceRules(), baselineWindow: { start: "2027-01-01T00:00:00Z", endExclusive: "2027-01-15T00:00:00Z" }, asOf: "2027-03-14" };
 const noWeights: Record<MarkerKey, string> = { vo2: "0", waist_height: "0", hba1c: "0", resting_heart_rate: "0", body_fat: "0", sleep: "0" };
 
 function only(marker: MarkerKey): ScoringConfig {
