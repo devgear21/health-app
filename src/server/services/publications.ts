@@ -14,7 +14,7 @@ import { user } from "@/server/db/auth-schema";
 import { publicationNotification } from "@/server/notifications/publication";
 import { publicationEmail, scheduledPublishingPaused } from "@/domain/scheduling/standings";
 import type { ScheduledRunKind } from "@/domain/scheduling/whats-due";
-import { DAILY_UPDATE_SERVICE } from "./request-calculation";
+import { DAILY_UPDATE_SERVICE, type Initiator } from "./initiator";
 
 export class PublicationError extends Error {
   constructor(readonly code: "not_found" | "run_not_completed" | "run_season_mismatch" | "snapshot_set_incomplete" | "already_published" | "not_current" | "official_publication_disabled" | "scheduled_publishing_paused") {
@@ -29,7 +29,6 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-type Publisher = { actorId: string } | { serviceIdentity: string };
 
 export async function publishCalculation(actorId: string, rawInput: z.input<typeof publishCalculationInput>, now = new Date()) {
   const input = publishCalculationInput.parse(rawInput);
@@ -63,7 +62,7 @@ export async function publishScheduledRun(runId: string, now = new Date()): Prom
   }
 }
 
-async function publishRun(input: { groupId: string; seasonId: string; runId: string; reason: string; correlationId: string; publisher: Publisher }, now: Date) {
+async function publishRun(input: { groupId: string; seasonId: string; runId: string; reason: string; correlationId: string; publisher: Initiator }, now: Date) {
   const publishedBy = "actorId" in input.publisher ? { publishedBy: input.publisher.actorId } : { publishedByService: input.publisher.serviceIdentity };
   return db.transaction(async (tx) => {
     const [season] = await tx.select().from(seasons).where(and(eq(seasons.id, input.seasonId), eq(seasons.groupId, input.groupId))).for("update").limit(1);
