@@ -73,7 +73,7 @@ describe("resting heart rate evidence", () => {
   });
 
   it("stays provisional with fewer than three different mornings of manual readings", () => {
-    expect(score([manual("m1", "2027-03-02", "70"), manual("m2", "2027-03-02", "71"), manual("m3", "2027-03-03", "74")])).toMatchObject({ eligibility: "provisional", reasons: ["resting_heart_rate_minimum_three_mornings"] });
+    expect(score([manual("m1", "2027-03-02", "70"), manual("m2", "2027-03-02", "71"), manual("m3", "2027-03-03", "74")])).toMatchObject({ eligibility: "provisional", reasons: ["resting_heart_rate_minimum_mornings"] });
   });
 
   it("uses the latest wearable 30-day figure over manual readings", () => {
