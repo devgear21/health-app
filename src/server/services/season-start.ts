@@ -7,6 +7,7 @@ import { baselineChecklist, seasonStarting, type SeasonStart } from "@/domain/da
 import { countsTowardScore } from "@/domain/evidence/review-policy";
 import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 import { db } from "@/server/db";
+import { latestReviewDecision, superseded } from "@/server/db/measurement-status";
 import { scoringConfigs, seasons } from "@/server/db/schema";
 import { markerOrder } from "@/domain/policies/markers";
 import { addDays } from "@/domain/dates";
@@ -28,13 +29,9 @@ export async function seasonStartFor(groupId: string, participantId: string | nu
   const parsed = scoringRulesInput.safeParse(season.rules);
   const activeMarkers = parsed.success ? markerOrder.filter((marker) => parsed.data.activeMarkers.includes(marker)) : [...markerOrder];
   const readings = await db.execute<{ marker: string; method: string; captured_at: string | Date; decision: string | null; intake_flags: unknown }>(sql`
-    select m.marker, m.method, m.captured_at, m.intake_flags, review.decision
+    select m.marker, m.method, m.captured_at, m.intake_flags, ${latestReviewDecision(sql`m.id`)} decision
     from measurements m
-    left join lateral (
-      select er.decision from evidence_reviews er where er.measurement_id = m.id order by er.created_at desc, er.id desc limit 1
-    ) review on true
-    where m.participant_id = ${participantId}::uuid
-      and not exists (select 1 from measurements successor where successor.supersedes_id = m.id)
+    where m.participant_id = ${participantId}::uuid and not ${superseded(sql`m.id`)}
   `);
   const counting = readings.rows
     .filter((row) => countsTowardScore({ latestDecision: row.decision, flags: Array.isArray(row.intake_flags) ? row.intake_flags.map(String) : [] }))
