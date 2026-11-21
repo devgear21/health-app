@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMarkerGraphs, buildProgressBlocks, type GraphRange, percentChange } from "@/domain/dashboard/progress";
+import { buildMarkerGraphs, buildProgressBlocks, buildScoreGraph, type GraphRange, percentChange } from "@/domain/dashboard/progress";
 
 const trace = {
   status: "eligible",
@@ -81,5 +81,26 @@ describe("marker graphs", () => {
     expect(ids("90d").points.map((point) => point.id)).toEqual(["h2b", "h3"]);
     expect(ids("6m").from).toBe("2025-12-30");
     expect(ids("12m").from).toBe("2025-06-30");
+  });
+
+  it("averages the baseline readings and gives a marker with no readings an empty graph", () => {
+    const waist = [reading("a", "waist_circumference", "2026-06-01", "90"), reading("b", "waist_circumference", "2026-06-02", "91")];
+    const [graph, empty] = buildMarkerGraphs({
+      readings: waist, trace: { markers: { waist_height: { baselineSelectedIds: ["a", "b"], currentSelectedIds: ["a", "b"] } } },
+      activeMarkers: ["waist_height", "sleep"], range: "30d", now,
+    });
+    expect(graph).toMatchObject({ unit: "cm", baseline: 90.5 });
+    expect(empty).toEqual({ marker: "sleep", unit: "h", from: "2026-05-31", to: "2026-06-30", points: [], baseline: null });
+  });
+});
+
+describe("overall score graph", () => {
+  const now = new Date("2026-06-30T12:00:00Z");
+  const update = (day: string, overallScore: string | null) => ({ publishedAt: new Date(`${day}T02:00:00Z`), overallScore });
+
+  it("plots the overall score from each update in the range, oldest first, skipping updates where the participant was unranked", () => {
+    const graph = buildScoreGraph({ updates: [update("2026-06-29", "71.25"), update("2026-06-10", null), update("2026-06-01", "68.5"), update("2026-04-01", "60")], range: "30d", now });
+    expect(graph).toEqual({ from: "2026-05-31", to: "2026-06-30", points: [{ date: "2026-06-01", score: 68.5 }, { date: "2026-06-29", score: 71.25 }] });
+    expect(buildScoreGraph({ updates: [update("2026-04-01", "60")], range: "all", now }).from).toBe("2026-04-01");
   });
 });
