@@ -176,7 +176,8 @@ function expiryDate(marker: MarkerKey, known: CalculationMeasurement[], asOf: st
   return exits.find((day) => !qualifies(evaluateMarker(marker, known, endOf(day), input)));
 }
 
-function evaluateCurrent(marker: MarkerKey, input: ParticipantCalculationInput): Reduced {
+/** The marker evaluated over its Scoring Window as of `input.asOf`, with when it expires (or expired). */
+function evaluateScoringWindow(marker: MarkerKey, input: ParticipantCalculationInput): Reduced {
   const endExclusive = endOf(input.asOf);
   const known = input.measurements.filter((measurement) => Date.parse(measurement.capturedAt) < Date.parse(endExclusive));
   const result = evaluateMarker(marker, known, endExclusive, input);
@@ -202,7 +203,7 @@ export function calculateParticipant(input: ParticipantCalculationInput): Partic
   for (const marker of input.config.activeMarkers) {
     // Baseline evidence deliberately ignores baselineWindow.start: a pre-season reading (e.g. a slow test) counts as baseline (spec story 9).
     const baselineValue = evaluateMarker(marker, input.measurements, input.baselineWindow.endExclusive, input);
-    const currentValue = evaluateCurrent(marker, input);
+    const currentValue = evaluateScoringWindow(marker, input);
     const comparability = classifyComparability({ normalizedUnit: marker, method: baselineValue.signature, profileVersion: input.profile?.profileVersion ?? "", referenceVersion: input.referenceVersion }, { normalizedUnit: marker, method: currentValue.signature, profileVersion: input.profile?.profileVersion ?? "", referenceVersion: input.referenceVersion });
     currentValue.comparable = comparability.comparable;
     if (!comparability.comparable) currentValue.reasons.push(...comparability.reasons);
