@@ -110,9 +110,9 @@ test.beforeAll(async () => {
   await pool.query(
     `insert into seasons
       (id, group_id, name, mode, starts_on, ends_on, baseline_starts_on, baseline_ends_on,
-       endpoint_starts_on, endpoint_ends_on, state, config_id, activated_at, ended_at)
+       state, config_id, activated_at, ended_at)
      values ($1, $2, 'Browser Season', 'simulation', '2026-01-01', '2026-03-31', '2026-01-01',
-       '2026-01-14', '2026-03-18', '2026-03-31', 'ended', $3, now(), now())`,
+       '2026-01-14', 'ended', $3, now(), now())`,
     [fixture.seasonId, fixture.groupId, fixture.configId],
   );
   await pool.query(

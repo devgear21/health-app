@@ -111,8 +111,7 @@ export async function runSimulationSeason(population: SeededPopulation, rules: R
   await freezeScoringConfig(adminId, { groupId, configId: config.id, effectiveFrom: new Date("2026-12-15T00:00:00Z"), reason: "Freeze for simulation run testing", correlationId: randomUUID() }, new Date("2026-12-15T00:00:00Z"));
   const season = await createSeason(adminId, {
     groupId, configId: config.id, name: `Simulation ${version} #${seasonCounter}`, startsOn: SEASON.startsOn, endsOn: SEASON.endsOn,
-    baselineStartsOn: SEASON.baseline.startsOn, baselineEndsOn: SEASON.baseline.endsOn,
-    endpointStartsOn: SEASON.endpoint.startsOn, endpointEndsOn: SEASON.endpoint.endsOn, correlationId: randomUUID(),
+    baselineStartsOn: SEASON.baseline.startsOn, baselineEndsOn: SEASON.baseline.endsOn, correlationId: randomUUID(),
   });
   await activateSeason(adminId, { groupId, seasonId: season.id, reason: "Start simulation", correlationId: randomUUID() }, new Date("2027-01-01T00:00:00Z"));
   const run = await requestSeasonCalculation(adminId, { groupId, seasonId: season.id, cutoffAt: new Date(SEASON.cutoffAt), correlationId: randomUUID() }, new Date("2027-04-01T00:00:00Z"));
