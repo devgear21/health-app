@@ -114,7 +114,7 @@ describe("rolling scoring windows", () => {
   it("does not call never-qualifying evidence expired", () => {
     const tooFew = [vo2("c1", "2027-02-10", "44"), vo2("c2", "2027-02-11", "44")];
     expect(run([...baselineVo2, ...tooFew], "2027-03-01").current.vo2?.reasons).toEqual(expect.arrayContaining(["vo2_evidence_missing"]));
-    expect(run([...baselineVo2, ...tooFew], "2027-02-12").current.vo2?.reasons).toEqual(expect.arrayContaining(["vo2_minimum_three_readings"]));
+    expect(run([...baselineVo2, ...tooFew], "2027-02-12").current.vo2?.reasons).toEqual(expect.arrayContaining(["vo2_minimum_readings"]));
   });
 
   it("needs three wearable VO₂ readings inside the 14-day window and expires when the oldest leaves", () => {

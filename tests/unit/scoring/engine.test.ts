@@ -25,10 +25,10 @@ describe("SCR-03 through SCR-10 participant engine", () => {
   it("returns null totals and reasons when required evidence is missing instead of zero or personal reweighting", () => {
     const baseline = Object.fromEntries(config.activeMarkers.map((marker) => [marker, evidence("50", [`b-${marker}`])])) as never;
     const current = Object.fromEntries(config.activeMarkers.map((marker) => [marker, evidence("60", [`c-${marker}`])])) as Partial<Record<MarkerKey, MarkerEvidence>>;
-    current.sleep = { selectedIds: [], score: null, eligibility: "provisional", comparable: false, maintenanceEligible: false, reasons: ["sleep_minimum_ten_complete_days"] };
+    current.sleep = { selectedIds: [], score: null, eligibility: "provisional", comparable: false, maintenanceEligible: false, reasons: ["sleep_minimum_complete_days"] };
     const result = scoreParticipant({ config, baseline, current });
     expect(result).toMatchObject({ status: "provisional", healthScore: null, improvementScore: null, overallScore: null });
-    expect(result.reasons).toContain("sleep:sleep_minimum_ten_complete_days");
+    expect(result.reasons).toContain("sleep:sleep_minimum_complete_days");
   });
 
   describe("5-of-6 coverage", () => {
