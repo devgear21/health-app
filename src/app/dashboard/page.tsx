@@ -45,18 +45,19 @@ export default async function DashboardPage(){
   if(scope){const [events,profiles]=await Promise.all([db.select({purpose:consentEvents.purpose,decision:consentEvents.decision,occurredAt:consentEvents.occurredAt}).from(consentEvents).where(eq(consentEvents.participantId,scope.participantId)),db.select({id:scoringProfiles.id}).from(scoringProfiles).where(eq(scoringProfiles.participantId,scope.participantId)).limit(1)]);if(onboardingStep({decisions:latestConsentDecisions(events),hasScoringProfile:profiles.length>0})!=="complete")redirect("/welcome");}
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
   const now=new Date();
-  const notices=<ExpiryNotices notices={await openNotices(scope.participantId)}/>;
-  const streak=weeklyStreak({submittedAt:await streakSubmissionTimes(scope.participantId),timeZone:scope.timeZone,asOf:now.toISOString()});
-  const published=await currentStandings(scope.groupId);
+  const [openNoticeList,submittedAt,published]=await Promise.all([openNotices(scope.participantId),streakSubmissionTimes(scope.participantId),currentStandings(scope.groupId)]);
+  const notices=<ExpiryNotices notices={openNoticeList}/>;
+  const streak=weeklyStreak({submittedAt,timeZone:scope.timeZone,asOf:now.toISOString()});
   if(!published){const start=await seasonStartFor(scope.groupId,scope.participantId,now);return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<header className="page-header"><h1>{start?`Hello, ${scope.alias}`:"No score yet"}</h1><p className="meta">{scope.groupName}</p></header>{start?<SeasonStarting start={start}/>:<p className="lede">Keep adding readings. Your score appears here after the first update.</p>}<p className="home-note">{streakText(streak)}</p><div className="actions"><Link className="button primary" href="/measurements/new">Add a reading</Link><Link className="button ghost" href="/history">Your readings</Link></div></main></>;}
   const updates=published.history;
-  const [snapshot,awards]=await Promise.all([
+  const previousPublication=published.previous;
+  const [snapshot,awards,previousSnapshot,categoryAwards]=await Promise.all([
     db.select().from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,published.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]),
     db.select({id:badgeAwards.id,title:badgeAwards.title,explanation:badgeAwards.explanation}).from(badgeAwards).where(and(eq(badgeAwards.runId,published.runId),eq(badgeAwards.participantId,scope.participantId))).orderBy(badgeAwards.badgeKey,badgeAwards.marker),
+    previousPublication?db.select({overallRank:scoreSnapshots.overallRank}).from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,previousPublication.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]):undefined,
+    categoryAwardsForRun(published.runId,published.rules),
   ]);
   if(!snapshot)return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/><section className="panel empty-state"><h1>You are not in the latest update</h1><p>You joined after it was published. Your score appears after the next update.</p><Link className="button ghost" href="/leaderboard">See the leaderboard</Link></section></main></>;
-  const previousPublication=published.previous;
-  const previousSnapshot=previousPublication?await db.select({overallRank:scoreSnapshots.overallRank}).from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,previousPublication.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]):undefined;
   const verified=verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified;
   const rules=record(published.rules);const healthShare=typeof rules.healthShare==="string"?rules.healthShare:"70";const improvementShare=typeof rules.improvementShare==="string"?rules.improvementShare:"30";
   const activeMarkers=markerOrder.filter(marker=>strings(rules.activeMarkers).includes(marker));
@@ -64,7 +65,7 @@ export default async function DashboardPage(){
   const today=localDate(now,safeTimeZone(scope.timeZone));
   const expiring=expiringSoon({trace:snapshot.trace,today,activeMarkers});
   const next=improveNext({trace:snapshot.trace,healthShare});
-  const heldAwards=awardsHeldBy(await categoryAwardsForRun(published.runId,published.rules),scope.participantId);
+  const heldAwards=awardsHeldBy(categoryAwards,scope.participantId);
   const awardsFinal=published.final;
   const ranked=snapshot.overallRank!==null&&snapshot.overallScore!==null;
   const movement=ranked&&typeof previousSnapshot?.overallRank==="number"?previousSnapshot.overallRank-snapshot.overallRank!:null;
