@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeaderboardTable, comparisonPublication, displayScore, lastUpdated, standingsHistoryStates, unrankedReason, type LeaderboardSnapshot } from "@/domain/leaderboard/projection";
+import { buildLeaderboardTable, comparisonPublication, displayScore, lastUpdated, standingsHistory, unrankedReason, type LeaderboardSnapshot } from "@/domain/leaderboard/projection";
 
 const participants = [
   { id:"a", alias:"Alpha", privacyPreset:"score_rank" as const },
@@ -124,7 +124,16 @@ describe("movement this week",()=>{
 });
 
 describe("standings history",()=>{
-  it("holds published and superseded publications but not withdrawn ones",()=>{
-    expect(standingsHistoryStates).toEqual(["published","superseded"]);
+  const publication=(id:string,asOf:string,state:"published"|"superseded"|"unpublished",supersedesId:string|null=null)=>({id,asOf,state,supersedesId});
+  const ids=(publications:ReturnType<typeof publication>[])=>standingsHistory(publications).map(entry=>entry.id);
+
+  it("holds the current publication and each one a later day's update replaced",()=>{
+    expect(ids([publication("p1","2026-11-01","superseded"),publication("p2","2026-11-02","superseded","p1"),publication("p3","2026-11-03","published","p2")])).toEqual(["p1","p2","p3"]);
+  });
+  it("leaves out a publication replaced on the same as-of day, since an admin replaced it because it was wrong",()=>{
+    expect(ids([publication("p1","2026-11-01","superseded"),publication("p2","2026-11-02","superseded","p1"),publication("p3","2026-11-02","published","p2")])).toEqual(["p1","p3"]);
+  });
+  it("never holds a withdrawn publication",()=>{
+    expect(ids([publication("p1","2026-11-01","superseded"),publication("p2","2026-11-02","unpublished","p1")])).toEqual(["p1"]);
   });
 });
