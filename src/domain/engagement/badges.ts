@@ -25,11 +25,12 @@ export function deriveBadgeAwards(input:{trace:ParticipantScoreTrace;policy:Badg
 
 /** Consecutive Monday-to-Sunday weeks (in the participant's time zone) with at least one submitted measurement, counted back from the current week. The current, unfinished week adds to the streak when it has a submission and never breaks it. */
 /**
- * The submission times that count towards the weekly streak: every submitted reading except rejected and superseded
- * ones (a reading still waiting for review counts). The home screen and the calculation both use this definition.
+ * The submission times that count towards the weekly streak: every submitted reading except rejected ones (a reading
+ * still waiting for review counts). A corrected reading still counts in the week it was submitted, and its correction in
+ * its own week. The home screen and the calculation both use this definition.
  */
-export function streakSubmissions(measurements:ReadonlyArray<{submittedAt:string;reviewDecision:string|null;superseded:boolean}>):string[]{
-  return measurements.filter(measurement=>measurement.reviewDecision!=="rejected"&&!measurement.superseded).map(measurement=>measurement.submittedAt);
+export function streakSubmissions(measurements:ReadonlyArray<{submittedAt:string;reviewDecision:string|null}>):string[]{
+  return measurements.filter(measurement=>measurement.reviewDecision!=="rejected").map(measurement=>measurement.submittedAt);
 }
 
 export function weeklyStreak(input:{submittedAt:string[];timeZone:string;asOf:string}):number{
