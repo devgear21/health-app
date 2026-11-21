@@ -1,11 +1,10 @@
 import Link from "next/link";
 
 import { graphRangeLabels, graphRanges, type GraphRange, type MarkerGraph, type ScoreGraph } from "@/domain/dashboard/progress";
-import type { MarkerKey } from "@/domain/policies/config";
 
 import { markerStyle } from "./marker-style";
+import { markerLabels } from "@/domain/policies/markers";
 
-const markerLabels: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "Waist", hba1c: "HbA1c", resting_heart_rate: "Resting heart rate", body_fat: "Body fat", sleep: "Sleep" };
 
 const width = 320;
 const height = 140;

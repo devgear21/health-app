@@ -18,15 +18,15 @@ export type ScoringConfig = {
 };
 
 import { canonical, Decimal } from "@/domain/scoring/decimal";
+import { markerOrder } from "./markers";
 
-const allMarkers: MarkerKey[] = ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"];
 
 export function validateConfig(config: ScoringConfig): ScoringConfig {
   if (!config.version.trim()) throw new Error("configuration version is required");
   if (new Set(config.activeMarkers).size !== config.activeMarkers.length || config.activeMarkers.length === 0) throw new Error("active markers must be unique and non-empty");
   const weights = config.activeMarkers.map((marker) => new Decimal(config.weights[marker]));
   if (weights.some((weight) => weight.lt(0)) || Decimal.sum(...weights).minus(100).abs().gt("0.000000001")) throw new Error("active weights must total 100");
-  for (const marker of allMarkers) {
+  for (const marker of markerOrder) {
     if (!config.activeMarkers.includes(marker) && !new Decimal(config.weights[marker]).eq(0)) throw new Error("inactive marker weights must be zero");
   }
   if (!new Decimal(config.healthShare).plus(config.improvementShare).eq(100)) throw new Error("overall shares must total 100");

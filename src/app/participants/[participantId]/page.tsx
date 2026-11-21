@@ -21,9 +21,8 @@ import { AppBar } from "@/ui/app-bar";
 import { Icon } from "@/ui/icons";
 import { MarkerGraphs, RangeSelector, ScoreGraphCard } from "@/ui/line-graph";
 import { badgeAwards, memberships, participants, publications, scoreSnapshots, scoringConfigs, seasons } from "@/server/db/schema";
+import { markerLabels, markerOrder } from "@/domain/policies/markers";
 
-const markerKeys:MarkerKey[]=["vo2","waist_height","hba1c","resting_heart_rate","body_fat","sleep"];
-const markerLabels:Record<MarkerKey,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",resting_heart_rate:"Resting heart rate",body_fat:"Body fat",sleep:"Sleep"};
 
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 
@@ -48,14 +47,14 @@ export default async function ParticipantProfilePage(props:{params:Promise<{part
   const ranked=snapshot&&snapshot.overallScore!==null&&snapshot.healthScore!==null&&snapshot.improvementScore!==null&&snapshot.overallRank!==null&&snapshot.healthRank!==null&&snapshot.improvementRank!==null;
   const traceMarkers=record(record(snapshot?.trace).markers);
   const rules=record(published?.rules);
-  const activeMarkers=markerKeys.filter(marker=>Array.isArray(rules.activeMarkers)&&rules.activeMarkers.includes(marker));
+  const activeMarkers=markerOrder.filter(marker=>Array.isArray(rules.activeMarkers)&&rules.activeMarkers.includes(marker));
   const profile=projectPeerProfile({
     alias:person.alias,hasPhoto:Boolean(person.photoStorageKey),
     scores:ranked?{overall:snapshot.overallScore!,health:snapshot.healthScore!,improvement:snapshot.improvementScore!}:null,
     ranks:ranked?{overall:snapshot.overallRank!,health:snapshot.healthRank!,improvement:snapshot.improvementRank!}:null,
     movement:ranked&&typeof previous?.overallRank==="number"?previous.overallRank-snapshot.overallRank!:null,
     recognitions:[...(published?awardsHeldBy(await categoryAwardsForRun(published.runId,published.rules),person.id).map(award=>({title:award.title,marker:null})):[]),...awards.map(award=>({title:award.title,marker:award.marker==="overall"?null:award.marker as MarkerKey}))],
-    markerScores:Object.fromEntries(markerKeys.flatMap(marker=>{const score=record(traceMarkers[marker]).currentScore;return typeof score==="string"?[[marker,score]]:[];})),
+    markerScores:Object.fromEntries(markerOrder.flatMap(marker=>{const score=record(traceMarkers[marker]).currentScore;return typeof score==="string"?[[marker,score]]:[];})),
     progress:snapshot?buildProgressBlocks({trace:snapshot.trace,activeMarkers}):[],
     graphs:{markers:snapshot&&graphData&&published?buildMarkerGraphs({readings:peerGraphReadings(graphData.readings,{trace:snapshot.trace,seasonStartsOn:published.baselineStartsOn,healthDataWithdrawn:graphData.healthDataWithdrawn}),trace:snapshot.trace,activeMarkers,range,now}):[],score:buildScoreGraph({updates:graphData?.updates??[],range,now})},
   },person.privacyPreset);
