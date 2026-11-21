@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeaderboardTable, displayScore, unrankedReason, type LeaderboardSnapshot } from "@/domain/leaderboard/projection";
+import { buildLeaderboardTable, comparisonPublication, displayScore, unrankedReason, type LeaderboardSnapshot } from "@/domain/leaderboard/projection";
 
 const participants = [
   { id:"a", alias:"Alpha", privacyPreset:"score_rank" as const },
@@ -69,4 +69,40 @@ describe("plain unranked reasons",()=>{
   it("names the missing markers when a season needs them all",()=>expect(unrankedReason({missingMarkers:["hba1c","sleep"],reasons:["hba1c:current_missing","sleep:baseline_missing"]})).toBe("Needs HbA1c and sleep"));
   it("explains withdrawn health-data consent",()=>expect(unrankedReason({reasons:["health_data_consent_withdrawn"]})).toBe("Not sharing health data"));
   it("falls back to a neutral reason for older snapshots",()=>expect(unrankedReason(null)).toBe("Waiting on readings"));
+  it("says which required marker expired",()=>expect(unrankedReason({missingMarkers:["hba1c"],reasons:["hba1c:hba1c_evidence_expired","coverage:required_marker_missing:hba1c"]})).toBe("HbA1c expired"));
+  it("names expired markers alongside markers still needed",()=>expect(unrankedReason({missingMarkers:["vo2","hba1c"],reasons:["vo2:vo2_evidence_missing","hba1c:hba1c_evidence_expired","coverage:required_marker_missing:vo2","coverage:required_marker_missing:hba1c"]})).toBe("Needs VO₂ max · HbA1c expired"));
+  it("adds the expired marker to a marker shortfall",()=>expect(unrankedReason({missingMarkers:["sleep","hba1c"],reasons:["sleep:sleep_evidence_missing","hba1c:hba1c_evidence_expired","coverage:below_minimum:4_of_5"]})).toBe("Needs 1 more marker · HbA1c expired"));
+  it("never shows a value, even when the trace holds one",()=>expect(unrankedReason({missingMarkers:["hba1c"],reasons:["hba1c:hba1c_evidence_expired"],evidence:{current:{hba1c:{reading:"5.9",expiresOn:"2026-11-20"}}}})).toBe("HbA1c expired"));
+});
+
+describe("incomplete rows",()=>{
+  it("note an expired marker next to the coverage, without its value",()=>{
+    const trace={markers:{vo2:{currentScore:"88.25"}},coveredMarkers:["vo2","waist_height","resting_heart_rate","body_fat","sleep"],missingMarkers:["hba1c"],reasons:["hba1c:hba1c_evidence_expired"],evidence:{current:{hba1c:{reading:"5.9"}}}};
+    const [row]=buildLeaderboardTable({participants,current:[snapshot("a",{overall:"80",health:"80",improvement:"80"},{overall:1,health:1,improvement:1},trace)]}).ranked;
+    expect(row!.coverage).toEqual({covered:5,active:6});
+    expect(row!.expired).toBe("HbA1c expired");
+  });
+  it("have no expiry note when nothing expired",()=>{
+    const [row]=buildLeaderboardTable({participants,current:[snapshot("a",{overall:"80",health:"80",improvement:"80"},{overall:1,health:1,improvement:1})]}).ranked;
+    expect(row!.expired).toBeNull();
+  });
+});
+
+describe("movement this week",()=>{
+  const at=(day:string,runId:string)=>({runId,publishedAt:new Date(`${day}T02:05:00Z`)});
+  const history=[at("2026-11-01","r1"),at("2026-11-07","r2"),at("2026-11-08","r3"),at("2026-11-09","r4"),at("2026-11-15","r5")];
+
+  it("compares against the publication from seven days earlier",()=>{
+    expect(comparisonPublication(history,at("2026-11-15","r5"))?.runId).toBe("r3");
+  });
+  it("uses the latest publication at least seven days old when that day has none",()=>{
+    expect(comparisonPublication(history,at("2026-11-14","r9"))?.runId).toBe("r2");
+  });
+  it("falls back to the earliest publication when there are fewer than seven days of them",()=>{
+    expect(comparisonPublication(history,at("2026-11-07","r2"))?.runId).toBe("r1");
+    expect(comparisonPublication(history.slice(1),at("2026-11-09","r4"))?.runId).toBe("r2");
+  });
+  it("has nothing to compare against on the first publication",()=>{
+    expect(comparisonPublication(history,at("2026-11-01","r1"))).toBeNull();
+  });
 });

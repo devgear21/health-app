@@ -22,6 +22,8 @@ export type LeaderboardRow = {
   participantId: string; alias: string; hasPhoto: boolean; scores: LeaderboardScores; rank: number; rankMovement: number | null;
   /** Set only for an Incomplete participant, ranked on fewer than all active markers. */
   coverage: { covered: number; active: number } | null;
+  /** For an Incomplete participant, which markers expired, e.g. "HbA1c expired"; never a value. */
+  expired: string | null;
   /** How many scored markers rest entirely on verified readings. */
   verification: { verified: number; scored: number };
   markerScores: Partial<Record<MarkerKey, string>> | null;
@@ -63,20 +65,41 @@ function verificationOf(snapshot: LeaderboardSnapshot, verifiedIds: ReadonlySet<
   return { verified: verified.length, scored };
 }
 
+const reasonsOf = (trace: unknown): string[] => {
+  const reasons = asTrace(trace)?.reasons;
+  return Array.isArray(reasons) ? reasons.filter((reason): reason is string => typeof reason === "string") : [];
+};
+
+/** Markers whose evidence has left its scoring window, from reasons like `hba1c:hba1c_evidence_expired`. */
+function expiredMarkers(reasons: string[]): MarkerKey[] {
+  return [...new Set(reasons.flatMap((reason) => reason.match(/^([a-z_0-9]+):\1_evidence_expired$/)?.[1] ?? []))].filter((marker): marker is MarkerKey => marker in markerNames);
+}
+
+/** "HbA1c expired", naming only the marker, never its value; null when nothing expired. */
+function expiredNote(trace: unknown): string | null {
+  const expired = expiredMarkers(reasonsOf(trace));
+  return expired.length ? `${joinNames(expired)} expired` : null;
+}
+
 /** A short, plain explanation of why a participant has no rank, for showing to other participants. */
 export function unrankedReason(trace: unknown): string {
   const summary = asTrace(trace);
-  const reasons = Array.isArray(summary?.reasons) ? summary.reasons.filter((reason): reason is string => typeof reason === "string") : [];
+  const reasons = reasonsOf(trace);
   if (reasons.includes("health_data_consent_withdrawn")) return "Not sharing health data";
+  const expired = expiredMarkers(reasons);
+  const withExpired = (needs: string | null) => [needs, expiredNote(trace)].filter(Boolean).join(" · ");
   const required = reasons.flatMap((reason) => reason.match(/^coverage:required_marker_missing:(.+)$/)?.[1] ?? []).filter((marker): marker is MarkerKey => marker in markerNames);
-  if (required.length) return `Needs ${joinNames(required)}`;
+  if (required.length) {
+    const needed = required.filter((marker) => !expired.includes(marker));
+    return withExpired(needed.length ? `Needs ${joinNames(needed)}` : null);
+  }
   const shortfall = reasons.map((reason) => reason.match(/^coverage:below_minimum:(\d+)_of_(\d+)$/)).find(Boolean);
   if (shortfall) {
     const needed = Number(shortfall[2]) - Number(shortfall[1]);
-    return `Needs ${needed} more marker${needed === 1 ? "" : "s"}`;
+    return withExpired(`Needs ${needed} more marker${needed === 1 ? "" : "s"}`);
   }
-  const missing = markerList(summary?.missingMarkers);
-  return missing.length ? `Needs ${joinNames(missing)}` : "Waiting on readings";
+  const missing = markerList(summary?.missingMarkers).filter((marker) => !expired.includes(marker));
+  return withExpired(missing.length ? `Needs ${joinNames(missing)}` : null) || "Waiting on readings";
 }
 
 function joinNames(markers: MarkerKey[]): string {
@@ -96,7 +119,7 @@ export function buildLeaderboardTable(input: { participants: LeaderboardParticip
     const previousRank = previousById.get(snapshot.participantId)?.[rankKey] ?? null;
     return [{
       participantId: participant.id, alias: participant.alias, hasPhoto: Boolean(participant.hasPhoto), scores: { overall, health, improvement },
-      rank, rankMovement: previousRank === null ? null : previousRank - rank, coverage: coverageOf(snapshot), verification: verificationOf(snapshot, input.verifiedMeasurementIds), markerScores: visibleMarkerScores(snapshot, participant.privacyPreset),
+      rank, rankMovement: previousRank === null ? null : previousRank - rank, coverage: coverageOf(snapshot), expired: expiredNote(snapshot.trace), verification: verificationOf(snapshot, input.verifiedMeasurementIds), markerScores: visibleMarkerScores(snapshot, participant.privacyPreset),
     }];
   }).sort((left, right) => left.rank - right.rank || new Decimal(right.scores[orderBy]).cmp(left.scores[orderBy]) || left.participantId.localeCompare(right.participantId));
   const unranked: UnrankedRow[] = input.current.flatMap((snapshot) => {
@@ -105,6 +128,21 @@ export function buildLeaderboardTable(input: { participants: LeaderboardParticip
     return [{ participantId: participant.id, alias: participant.alias, hasPhoto: Boolean(participant.hasPhoto), reason: unrankedReason(snapshot.trace) }];
   }).sort((left, right) => left.alias.localeCompare(right.alias) || left.participantId.localeCompare(right.participantId));
   return { ranked, unranked };
+}
+
+type PublishedRun = { runId: string; publishedAt: Date };
+const DAY_MS = 86_400_000;
+const utcDay = (time: Date) => time.toISOString().slice(0, 10);
+
+/**
+ * The publication rank movement is measured against ("this week"): the latest one published on or before the day seven
+ * days before `current`, or the earliest earlier publication when the season has fewer than seven days of them.
+ */
+export function comparisonPublication<T extends PublishedRun>(history: readonly T[], current: PublishedRun): T | null {
+  const earlier = history.filter((publication) => publication.runId !== current.runId && publication.publishedAt < current.publishedAt)
+    .sort((left, right) => left.publishedAt.getTime() - right.publishedAt.getTime());
+  const weekAgo = utcDay(new Date(current.publishedAt.getTime() - 7 * DAY_MS));
+  return earlier.filter((publication) => utcDay(publication.publishedAt) <= weekAgo).at(-1) ?? earlier[0] ?? null;
 }
 
 export function displayScore(score: string): string {
