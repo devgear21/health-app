@@ -9,6 +9,7 @@ import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 import { db } from "@/server/db";
 import { scoringConfigs, seasons } from "@/server/db/schema";
 import { markerOrder } from "@/domain/policies/markers";
+import { addDays } from "@/domain/dates";
 
 export type SeasonStart = { seasonName: string; baselineEndsOn: string; liveFrom: string; checklist: ChecklistItem[] | null };
 
@@ -23,7 +24,7 @@ export async function seasonStartFor(groupId: string, participantId: string | nu
     .where(and(eq(seasons.groupId, groupId), eq(seasons.state, "active"))).orderBy(desc(seasons.startsOn)).limit(1);
   const today = now.toISOString().slice(0, 10);
   if (!season || !seasonStarting({ baselineEndsOn: season.baselineEndsOn, today })) return null;
-  const liveFrom = new Date(Date.parse(`${season.baselineEndsOn}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const liveFrom = addDays(String(season.baselineEndsOn), 1);
   if (!participantId) return { seasonName: season.name, baselineEndsOn: season.baselineEndsOn, liveFrom, checklist: null };
   const parsed = scoringRulesInput.safeParse(season.rules);
   const activeMarkers = parsed.success ? markerOrder.filter((marker) => parsed.data.activeMarkers.includes(marker)) : [...markerOrder];

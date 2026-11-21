@@ -29,14 +29,14 @@ import { markerStyle } from "@/ui/marker-style";
 import { PinHero } from "@/ui/pin-hero";
 import { SeasonStarting } from "@/ui/season-start";
 import { markerLabels, markerOrder } from "@/domain/policies/markers";
+import { DAY_MS, localDate, safeTimeZone } from "@/domain/dates";
 
 
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 function strings(value:unknown):string[]{return Array.isArray(value)?value.filter((item):item is string=>typeof item==="string"):[];}
-function daysLeft(endsOn:string,now:Date):string{const days=Math.ceil((Date.parse(`${endsOn}T23:59:59Z`)-now.getTime())/86_400_000);return days<0?"Season ended":days===0?"Last day":`${days} day${days===1?"":"s"} left`;}
+function daysLeft(endsOn:string,now:Date):string{const days=Math.ceil((Date.parse(`${endsOn}T23:59:59Z`)-now.getTime())/DAY_MS);return days<0?"Season ended":days===0?"Last day":`${days} day${days===1?"":"s"} left`;}
 function streakText(weeks:number):string{return weeks===0?"No weekly streak yet: add a reading this week to start one.":`Weekly streak: ${weeks} week${weeks===1?"":"s"} in a row with a reading.`;}
 function longDay(day:string):string{return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"});}
-function safeZone(timeZone:string):string{try{new Intl.DateTimeFormat("en-GB",{timeZone});return timeZone;}catch{return "UTC";}}
 function shortDate(time:number):string{return new Date(time).toLocaleDateString(undefined,{day:"numeric",month:"short",timeZone:"UTC"});}
 
 export default async function DashboardPage(){
@@ -61,7 +61,7 @@ export default async function DashboardPage(){
   const rules=record(published.rules);const healthShare=typeof rules.healthShare==="string"?rules.healthShare:"70";const improvementShare=typeof rules.improvementShare==="string"?rules.improvementShare:"30";
   const activeMarkers=markerOrder.filter(marker=>strings(rules.activeMarkers).includes(marker));
   const rows=buildHomeMarkers({trace:snapshot.trace,activeMarkers,healthShare,improvementShare});
-  const today=new Intl.DateTimeFormat("en-CA",{timeZone:safeZone(scope.timeZone),year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
+  const today=localDate(now,safeTimeZone(scope.timeZone));
   const expiring=expiringSoon({trace:snapshot.trace,today,activeMarkers});
   const next=improveNext({trace:snapshot.trace,healthShare});
   const heldAwards=awardsHeldBy(await categoryAwardsForRun(published.runId,published.rules),scope.participantId);

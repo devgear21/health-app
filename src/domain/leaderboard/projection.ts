@@ -2,6 +2,7 @@ import { verifiedMarkers } from "@/domain/evidence/verification";
 import type { MarkerKey } from "@/domain/policies/config";
 import { Decimal } from "@/domain/scoring/decimal";
 import { markerNamesInText } from "@/domain/policies/markers";
+import { addDays, DAY_MS, localDate, safeTimeZone, zonedDateTime } from "@/domain/dates";
 
 export type LeaderboardParticipant = { id: string; alias: string; privacyPreset: "score_rank" | "marker_scores" | "approved_measurements"; hasPhoto?: boolean };
 export type LeaderboardSnapshot = {
@@ -139,7 +140,6 @@ export const standingsHistoryStates = ["published", "superseded"] as const satis
 const inStandingsHistory = (state: PublicationState | undefined) => state === undefined || (standingsHistoryStates as readonly PublicationState[]).includes(state);
 
 type PublishedRun = { runId: string; publishedAt: Date; state?: PublicationState };
-const DAY_MS = 86_400_000;
 const utcDay = (time: Date) => time.toISOString().slice(0, 10);
 
 /**
@@ -154,18 +154,12 @@ export function comparisonPublication<T extends PublishedRun>(history: readonly 
   return earlier.filter((publication) => utcDay(publication.publishedAt) <= weekAgo).at(-1) ?? earlier[0] ?? null;
 }
 
-function zoned(time: Date, timeZone: string) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(time).map((part) => [part.type, part.value]));
-  return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
-}
-
 /** "Updated today at 02:05", "Updated yesterday at 02:05" or "Updated 14 Nov at 02:05", in the viewer's time zone. */
 export function lastUpdated(publishedAt: Date, now: Date, timeZone = "Europe/London"): string {
-  let zone = timeZone;
-  try { new Intl.DateTimeFormat("en-GB", { timeZone: zone }); } catch { zone = "UTC"; }
-  const published = zoned(publishedAt, zone);
-  const today = zoned(now, zone).day;
-  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
+  const zone = safeTimeZone(timeZone);
+  const published = zonedDateTime(publishedAt, zone);
+  const today = localDate(now, zone);
+  const yesterday = addDays(today, -1);
   const day = published.day === today ? "today" : published.day === yesterday ? "yesterday"
     : new Date(`${published.day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   return `Updated ${day} at ${published.time}`;

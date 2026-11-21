@@ -10,6 +10,7 @@ import { calculationRuns, memberships, outbox, participantNotices, participants,
 import { env } from "@/server/env";
 import { expiryWarningNotification } from "@/server/notifications/expiry-warning";
 import { queueScheduledCalculation } from "@/server/services/request-calculation";
+import { DAY_MS } from "@/domain/dates";
 
 /** How often the background worker asks what's due. Deduplication keys make extra checks harmless. */
 export const DAILY_UPDATE_CHECK_MS = 60_000;
@@ -60,7 +61,7 @@ async function createNotice(notice: DueNotice, email: string | undefined, simula
 export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; queued: number; notified: number; failed: number }> {
   const modes = env.OFFICIAL_ACTIVATION_ENABLED ? (["simulation", "official"] as const) : (["simulation"] as const);
   // Recently ended seasons are included so one ended on its last day still gets its final run; whatsDue decides.
-  const recentlyEnded = new Date(now.getTime() - (FINAL_RUN_CATCH_UP_DAYS + 1) * 86_400_000).toISOString().slice(0, 10);
+  const recentlyEnded = new Date(now.getTime() - (FINAL_RUN_CATCH_UP_DAYS + 1) * DAY_MS).toISOString().slice(0, 10);
   const candidateSeasons = await db.select({ seasonId: seasons.id, groupId: seasons.groupId, baselineEndsOn: seasons.baselineEndsOn, endsOn: seasons.endsOn, state: seasons.state, endedAt: seasons.endedAt, mode: seasons.mode })
     .from(seasons).where(and(inArray(seasons.mode, [...modes]), or(eq(seasons.state, "active"), and(eq(seasons.state, "ended"), gte(seasons.endsOn, recentlyEnded)))));
   if (!candidateSeasons.length) return { due: { runs: [], notices: [] }, queued: 0, notified: 0, failed: 0 };

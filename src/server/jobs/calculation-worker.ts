@@ -17,6 +17,7 @@ import { db } from "@/server/db";
 import { auditEvents, badgeAwards, calculationRuns, jobs, scoreSnapshots } from "@/server/db/schema";
 import { env } from "@/server/env";
 import { publishScheduledRun } from "@/server/services/publications";
+import { addDays } from "@/domain/dates";
 
 const MAX_ATTEMPTS = 5;
 const LEASE_MS = 5 * 60_000;
@@ -39,7 +40,6 @@ type PreviousScoreRow = { participant_id:string; overall_score:string };
 
 // Raw `db.execute` rows can carry timestamps as text rather than Date, depending on the driver's type parsers.
 const toIso = (value: Date | string) => new Date(value).toISOString();
-const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 function asConfig(run: RunRow, rules: ReturnType<typeof scoringRulesInput.parse>): ScoringConfig {
   return {
@@ -85,7 +85,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
   await db.update(calculationRuns).set({ state: "running" }).where(and(eq(calculationRuns.id, run.id), eq(calculationRuns.state, "pending")));
 
   // The scoring profile in effect when the baseline window closes, so participants who join during that window can still be ranked.
-  const profileAt = new Date(`${dayAfter(run.baseline_ends_on)}T00:00:00Z`);
+  const profileAt = new Date(`${addDays(run.baseline_ends_on, 1)}T00:00:00Z`);
   const participantResult = await db.execute<ParticipantRow>(sql`
     select p.id participant_id, p.time_zone, sp.version profile_version, sp.age_band, sp.date_of_birth, sp.reference_category, sp.verified_height_cm
     from participants p
@@ -150,7 +150,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
       evidencePolicy: { sleepMode: rules.evidencePolicy.sleepMode }, evidenceRules: rules.evidenceRules, healthyBands: rules.healthyBands,
       measurements,
       healthDataWithdrawn: healthDataWithdrawnAt(consentResult.rows.filter((event) => event.participant_id === participant.participant_id).map((event) => ({ purpose: event.purpose, decision: event.decision, occurredAt: new Date(event.occurred_at) })), new Date(run.cutoff_at)),
-      baselineWindow: { start: `${run.baseline_starts_on}T00:00:00Z`, endExclusive: `${dayAfter(run.baseline_ends_on)}T00:00:00Z` },
+      baselineWindow: { start: `${run.baseline_starts_on}T00:00:00Z`, endExclusive: `${addDays(run.baseline_ends_on, 1)}T00:00:00Z` },
       asOf,
     });
     const streakWeeks = weeklyStreak({ submittedAt: streakSubmissions(rows.map((row) => ({ submittedAt: toIso(row.created_at), reviewDecision: row.decision, superseded: row.superseded }))), timeZone: participant.time_zone, asOf: toIso(run.cutoff_at) });
