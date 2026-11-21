@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { whatsDue, type DueSeason } from "@/domain/scheduling/whats-due";
+import { whatsDue, type DueExpiry, type DueSeason } from "@/domain/scheduling/whats-due";
 
 const season: DueSeason = {
   seasonId: "season-1",
@@ -87,5 +87,51 @@ describe("what's due: the season's last day", () => {
   it("queues nothing more once the final run is queued", () => {
     const done = { ...season, queuedRunKeys: ["scheduled-calculation:season-1:final:2026-09-30"] };
     expect(whatsDue({ now: new Date("2026-10-04T09:00:00Z"), seasons: [done] }).runs).toEqual([]);
+  });
+});
+
+describe("what's due: expiry notices", () => {
+  const counting: DueExpiry = { participantId: "p-1", seasonId: "season-1", marker: "hba1c", expiresOn: "2026-08-17", expired: false };
+
+  it("warns seven days before a marker's evidence stops counting", () => {
+    expect(whatsDue({ now: new Date("2026-08-10T03:00:00Z"), seasons: [], expiries: [counting], noticeKeys: [] }).notices).toEqual([{
+      kind: "warning", participantId: "p-1", seasonId: "season-1", marker: "hba1c", expiresOn: "2026-08-17",
+      key: "expiry-notice:p-1:hba1c:2026-08-17:warning",
+    }]);
+  });
+
+  it("tells the participant on the day the calculation reports the marker expired", () => {
+    const expired: DueExpiry = { ...counting, expired: true };
+    expect(whatsDue({ now: new Date("2026-08-17T03:00:00Z"), seasons: [], expiries: [expired], noticeKeys: [] }).notices).toEqual([{
+      kind: "expired", participantId: "p-1", seasonId: "season-1", marker: "hba1c", expiresOn: "2026-08-17",
+      key: "expiry-notice:p-1:hba1c:2026-08-17:expired",
+    }]);
+  });
+
+  it("creates each notice once", () => {
+    const now = new Date("2026-08-12T03:00:00Z");
+    expect(whatsDue({ now, seasons: [], expiries: [counting], noticeKeys: ["expiry-notice:p-1:hba1c:2026-08-17:warning"] }).notices).toEqual([]);
+    const expired: DueExpiry = { ...counting, expired: true };
+    expect(whatsDue({ now: new Date("2026-08-18T03:00:00Z"), seasons: [], expiries: [expired], noticeKeys: ["expiry-notice:p-1:hba1c:2026-08-17:expired"] }).notices).toEqual([]);
+  });
+
+  it("does not warn more than seven days ahead, uses the UK date, and does not warn about evidence that has already expired", () => {
+    // 22:30 UTC on 9 August is 23:30 on 9 August in London (eight days ahead); 23:30 UTC is already 10 August there.
+    expect(whatsDue({ now: new Date("2026-08-09T22:30:00Z"), seasons: [], expiries: [counting], noticeKeys: [] }).notices).toEqual([]);
+    expect(whatsDue({ now: new Date("2026-08-09T23:30:00Z"), seasons: [], expiries: [counting], noticeKeys: [] }).notices.map((notice) => notice.kind)).toEqual(["warning"]);
+    expect(whatsDue({ now: new Date("2026-08-17T03:00:00Z"), seasons: [], expiries: [counting], noticeKeys: [] }).notices).toEqual([]);
+  });
+
+  it("gives a new warning when new evidence moves the expiry date", () => {
+    const warned = ["expiry-notice:p-1:hba1c:2026-08-17:warning"];
+    const renewed: DueExpiry = { ...counting, expiresOn: "2026-11-10" };
+    expect(whatsDue({ now: new Date("2026-11-04T03:00:00Z"), seasons: [], expiries: [renewed], noticeKeys: warned }).notices.map((notice) => notice.key))
+      .toEqual(["expiry-notice:p-1:hba1c:2026-11-10:warning"]);
+  });
+
+  it("still creates a missed expired notice within seven days, but not for long-expired evidence", () => {
+    const expired: DueExpiry = { ...counting, expired: true };
+    expect(whatsDue({ now: new Date("2026-08-23T03:00:00Z"), seasons: [], expiries: [expired], noticeKeys: [] }).notices.map((notice) => notice.kind)).toEqual(["expired"]);
+    expect(whatsDue({ now: new Date("2026-08-24T03:00:00Z"), seasons: [], expiries: [expired], noticeKeys: [] }).notices).toEqual([]);
   });
 });

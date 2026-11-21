@@ -32,8 +32,39 @@ export type DueRun = {
   key: string;
 };
 
+/** One marker's expiry date from a participant's latest calculation (the marker evidence's `expiresOn`). */
+export type DueExpiry = {
+  participantId: string;
+  seasonId: string;
+  marker: string;
+  /** The day the evidence stops counting (or, when `expired`, the day it stopped counting). */
+  expiresOn: string;
+  /** True when the calculation already reports the marker as expired. */
+  expired: boolean;
+};
+
+export type NoticeKind = "warning" | "expired";
+
+export type DueNotice = {
+  /** "warning": the evidence stops counting within seven days. "expired": it has stopped counting. */
+  kind: NoticeKind;
+  participantId: string;
+  seasonId: string;
+  marker: string;
+  expiresOn: string;
+  /** Deduplication key: one notice of each kind per participant, marker and expiry date. */
+  key: string;
+};
+
 /** Everything the daily trigger should do now. Further kinds of work are added as further fields. */
-export type Due = { runs: DueRun[] };
+export type Due = { runs: DueRun[]; notices: DueNotice[] };
+
+/** How many days ahead a participant is warned, and how long after expiry a missed expiry notice is still created. */
+export const EXPIRY_NOTICE_DAYS = 7;
+
+export function expiryNoticeKey(participantId: string, marker: string, expiresOn: string, kind: NoticeKind): string {
+  return `expiry-notice:${participantId}:${marker}:${expiresOn}:${kind}`;
+}
 
 export function scheduledRunKey(seasonId: string, kind: ScheduledRunKind, dueOn: string): string {
   return `scheduled-calculation:${seasonId}:${kind}:${dueOn}`;
@@ -60,7 +91,15 @@ function localInstant(date: string, hour: number, timeZone: string): Date {
 
 const updateTimeOn = (date: string) => localInstant(date, DAILY_UPDATE_HOUR, DAILY_UPDATE_TIME_ZONE);
 
-export function whatsDue(input: { now: Date; seasons: readonly DueSeason[] }): Due {
+function dueNotice(expiry: DueExpiry, today: string): DueNotice | null {
+  const kind: NoticeKind | null = expiry.expired
+    ? expiry.expiresOn <= today && today < addDays(expiry.expiresOn, EXPIRY_NOTICE_DAYS) ? "expired" : null
+    : today < expiry.expiresOn && expiry.expiresOn <= addDays(today, EXPIRY_NOTICE_DAYS) ? "warning" : null;
+  if (!kind) return null;
+  return { kind, participantId: expiry.participantId, seasonId: expiry.seasonId, marker: expiry.marker, expiresOn: expiry.expiresOn, key: expiryNoticeKey(expiry.participantId, expiry.marker, expiry.expiresOn, kind) };
+}
+
+export function whatsDue(input: { now: Date; seasons: readonly DueSeason[]; expiries?: readonly DueExpiry[]; noticeKeys?: readonly string[] }): Due {
   const today = localDate(input.now, DAILY_UPDATE_TIME_ZONE);
   // The most recent day whose 02:00 update time has passed.
   const latest = input.now >= updateTimeOn(today) ? today : addDays(today, -1);
@@ -73,5 +112,7 @@ export function whatsDue(input: { now: Date; seasons: readonly DueSeason[] }): D
     }
     return run && !season.queuedRunKeys.includes(run.key) ? [run] : [];
   });
-  return { runs };
+  const existing = new Set(input.noticeKeys ?? []);
+  const notices = (input.expiries ?? []).flatMap((expiry) => dueNotice(expiry, today) ?? []).filter((notice) => !existing.has(notice.key));
+  return { runs, notices };
 }
