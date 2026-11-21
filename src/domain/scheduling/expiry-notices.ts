@@ -19,6 +19,18 @@ function shortDate(date: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
+/** An open expiry notice as the home screen shows it. */
+export type Notice = { id: string; kind: NoticeKind; text: string; simulation: boolean };
+
+const noticeKinds: readonly NoticeKind[] = ["warning", "expired"];
+const isNoticeKind = (value: string): value is NoticeKind => (noticeKinds as readonly string[]).includes(value);
+
+/** A stored notice row as the app shows it, or null when its kind is not one the app knows. */
+export function noticeFromRow(row: { id: string; kind: string; marker: string; expiresOn: string; mode: "simulation" | "official" }): Notice | null {
+  if (!isNoticeKind(row.kind)) return null;
+  return { id: row.id, kind: row.kind, text: expiryNoticeText({ kind: row.kind, marker: row.marker, expiresOn: row.expiresOn }), simulation: row.mode === "simulation" };
+}
+
 /** The in-app text of an expiry notice. Shown only to the participant, so it names the marker (never its value). */
 export function expiryNoticeText(notice: { kind: NoticeKind; marker: string; expiresOn: string }): string {
   const name = markerNamesInText[notice.marker as MarkerKey] ?? notice.marker;
