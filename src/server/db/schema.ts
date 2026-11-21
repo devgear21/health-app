@@ -277,3 +277,8 @@ export const outbox = pgTable("outbox", {
 export const rateLimitBuckets = pgTable("rate_limit_buckets", {
   key: text("key").primaryKey(), count: integer("count").notNull(), windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull(), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 }, (t) => [index("rate_limit_expiry_idx").on(t.expiresAt)]);
+
+/** In-app expiry notices: one per participant, marker, expiry date and kind; shown until the participant dismisses it. */
+export const participantNotices = pgTable("participant_notices", {
+  id: uuid("id").primaryKey().defaultRandom(), participantId: uuid("participant_id").notNull().references(() => participants.id), seasonId: uuid("season_id").notNull().references(() => seasons.id), kind: text("kind").notNull(), marker: text("marker").notNull(), expiresOn: date("expires_on").notNull(), deduplicationKey: text("deduplication_key").notNull().unique(), createdAt: createdAt(), dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+}, (t) => [index("participant_notice_open_idx").on(t.participantId, t.dismissedAt), check("participant_notice_kind", sql`${t.kind} in ('warning','expired')`)]);
