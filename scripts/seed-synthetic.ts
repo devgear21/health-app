@@ -1,6 +1,9 @@
-// Builds the local synthetic fixture through the real services: participants enter readings, the calculation worker scores
-// the season and the result is published, so the dev leaderboard shows what the engine actually produces.
-// It is dated relative to today, so the season is live. A fixture that already exists is kept; set SYNTHETIC_RESEED=1 to rebuild it.
+// Builds the local synthetic fixture through the real services: participants enter readings, then the daily update is
+// replayed over the past days (the real trigger queues each run, the worker scores and auto-publishes it), so the dev
+// leaderboard shows what the engine actually produces, with a week and more of history for arrows and graphs.
+// It is dated relative to today: the season is live and its baseline window has closed; the tester has a weekly streak
+// and an HbA1c test expiring within the week. Only the readings' entry times and the replayed jobs' availability are
+// backdated by SQL. A fixture that already exists is kept; set SYNTHETIC_RESEED=1 to rebuild it.
 import { randomUUID } from "node:crypto";
 
 import { hashPassword } from "better-auth/crypto";
@@ -11,32 +14,25 @@ import type { scoringRulesInput } from "@/contracts/seasons";
 import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 
 import { fixture, participantId, peerEmail, peerUserId, resetSyntheticFixture } from "./synthetic-fixture";
-import { randomPersona, readingsFor, rng, type MarkerValues, type Persona } from "./synthetic-population";
+import { dailyUpdateTimes, demoReadings, demoSeason, demoTester } from "./synthetic-demo";
+import { randomPersona, rng, type MarkerValues, type Persona } from "./synthetic-population";
 
 if (process.env.APP_DATA_MODE !== "synthetic") throw new Error("Synthetic seeding requires APP_DATA_MODE=synthetic");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
 
-const SEED_VERSION = "synthetic-seed-v2";
+const SEED_VERSION = "synthetic-seed-v3";
 const PARTICIPANTS = 30;
 const email = process.env.SYNTHETIC_TEST_EMAIL ?? "tester@example.invalid";
 const password = process.env.SYNTHETIC_TEST_PASSWORD ?? "SyntheticTest123!";
 if (password.length < 12) throw new Error("SYNTHETIC_TEST_PASSWORD must be at least 12 characters");
 
-const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
-const day = (offset: number) => new Date(today.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+const startedAt = new Date();
+const today = startedAt.toISOString().slice(0, 10);
+const day = (offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
 const at = (offset: number) => new Date(`${day(offset)}T00:00:00Z`);
-// A 90-day season that is ten days from its end: the baseline window was at the start; `endpoint` is just where the recent readings are placed (the last two weeks).
-const season = {
-  startsOn: day(-80), endsOn: day(10),
-  baseline: { startsOn: day(-80), endsOn: day(-67) },
-  endpoint: { startsOn: day(-13), endsOn: day(0) },
-};
+// Live, with its baseline window closed; everyone has logged daily for the last few weeks (see synthetic-demo.ts).
+const season = demoSeason(today);
 
-const tester: Persona = {
-  key: "tester", scenario: "random", ageBand: "30-39", category: "Male", heightCm: 180,
-  baseline: { vo2: 38, waistCm: 95, hba1c: 5.8, restingHr: 70, bodyFat: 22, sleepHours: 6.4 },
-  endpoint: { vo2: 42, waistCm: 91, hba1c: 5.5, restingHr: 66, bodyFat: 20, sleepHours: 7.2 },
-};
 const healthy: MarkerValues = { vo2: 50, waistCm: 85, hba1c: 5.2, restingHr: 58, bodyFat: 15, sleepHours: 7.5 };
 /** Friends whose readings leave a marker out, so the board shows an Incomplete and an unranked participant. */
 const omitted: Record<number, string> = { 5: "hba1c", 9: "vo2_max" };
@@ -45,8 +41,8 @@ function personas(): Persona[] {
   const next = rng(2026);
   return Array.from({ length: PARTICIPANTS }, (_, index) => {
     const n = index + 1;
-    if (n === 1) return tester;
-    if (n === 12) return { key: "maintainer", scenario: "maintainer", ageBand: "30-39", category: "Male", heightCm: 180, baseline: healthy, endpoint: healthy };
+    if (n === 1) return demoTester;
+    if (n === 12) return { key: "maintainer", scenario: "maintainer", ageBand: "30-39", category: "Male", heightCm: 180, baseline: healthy, recent: healthy };
     return randomPersona(`friend-${n}`, next);
   });
 }
@@ -104,12 +100,15 @@ async function enterReadings(pool: pg.Pool, people: Persona[]) {
       groupId: fixture.group, participantId: participantId(n), ageBand: persona.ageBand, referenceCategory: persona.category,
       verifiedHeightCm: persona.heightCm.toFixed(1), reason: "Synthetic profile", correlationId: randomUUID(),
     }, at(-90));
-    for (const [readingIndex, spec] of readingsFor(persona, season).entries()) {
-      if (spec.measurement.marker === omitted[n]) continue;
+    // The tester's only HbA1c is their baseline test, so it expires within the week and the home screen warns about it.
+    for (const [readingIndex, spec] of demoReadings(persona, season, today, n === 1 ? { letExpire: "hba1c" } : {}).entries()) {
+      if (spec.measurement.marker === omitted[n] || Date.parse(spec.submittedAt) > startedAt.getTime()) continue;
       const created = await submitOwnMeasurement(userId, {
         measurement: spec.measurement as never, capturedAt: spec.capturedAt, sourceTimeZone: "UTC",
         method: spec.method, deviceModel: spec.deviceModel, sourceEventId: `${persona.key}-${readingIndex}`, correlationId: randomUUID(),
       });
+      // Entered shortly after it was taken, not all today: daily runs only see readings entered by their cutoff, and the weekly streak counts entry weeks.
+      await pool.query(`update measurements set created_at=$2 where id=$1 and group_id=$3`, [created.id, spec.submittedAt, fixture.group]);
       if (n === 1 && spec.measurement.marker === "hba1c") testerHba1c.push(created.id);
     }
   }
@@ -126,25 +125,37 @@ async function enterReadings(pool: pg.Pool, people: Persona[]) {
   return flagged.rows.length;
 }
 
-async function scoreAndPublish() {
+/**
+ * Replays the daily update over the past days through the real trigger and worker: each day "what's due" queues that
+ * day's run, the worker scores it and publishes it as the daily-update service, and expiry notices are stored. This
+ * gives a week and more of publications, so movement arrows and graphs have history. Returns how many were published.
+ */
+async function replayDailyUpdates(pool: pg.Pool) {
   const { activateSeason, createScoringConfig, createSeason, freezeScoringConfig } = await import("@/server/services/season-lifecycle");
-  const { requestSeasonCalculation } = await import("@/server/services/request-calculation");
-  const { publishCalculation } = await import("@/server/services/publications");
+  const { runDailyUpdateOnce } = await import("@/server/jobs/daily-update");
   const { runCalculationOnce } = await import("@/server/jobs/calculation-worker");
   const groupId = fixture.group;
   const config = await createScoringConfig(fixture.tester, { groupId, version: SEED_VERSION, rules, rationale: "Synthetic season scored by the real engine", correlationId: randomUUID() });
-  await freezeScoringConfig(fixture.tester, { groupId, configId: config.id, effectiveFrom: at(-85), reason: "Synthetic season", correlationId: randomUUID() }, at(-85));
+  await freezeScoringConfig(fixture.tester, { groupId, configId: config.id, effectiveFrom: at(-88), reason: "Synthetic season", correlationId: randomUUID() }, at(-88));
   const created = await createSeason(fixture.tester, {
     groupId, configId: config.id, name: "Synthetic Season", startsOn: season.startsOn, endsOn: season.endsOn,
     baselineStartsOn: season.baseline.startsOn, baselineEndsOn: season.baseline.endsOn, correlationId: randomUUID(),
   });
-  await activateSeason(fixture.tester, { groupId, seasonId: created.id, reason: "Synthetic season", correlationId: randomUUID() }, at(-80));
-  const now = new Date();
-  const run = await requestSeasonCalculation(fixture.tester, { groupId, seasonId: created.id, cutoffAt: now, correlationId: randomUUID() }, now);
-  let outcome = "idle";
-  for (let attempt = 0; attempt < 5 && outcome !== "completed" && outcome !== "failed"; attempt += 1) outcome = await runCalculationOnce({ now: new Date(Date.now() + 1000) });
-  if (outcome !== "completed") throw new Error(`synthetic calculation did not complete: ${outcome}`);
-  await publishCalculation(fixture.tester, { groupId, seasonId: created.id, runId: run.id, reason: "Synthetic season update", correlationId: randomUUID() });
+  await activateSeason(fixture.tester, { groupId, seasonId: created.id, reason: "Synthetic season", correlationId: randomUUID() }, new Date(`${season.startsOn}T00:00:00Z`));
+  for (const time of dailyUpdateTimes(today, startedAt)) {
+    const { queued, failed } = await runDailyUpdateOnce(time);
+    if (failed) throw new Error(`daily update at ${time.toISOString()} failed for ${failed} item(s)`);
+    if (!queued) continue;
+    // Jobs become available when they are inserted (now); make this one available at the replayed time so the worker
+    // completes and publishes it then, and "this week" compares against the publication from seven days earlier.
+    await pool.query(`update jobs set available_at=$1 where type='season_calculation' and state='pending' and payload->>'runId' in (select id::text from calculation_runs where season_id=$2)`, [time, created.id]);
+    const workerTime = new Date(time.getTime() + 5 * 60_000);
+    let outcome = "idle";
+    for (let attempt = 0; attempt < 5 && outcome !== "completed" && outcome !== "failed"; attempt += 1) outcome = await runCalculationOnce({ now: workerTime });
+    if (outcome !== "completed") throw new Error(`synthetic daily calculation at ${time.toISOString()} did not complete: ${outcome}`);
+  }
+  const published = await pool.query(`select count(*)::int as count from publications where season_id=$1`, [created.id]);
+  return published.rows[0].count as number;
 }
 
 async function main() {
@@ -158,8 +169,8 @@ async function main() {
     const people = personas();
     await createIdentities(pool, people);
     const reviewed = await enterReadings(pool, people);
-    await scoreAndPublish();
-    console.log(`Synthetic fixture ready: ${people.length} participants scored by the engine (${reviewed} flagged readings reviewed). Sign in as ${email}; use SYNTHETIC_TEST_PASSWORD or the documented local default.`);
+    const published = await replayDailyUpdates(pool);
+    console.log(`Synthetic fixture ready: ${people.length} participants scored by the engine (${reviewed} flagged readings reviewed), ${published} daily publications. Sign in as ${email}; use SYNTHETIC_TEST_PASSWORD or the documented local default.`);
   } finally { await pool.end(); }
   // The services keep their own database pool open.
   process.exit(process.exitCode ?? 0);
