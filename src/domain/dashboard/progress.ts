@@ -99,6 +99,17 @@ export function buildMarkerGraphs(input: { readings: GraphReading[]; trace: unkn
   });
 }
 
+/** The participant's overall score from each published update in the range, oldest first. Updates where they had no score are skipped. */
+export function buildScoreGraph(input: { updates: Array<{ publishedAt: Date; overallScore: string | null }>; range: GraphRange; now: Date }): ScoreGraph {
+  const scored = input.updates.flatMap((update) => (update.overallScore === null ? [] : [{ date: day(update.publishedAt), at: update.publishedAt.getTime(), score: Number(update.overallScore) }]));
+  const range = window(input.range, input.now, scored.map((update) => update.date));
+  const points = scored
+    .filter((update) => range.start === null || update.date >= range.start)
+    .sort((a, b) => a.at - b.at)
+    .map(({ date, score }) => ({ date, score }));
+  return { from: range.from, to: range.to, points };
+}
+
 export function buildProgressBlocks(input: { trace: unknown; activeMarkers: MarkerKey[] }): ProgressBlock[] {
   const trace = record(input.trace);
   const markers = record(trace.markers);
