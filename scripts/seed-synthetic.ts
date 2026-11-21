@@ -25,7 +25,7 @@ if (password.length < 12) throw new Error("SYNTHETIC_TEST_PASSWORD must be at le
 const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
 const day = (offset: number) => new Date(today.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
 const at = (offset: number) => new Date(`${day(offset)}T00:00:00Z`);
-// A 90-day season that is ten days from its end: the baseline window was at the start, the endpoint window is the last two weeks.
+// A 90-day season that is ten days from its end: the baseline window was at the start; `endpoint` is just where the recent readings are placed (the last two weeks).
 const season = {
   startsOn: day(-80), endsOn: day(10),
   baseline: { startsOn: day(-80), endsOn: day(-67) },
@@ -136,8 +136,7 @@ async function scoreAndPublish() {
   await freezeScoringConfig(fixture.tester, { groupId, configId: config.id, effectiveFrom: at(-85), reason: "Synthetic season", correlationId: randomUUID() }, at(-85));
   const created = await createSeason(fixture.tester, {
     groupId, configId: config.id, name: "Synthetic Season", startsOn: season.startsOn, endsOn: season.endsOn,
-    baselineStartsOn: season.baseline.startsOn, baselineEndsOn: season.baseline.endsOn,
-    endpointStartsOn: season.endpoint.startsOn, endpointEndsOn: season.endpoint.endsOn, correlationId: randomUUID(),
+    baselineStartsOn: season.baseline.startsOn, baselineEndsOn: season.baseline.endsOn, correlationId: randomUUID(),
   });
   await activateSeason(fixture.tester, { groupId, seasonId: created.id, reason: "Synthetic season", correlationId: randomUUID() }, at(-80));
   const now = new Date();
