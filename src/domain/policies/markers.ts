@@ -6,6 +6,9 @@ export const markerOrder: readonly MarkerKey[] = ["vo2", "waist_height", "hba1c"
 /** A marker's name as a label or heading, e.g. "Waist-to-height". */
 export const markerLabels: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "Waist-to-height", hba1c: "HbA1c", resting_heart_rate: "Resting heart rate", body_fat: "Body fat", sleep: "Sleep" };
 
+/** A marker's graph title: the waist graph plots waist in cm, not the waist-to-height ratio, so it is just "Waist". */
+export const graphLabels: Record<MarkerKey, string> = { ...markerLabels, waist_height: "Waist" };
+
 /** A marker's name inside a sentence, e.g. "Your waist-to-height reading". */
 export const markerNamesInText: Record<MarkerKey, string> = { vo2: "VO₂ max", waist_height: "waist-to-height", hba1c: "HbA1c", resting_heart_rate: "resting heart rate", body_fat: "body fat", sleep: "sleep" };
 

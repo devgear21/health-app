@@ -132,12 +132,24 @@ export function buildLeaderboardTable(input: { participants: LeaderboardParticip
 }
 
 export type PublicationState = "published" | "superseded" | "unpublished";
+const standingsHistoryStates: readonly PublicationState[] = ["published", "superseded"];
+const inStandingsHistory = (state: PublicationState | undefined) => state === undefined || standingsHistoryStates.includes(state);
+
+type HistoryPublication = { id: string; state: PublicationState; asOf: string; supersedesId: string | null };
 /**
- * The publications that make up a season's standings history: the current one and every one it superseded. Each daily
- * update supersedes the one before, so superseded publications are the history. Withdrawn (unpublished) ones are not.
+ * The publications that make up a season's standings history: the current one and each one a later day's update
+ * replaced (every daily update supersedes the one before). A publication replaced by one with the same as-of day was
+ * replaced by an admin because it was wrong, so it is left out, as are withdrawn (unpublished) ones.
  */
-export const standingsHistoryStates = ["published", "superseded"] as const satisfies readonly PublicationState[];
-const inStandingsHistory = (state: PublicationState | undefined) => state === undefined || (standingsHistoryStates as readonly PublicationState[]).includes(state);
+export function standingsHistory<T extends HistoryPublication>(publications: readonly T[]): T[] {
+  const replacementOf = new Map(publications.flatMap((publication) => (publication.supersedesId ? [[publication.supersedesId, publication] as const] : [])));
+  return publications.filter((publication) => {
+    if (!inStandingsHistory(publication.state)) return false;
+    if (publication.state !== "superseded") return true;
+    const replacement = replacementOf.get(publication.id);
+    return !replacement || replacement.asOf.slice(0, 10) > publication.asOf.slice(0, 10);
+  });
+}
 
 type PublishedRun = { runId: string; publishedAt: Date; state?: PublicationState };
 const utcDay = (time: Date) => time.toISOString().slice(0, 10);
