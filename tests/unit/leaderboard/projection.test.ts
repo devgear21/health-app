@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeaderboardTable, comparisonPublication, displayScore, unrankedReason, type LeaderboardSnapshot } from "@/domain/leaderboard/projection";
+import { buildLeaderboardTable, comparisonPublication, displayScore, lastUpdated, unrankedReason, type LeaderboardSnapshot } from "@/domain/leaderboard/projection";
 
 const participants = [
   { id:"a", alias:"Alpha", privacyPreset:"score_rank" as const },
@@ -86,6 +86,14 @@ describe("incomplete rows",()=>{
     const [row]=buildLeaderboardTable({participants,current:[snapshot("a",{overall:"80",health:"80",improvement:"80"},{overall:1,health:1,improvement:1})]}).ranked;
     expect(row!.expired).toBeNull();
   });
+});
+
+describe("when the standings were last updated",()=>{
+  const now=new Date("2026-11-21T15:00:00Z");
+  it("says today with the time in the viewer's time zone",()=>expect(lastUpdated(new Date("2026-11-21T02:05:00Z"),now,"Europe/London")).toBe("Updated today at 02:05"));
+  it("says yesterday",()=>expect(lastUpdated(new Date("2026-11-20T02:05:00Z"),now,"Europe/London")).toBe("Updated yesterday at 02:05"));
+  it("gives the date for older updates",()=>expect(lastUpdated(new Date("2026-11-14T02:05:00Z"),now,"Europe/London")).toBe("Updated 14 Nov at 02:05"));
+  it("uses the viewer's calendar day, not the server's",()=>expect(lastUpdated(new Date("2026-11-21T02:05:00Z"),new Date("2026-11-21T06:00:00Z"),"America/New_York")).toBe("Updated yesterday at 21:05"));
 });
 
 describe("movement this week",()=>{
