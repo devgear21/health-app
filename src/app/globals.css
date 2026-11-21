@@ -615,3 +615,28 @@ th { color: var(--muted); font-size: .8125rem; font-weight: 500; }
 .install-card h2 { font-size: 1.25rem; font-weight: 400; margin: 0 0 .35rem; }
 .install-card p { color: var(--ink); margin: 0; }
 .install-card .actions { margin-top: 1rem; }
+
+/* Progress graphs: plain SVG line graphs (see src/ui/line-graph.tsx). */
+.progress-graphs { display: grid; gap: .75rem; margin: 0 0 1.25rem; }
+.range-selector { background: var(--sunken); border-radius: 999px; display: flex; gap: .2rem; justify-self: start; max-width: 100%; overflow-x: auto; padding: .25rem; }
+.range-selector a { border-radius: 999px; color: var(--muted); font-size: .8125rem; font-weight: 600; padding: .4rem .8rem; text-decoration: none; white-space: nowrap; }
+.range-selector a:hover { color: var(--ink); }
+.range-selector a[aria-current="page"] { background: var(--surface); color: var(--ink); }
+.graph-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.graph-card { display: grid; gap: .6rem; padding: 1rem; }
+.graph-card .section-heading h2 { margin: 0; }
+.graph-card .empty-state { margin: 0; }
+.graph-heading { align-items: baseline; display: flex; gap: .5rem; padding: .6rem .85rem; }
+.graph-heading h3 { font-size: 1rem; margin: 0; }
+.graph-heading small { opacity: .85; }
+.line-graph { display: block; height: auto; width: 100%; }
+.line-graph .axis { stroke: var(--line-strong); stroke-width: 1; }
+.line-graph .tick { fill: var(--muted); font-size: 10px; }
+.line-graph .baseline { stroke: var(--muted); stroke-dasharray: 4 4; stroke-width: 1; }
+.line-graph .trend { fill: none; stroke: var(--ink); stroke-linejoin: round; stroke-width: 2; }
+.line-graph .trend.all { stroke: var(--line-strong); stroke-width: 1; }
+.line-graph .dot { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5; }
+.line-graph .dot.not-counted { fill: var(--surface); stroke: var(--muted); }
+.graph-legend { align-items: center; display: flex; gap: .35rem; margin: 0; }
+.legend-dot { background: var(--ink); border-radius: 50%; display: inline-block; height: .55rem; width: .55rem; }
+.legend-dot.not-counted { background: var(--surface); border: 1.5px solid var(--muted); margin-left: .5rem; }
