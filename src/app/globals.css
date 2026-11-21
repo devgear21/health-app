@@ -153,6 +153,10 @@ nav, .admin-header { align-items: center; display: flex; justify-content: space-
 .success-panel h2 { font-size: 1.25rem; }
 .home-note { align-items: baseline; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-control); display: block; font-size: .9375rem; margin: 0 0 .75rem; padding: .85rem 1rem; }
 .home-note.improve-next { background: var(--lime-soft); border-color: #dcea8c; }
+.expiry-notice { align-items: center; display: flex; gap: .75rem; justify-content: space-between; }
+.expiry-notice.is-warning { background: var(--amber-soft); border-color: transparent; color: var(--amber-ink); }
+.expiry-notice.is-expired { background: var(--red-soft); border-color: transparent; }
+.expiry-notice .button { flex: none; }
 .safety-line { color: var(--muted); font-size: .8125rem; margin: 2rem 0 0; text-align: center; }
 .safety-note, .submission-note { background: var(--sunken); border-radius: var(--radius-control); display: grid; gap: .2rem; margin: 1rem 0 1.5rem; padding: .85rem 1rem; }
 .safety-note span, .submission-note span { color: var(--muted); font-size: .8125rem; line-height: 1.45; }

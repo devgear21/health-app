@@ -20,6 +20,7 @@ export async function resetSyntheticFixture(db: pg.PoolClient) {
   await db.query(`update seasons set current_publication_id=null where group_id=$1`, [group]);
   await db.query(`delete from jobs where type='season_calculation' and payload->>'runId' in (select id::text from calculation_runs where season_id in ${seasonIds})`, [group]);
   await db.query(`delete from badge_awards where run_id in ${runIds}`, [group]);
+  await db.query(`delete from participant_notices where season_id in ${seasonIds}`, [group]);
   await db.query(`delete from publications where season_id in ${seasonIds}`, [group]);
   await db.query(`delete from score_snapshots where run_id in ${runIds}`, [group]);
   await db.query(`delete from calculation_runs where season_id in ${seasonIds}`, [group]);

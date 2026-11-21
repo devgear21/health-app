@@ -1,36 +1,83 @@
 import "server-only";
 
-import { and, eq, inArray, like } from "drizzle-orm";
+import { and, desc, eq, inArray, like } from "drizzle-orm";
 
-import { whatsDue, type Due, type DueSeason } from "@/domain/scheduling/whats-due";
+import { expiriesFromTrace } from "@/domain/scheduling/expiry-notices";
+import { whatsDue, type Due, type DueNotice, type DueSeason } from "@/domain/scheduling/whats-due";
 import { db } from "@/server/db";
-import { calculationRuns, seasons } from "@/server/db/schema";
+import { user } from "@/server/db/auth-schema";
+import { calculationRuns, memberships, outbox, participantNotices, participants, scoreSnapshots, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
+import { expiryWarningNotification } from "@/server/notifications/expiry-warning";
 import { queueScheduledCalculation } from "@/server/services/request-calculation";
 
 /** How often the background worker asks what's due. Deduplication keys make extra checks harmless. */
 export const DAILY_UPDATE_CHECK_MS = 60_000;
 
 /**
- * The daily trigger: asks "what's due" and carries out the answer. Runs go onto the existing calculation queue (and
- * publish themselves when they complete). A trigger that fires twice does nothing extra, because each due run's key is
- * already recorded.
+ * Marker expiry dates from each active season's latest completed calculation, for participants who are still taking
+ * part, with the email address a warning goes to.
  */
-export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; queued: number; failed: number }> {
+async function latestExpiries(seasonIds: string[]) {
+  if (!seasonIds.length) return { expiries: [], emails: new Map<string, string>() };
+  const latestRuns = await db.selectDistinctOn([calculationRuns.seasonId], { runId: calculationRuns.id, seasonId: calculationRuns.seasonId }).from(calculationRuns)
+    .where(and(inArray(calculationRuns.seasonId, seasonIds), eq(calculationRuns.state, "completed")))
+    .orderBy(calculationRuns.seasonId, desc(calculationRuns.completedAt));
+  if (!latestRuns.length) return { expiries: [], emails: new Map<string, string>() };
+  const rows = await db.select({ runId: scoreSnapshots.runId, participantId: scoreSnapshots.participantId, trace: scoreSnapshots.trace, email: user.email }).from(scoreSnapshots)
+    .innerJoin(participants, eq(participants.id, scoreSnapshots.participantId))
+    .innerJoin(memberships, and(eq(memberships.groupId, participants.groupId), eq(memberships.userId, participants.userId)))
+    .innerJoin(user, eq(user.id, participants.userId))
+    .where(and(inArray(scoreSnapshots.runId, latestRuns.map((run) => run.runId)), eq(participants.participationStatus, "active"), eq(memberships.status, "active")));
+  const seasonOf = new Map(latestRuns.map((run) => [run.runId, run.seasonId]));
+  return {
+    expiries: rows.flatMap((row) => expiriesFromTrace(row.trace, { participantId: row.participantId, seasonId: seasonOf.get(row.runId)! })),
+    emails: new Map(rows.map((row) => [row.participantId, row.email])),
+  };
+}
+
+/** Stores one notice and, for a warning, enqueues its privacy-safe email. Both are deduplicated, so repeats do nothing. */
+async function createNotice(notice: DueNotice, email: string | undefined): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [created] = await tx.insert(participantNotices).values({ participantId: notice.participantId, seasonId: notice.seasonId, kind: notice.kind, marker: notice.marker, expiresOn: notice.expiresOn, deduplicationKey: notice.key })
+      .onConflictDoNothing({ target: participantNotices.deduplicationKey }).returning({ id: participantNotices.id });
+    if (!created) return false;
+    if (notice.kind === "warning" && email) {
+      const message = expiryWarningNotification();
+      await tx.insert(outbox).values({ type: "expiry_warning", recipientEmail: email, subject: message.subject, textBody: message.textBody, deduplicationKey: `expiry-warning:${created.id}` })
+        .onConflictDoNothing({ target: outbox.deduplicationKey });
+    }
+    return true;
+  });
+}
+
+/**
+ * The daily trigger: asks "what's due" and carries out the answer. Runs go onto the existing calculation queue (and
+ * publish themselves when they complete); expiry notices are stored for the app, and each warning enqueues one email.
+ * A trigger that fires twice does nothing extra, because each due run's and notice's key is already recorded.
+ */
+export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; queued: number; notified: number; failed: number }> {
   const modes = env.OFFICIAL_ACTIVATION_ENABLED ? (["simulation", "official"] as const) : (["simulation"] as const);
   const activeSeasons = await db.select({ seasonId: seasons.id, groupId: seasons.groupId, baselineEndsOn: seasons.baselineEndsOn, endsOn: seasons.endsOn })
     .from(seasons).where(and(eq(seasons.state, "active"), inArray(seasons.mode, [...modes])));
-  if (!activeSeasons.length) return { due: { runs: [] }, queued: 0, failed: 0 };
+  if (!activeSeasons.length) return { due: { runs: [], notices: [] }, queued: 0, notified: 0, failed: 0 };
+  const seasonIds = activeSeasons.map((season) => season.seasonId);
   const scheduled = await db.select({ seasonId: calculationRuns.seasonId, key: calculationRuns.idempotencyKey }).from(calculationRuns)
-    .where(and(inArray(calculationRuns.seasonId, activeSeasons.map((season) => season.seasonId)), like(calculationRuns.idempotencyKey, "scheduled-calculation:%")));
+    .where(and(inArray(calculationRuns.seasonId, seasonIds), like(calculationRuns.idempotencyKey, "scheduled-calculation:%")));
   const dueSeasons: DueSeason[] = activeSeasons.map((season) => ({
     ...season,
     baselineEndsOn: String(season.baselineEndsOn),
     endsOn: String(season.endsOn),
     queuedRunKeys: scheduled.filter((run) => run.seasonId === season.seasonId).map((run) => run.key),
   }));
-  const due = whatsDue({ now, seasons: dueSeasons });
+  const { expiries, emails } = await latestExpiries(seasonIds);
+  const participantIds = [...new Set(expiries.map((expiry) => expiry.participantId))];
+  const noticeKeys = participantIds.length
+    ? (await db.select({ key: participantNotices.deduplicationKey }).from(participantNotices).where(inArray(participantNotices.participantId, participantIds))).map((row) => row.key)
+    : [];
+  const due = whatsDue({ now, seasons: dueSeasons, expiries, noticeKeys });
   let queued = 0;
+  let notified = 0;
   let failed = 0;
   for (const run of due.runs) {
     // One season's problem (for example an unfrozen configuration) must not hold up the others.
@@ -41,5 +88,12 @@ export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; 
       failed += 1;
     }
   }
-  return { due, queued, failed };
+  for (const notice of due.notices) {
+    try {
+      if (await createNotice(notice, emails.get(notice.participantId))) notified += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  return { due, queued, notified, failed };
 }
