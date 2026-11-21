@@ -6,7 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { ProgressBlocks } from "@/app/progress/progress-blocks";
-import { buildMarkerGraphs, buildProgressBlocks, buildScoreGraph, parseGraphRange } from "@/domain/dashboard/progress";
+import { buildMarkerGraphs, buildProgressBlocks, buildScoreGraph, parseGraphRange, peerGraphReadings } from "@/domain/dashboard/progress";
 import { awardsHeldBy } from "@/domain/engagement/category-awards";
 import { scoredMeasurementIds, verifiedMarkers } from "@/domain/evidence/verification";
 import { displayScore } from "@/domain/leaderboard/projection";
@@ -36,7 +36,7 @@ export default async function ParticipantProfilePage(props:{params:Promise<{part
   // Only people in the viewer's own competition, so a profile id from elsewhere looks exactly like one that does not exist.
   const [person]=await db.select({id:participants.id,alias:participants.alias,privacyPreset:participants.privacyPreset,photoStorageKey:participants.photoStorageKey}).from(participants).where(and(eq(participants.id,participantId),eq(participants.groupId,viewer.groupId),eq(participants.participationStatus,"active"))).limit(1);
   if(!person)notFound();
-  const [published]=await db.select({seasonId:seasons.id,seasonName:seasons.name,runId:publications.runId,sequence:publications.sequence,rules:scoringConfigs.rules}).from(seasons).innerJoin(publications,eq(publications.id,seasons.currentPublicationId)).innerJoin(scoringConfigs,eq(scoringConfigs.id,seasons.configId)).where(and(eq(seasons.groupId,viewer.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)).limit(1);
+  const [published]=await db.select({seasonId:seasons.id,seasonName:seasons.name,baselineStartsOn:seasons.baselineStartsOn,runId:publications.runId,sequence:publications.sequence,rules:scoringConfigs.rules}).from(seasons).innerJoin(publications,eq(publications.id,seasons.currentPublicationId)).innerJoin(scoringConfigs,eq(scoringConfigs.id,seasons.configId)).where(and(eq(seasons.groupId,viewer.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)).limit(1);
   const [snapshot,previous,awards]=published?await Promise.all([
     db.select().from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,published.runId),eq(scoreSnapshots.participantId,person.id))).limit(1).then(rows=>rows[0]),
     db.select({overallRank:scoreSnapshots.overallRank}).from(publications).innerJoin(scoreSnapshots,and(eq(scoreSnapshots.runId,publications.runId),eq(scoreSnapshots.participantId,person.id))).where(and(eq(publications.seasonId,published.seasonId),lt(publications.sequence,published.sequence))).orderBy(desc(publications.sequence)).limit(1).then(rows=>rows[0]),
@@ -57,7 +57,7 @@ export default async function ParticipantProfilePage(props:{params:Promise<{part
     recognitions:[...(published?awardsHeldBy(await categoryAwardsForRun(published.runId,published.rules),person.id).map(award=>({title:award.title,marker:null})):[]),...awards.map(award=>({title:award.title,marker:award.marker==="overall"?null:award.marker as MarkerKey}))],
     markerScores:Object.fromEntries(markerKeys.flatMap(marker=>{const score=record(traceMarkers[marker]).currentScore;return typeof score==="string"?[[marker,score]]:[];})),
     progress:snapshot?buildProgressBlocks({trace:snapshot.trace,activeMarkers}):[],
-    graphs:{markers:snapshot&&graphData?buildMarkerGraphs({readings:graphData.readings,trace:snapshot.trace,activeMarkers,range,now}):[],score:buildScoreGraph({updates:graphData?.updates??[],range,now})},
+    graphs:{markers:snapshot&&graphData&&published?buildMarkerGraphs({readings:peerGraphReadings(graphData.readings,{trace:snapshot.trace,seasonStartsOn:published.baselineStartsOn,healthDataWithdrawn:graphData.healthDataWithdrawn}),trace:snapshot.trace,activeMarkers,range,now}):[],score:buildScoreGraph({updates:graphData?.updates??[],range,now})},
   },person.privacyPreset);
   const verified=profile.progress&&snapshot?verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified:[];
   const isViewer=person.id===viewer.participantId;
