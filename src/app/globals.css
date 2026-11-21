@@ -153,6 +153,13 @@ nav, .admin-header { align-items: center; display: flex; justify-content: space-
 .success-panel h2 { font-size: 1.25rem; }
 .home-note { align-items: baseline; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-control); display: block; font-size: .9375rem; margin: 0 0 .75rem; padding: .85rem 1rem; }
 .home-note.improve-next { background: var(--lime-soft); border-color: #dcea8c; }
+.home-note.expiring-soon ul { margin: .35rem 0 0; padding-left: 1.1rem; }
+.season-starting h2 { font-size: 1.25rem; }
+.baseline-checklist { display: grid; gap: .4rem; list-style: none; margin: 1rem 0; padding: 0; }
+.baseline-checklist li { align-items: baseline; background: var(--sunken); border-radius: var(--radius-control); display: flex; flex-wrap: wrap; gap: .25rem 1rem; justify-content: space-between; padding: .65rem .9rem; }
+.baseline-checklist li span { color: var(--muted); display: inline-flex; gap: .3rem; align-items: center; }
+.baseline-checklist li.is-done { background: var(--mint); }
+.baseline-checklist li.is-done span { color: inherit; }
 .safety-line { color: var(--muted); font-size: .8125rem; margin: 2rem 0 0; text-align: center; }
 .safety-note, .submission-note { background: var(--sunken); border-radius: var(--radius-control); display: grid; gap: .2rem; margin: 1rem 0 1.5rem; padding: .85rem 1rem; }
 .safety-note span, .submission-note span { color: var(--muted); font-size: .8125rem; line-height: 1.45; }
@@ -168,6 +175,7 @@ nav, .admin-header { align-items: center; display: flex; justify-content: space-
 .verified-chip, .coverage-chip { border-radius: .45rem; font-size: .75rem; font-weight: 600; justify-self: start; padding: .15rem .45rem; }
 .verified-chip { background: var(--mint); color: #33491f; }
 .coverage-chip { background: var(--amber-soft); color: var(--amber-ink); }
+.expired-note { color: var(--amber-ink); font-size: .75rem; }
 .verified-tag { align-items: center; color: var(--muted); display: inline-flex; font-size: .8125rem; font-weight: 500; gap: .25rem; }
 .verified-tag.is-verified { color: var(--green); font-weight: 600; }
 .marker-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
