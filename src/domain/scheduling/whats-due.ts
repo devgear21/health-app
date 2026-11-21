@@ -1,0 +1,77 @@
+/**
+ * "What's due": the single decision point for the daily update. Given the active seasons, what is already queued and the
+ * current time, it says which scheduled work to carry out. It is pure; the daily trigger in the background worker acts on it.
+ */
+
+export const DAILY_UPDATE_TIME_ZONE = "Europe/London";
+const DAILY_UPDATE_HOUR = 2;
+
+export type DueSeason = {
+  seasonId: string;
+  groupId: string;
+  /** Last day of the baseline window (YYYY-MM-DD); live standings start the day after. */
+  baselineEndsOn: string;
+  /** The season's last day (YYYY-MM-DD). */
+  endsOn: string;
+  /** Keys of the scheduled runs already queued or done for this season. */
+  queuedRunKeys: readonly string[];
+};
+
+export type ScheduledRunKind = "daily" | "final";
+
+export type DueRun = {
+  /** "daily" is a live-standings update; "final" covers the whole last day and becomes the final standings. */
+  kind: ScheduledRunKind;
+  seasonId: string;
+  groupId: string;
+  /** The season day the run is for: its date for a daily run, the season's last day for the final run. */
+  dueOn: string;
+  /** Evidence cutoff: 02:00 UK time on the day the run is due. */
+  cutoffAt: Date;
+  /** Deduplication key: a run with this key is queued at most once. */
+  key: string;
+};
+
+/** Everything the daily trigger should do now. Further kinds of work are added as further fields. */
+export type Due = { runs: DueRun[] };
+
+export function scheduledRunKey(seasonId: string, kind: ScheduledRunKind, dueOn: string): string {
+  return `scheduled-calculation:${seasonId}:${kind}:${dueOn}`;
+}
+
+function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The calendar date (YYYY-MM-DD) of an instant in a time zone. */
+function localDate(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
+}
+
+/** The instant at which the wall clock in a time zone shows the given date and hour. */
+function localInstant(date: string, hour: number, timeZone: string): Date {
+  const guess = Date.parse(`${date}T${String(hour).padStart(2, "0")}:00:00Z`);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(new Date(guess)).map((part) => [part.type, part.value]));
+  const wall = Date.parse(`${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}Z`);
+  return new Date(guess - (wall - guess));
+}
+
+const updateTimeOn = (date: string) => localInstant(date, DAILY_UPDATE_HOUR, DAILY_UPDATE_TIME_ZONE);
+
+export function whatsDue(input: { now: Date; seasons: readonly DueSeason[] }): Due {
+  const today = localDate(input.now, DAILY_UPDATE_TIME_ZONE);
+  // The most recent day whose 02:00 update time has passed.
+  const latest = input.now >= updateTimeOn(today) ? today : addDays(today, -1);
+  const runs = input.seasons.flatMap((season): DueRun[] => {
+    let run: DueRun | null = null;
+    if (latest > season.endsOn) {
+      run = { kind: "final", seasonId: season.seasonId, groupId: season.groupId, dueOn: season.endsOn, cutoffAt: updateTimeOn(addDays(season.endsOn, 1)), key: scheduledRunKey(season.seasonId, "final", season.endsOn) };
+    } else if (latest > season.baselineEndsOn) {
+      run = { kind: "daily", seasonId: season.seasonId, groupId: season.groupId, dueOn: latest, cutoffAt: updateTimeOn(latest), key: scheduledRunKey(season.seasonId, "daily", latest) };
+    }
+    return run && !season.queuedRunKeys.includes(run.key) ? [run] : [];
+  });
+  return { runs };
+}
