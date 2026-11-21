@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import type { SeasonStart } from "@/server/services/season-start";
+import type { SeasonStart } from "@/domain/dashboard/season-start";
 import { Icon } from "@/ui/icons";
 import { markerLabels } from "@/domain/policies/markers";
 

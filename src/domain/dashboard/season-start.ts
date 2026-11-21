@@ -8,6 +8,8 @@ import { DAY_MS } from "@/domain/dates";
 export type ChecklistReading = { marker: string; method: string; capturedAt: string };
 /** One line of the "Season starting" checklist: whether the marker has enough for a baseline, and if not what it still needs. */
 export type ChecklistItem = { marker: MarkerKey; done: boolean; needs: string | null };
+/** What a participant sees while the season is starting: when live standings begin and their baseline checklist (null for a viewer with no participant). */
+export type SeasonStart = { seasonName: string; baselineEndsOn: string; liveFrom: string; checklist: ChecklistItem[] | null };
 
 
 /** Before the baseline window closes there are no live standings; participants see the "Season starting" checklist instead. */
