@@ -3,7 +3,7 @@ import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
 
 import { scoringRulesInput } from "@/contracts/seasons";
-import { baselineChecklist, seasonStarting, type ChecklistItem } from "@/domain/dashboard/season-start";
+import { baselineChecklist, seasonStarting, type SeasonStart } from "@/domain/dashboard/season-start";
 import { countsTowardScore } from "@/domain/evidence/review-policy";
 import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 import { db } from "@/server/db";
@@ -11,7 +11,6 @@ import { scoringConfigs, seasons } from "@/server/db/schema";
 import { markerOrder } from "@/domain/policies/markers";
 import { addDays } from "@/domain/dates";
 
-export type SeasonStart = { seasonName: string; baselineEndsOn: string; liveFrom: string; checklist: ChecklistItem[] | null };
 
 
 /**
