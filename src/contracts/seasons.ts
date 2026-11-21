@@ -105,10 +105,16 @@ export const createSeasonInput = z.object({
   endsOn: isoDate,
   baselineStartsOn: isoDate,
   baselineEndsOn: isoDate,
-  endpointStartsOn: isoDate,
-  endpointEndsOn: isoDate,
   correlationId: z.string().uuid(),
 });
+
+/** A season runs from startsOn to endsOn; its baseline window sits inside it and closes before the season's last day. */
+export function seasonWindowsValid(input: { startsOn: string; endsOn: string; baselineStartsOn: string; baselineEndsOn: string }): boolean {
+  return input.startsOn < input.endsOn
+    && input.baselineStartsOn >= input.startsOn
+    && input.baselineEndsOn >= input.baselineStartsOn
+    && input.baselineEndsOn < input.endsOn;
+}
 
 export const activateSeasonInput = z.object({
   groupId: z.string().uuid(),

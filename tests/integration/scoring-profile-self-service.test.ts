@@ -62,7 +62,7 @@ run.sequential("participant self-declared scoring profile", () => {
 
   it("locks the profile once a season is active", async () => {
     await pool.query(`insert into scoring_configs (id, group_id, version, state, rules, rationale, content_hash, frozen_at, effective_from) values ($1, $2, 'self-profile-test', 'frozen', '{}', 'test', $3, now(), now())`, [configId, groupId, randomUUID()]);
-    await pool.query(`insert into seasons (id, group_id, name, mode, starts_on, ends_on, baseline_starts_on, baseline_ends_on, endpoint_starts_on, endpoint_ends_on, state, config_id) values ($1, $2, 'Active', 'simulation', '2026-11-20', '2027-02-17', '2026-11-20', '2026-12-03', '2027-02-04', '2027-02-17', 'active', $3)`, [seasonId, groupId, configId]);
+    await pool.query(`insert into seasons (id, group_id, name, mode, starts_on, ends_on, baseline_starts_on, baseline_ends_on, state, config_id) values ($1, $2, 'Active', 'simulation', '2026-11-20', '2027-02-17', '2026-11-20', '2026-12-03', 'active', $3)`, [seasonId, groupId, configId]);
     const { declareOwnScoringProfile } = await import("@/server/services/scoring-profiles");
     await expect(declareOwnScoringProfile(userId, { ...input, heightCm: "190", correlationId: randomUUID() })).rejects.toMatchObject({ code: "locked_during_season" });
   });
