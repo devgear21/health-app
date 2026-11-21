@@ -1,10 +1,11 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import type { GraphReading } from "@/domain/dashboard/progress";
 import { healthDataWithdrawnAt } from "@/domain/profiles/consent";
 import { db } from "@/server/db";
+import { latestReviewDecision } from "@/server/db/measurement-status";
 import { consentEvents, measurements, publications, scoreSnapshots, seasons } from "@/server/db/schema";
 import { groupStandingsHistoryIds } from "./standings";
 
@@ -18,7 +19,7 @@ export async function participantGraphData(groupId: string, participantId: strin
     db.select({
       id: measurements.id, marker: measurements.marker, capturedAt: measurements.capturedAt, normalizedPayload: measurements.normalizedPayload, supersedesId: measurements.supersedesId,
       intakeFlags: measurements.intakeFlags,
-      reviewDecision: sql<string | null>`(select er.decision from evidence_reviews er where er.measurement_id = ${measurements.id} order by er.created_at desc, er.id desc limit 1)`,
+      reviewDecision: latestReviewDecision(measurements.id),
     }).from(measurements).where(and(eq(measurements.groupId, groupId), eq(measurements.participantId, participantId))),
     db.select({ publicationId: publications.id, publishedAt: publications.publishedAt, overallScore: scoreSnapshots.overallScore })
       .from(publications).innerJoin(seasons, eq(seasons.id, publications.seasonId))
