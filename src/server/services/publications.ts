@@ -12,12 +12,12 @@ import { auditEvents, calculationRuns, memberships, outbox, participants, public
 import { env } from "@/server/env";
 import { user } from "@/server/db/auth-schema";
 import { publicationNotification } from "@/server/notifications/publication";
-import { publicationEmail } from "@/domain/scheduling/standings";
+import { publicationEmail, scheduledPublishingPaused } from "@/domain/scheduling/standings";
 import type { ScheduledRunKind } from "@/domain/scheduling/whats-due";
 import { DAILY_UPDATE_SERVICE } from "./request-calculation";
 
 export class PublicationError extends Error {
-  constructor(readonly code: "not_found" | "run_not_completed" | "run_season_mismatch" | "snapshot_set_incomplete" | "already_published" | "not_current" | "official_publication_disabled") {
+  constructor(readonly code: "not_found" | "run_not_completed" | "run_season_mismatch" | "snapshot_set_incomplete" | "already_published" | "not_current" | "official_publication_disabled" | "scheduled_publishing_paused") {
     super(code);
     this.name = "PublicationError";
   }
@@ -47,7 +47,7 @@ function runSchedule(inputManifest: unknown): ScheduledRunKind | null {
  * Publishes a completed run the daily update queued. Runs an admin requested are left for the admin to publish.
  * Returns whether the run is now published, so a retried job treats an earlier publication as done.
  */
-export async function publishScheduledRun(runId: string, now = new Date()): Promise<"published" | "already_published" | "not_scheduled"> {
+export async function publishScheduledRun(runId: string, now = new Date()): Promise<"published" | "already_published" | "not_scheduled" | "paused"> {
   const [run] = await db.select({ seasonId: calculationRuns.seasonId, inputManifest: calculationRuns.inputManifest, groupId: seasons.groupId })
     .from(calculationRuns).innerJoin(seasons, eq(seasons.id, calculationRuns.seasonId)).where(eq(calculationRuns.id, runId)).limit(1);
   if (!run) throw new PublicationError("not_found");
@@ -58,6 +58,7 @@ export async function publishScheduledRun(runId: string, now = new Date()): Prom
     return "published";
   } catch (error) {
     if (error instanceof PublicationError && error.code === "already_published") return "already_published";
+    if (error instanceof PublicationError && error.code === "scheduled_publishing_paused") return "paused";
     throw error;
   }
 }
@@ -68,6 +69,10 @@ async function publishRun(input: { groupId: string; seasonId: string; runId: str
     const [season] = await tx.select().from(seasons).where(and(eq(seasons.id, input.seasonId), eq(seasons.groupId, input.groupId))).for("update").limit(1);
     if (!season) throw new PublicationError("not_found");
     if (season.mode === "official" && !env.OFFICIAL_ACTIVATION_ENABLED) throw new PublicationError("official_publication_disabled");
+    if ("serviceIdentity" in input.publisher) {
+      const history = await tx.select({ sequence: publications.sequence, state: publications.state }).from(publications).where(eq(publications.seasonId, season.id));
+      if (scheduledPublishingPaused(history)) throw new PublicationError("scheduled_publishing_paused");
+    }
     const [run] = await tx.select().from(calculationRuns).where(eq(calculationRuns.id, input.runId)).limit(1);
     if (!run) throw new PublicationError("not_found");
     if (run.seasonId !== season.id) throw new PublicationError("run_season_mismatch");
