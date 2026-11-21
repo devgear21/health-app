@@ -71,7 +71,7 @@ export async function seedPopulation(pool: pg.Pool, label: string, personas: Per
       if (spec.tag === "wrong_vo2") {
         tagged.wrongVo2 = created.id;
         const corrected = await submitOwnMeasurement(userId, {
-          measurement: { ...spec.measurement, value: String(spec.window === "baseline" ? persona.baseline.vo2 : persona.endpoint.vo2) } as never,
+          measurement: { ...spec.measurement, value: String(spec.window === "baseline" ? persona.baseline.vo2 : persona.recent.vo2) } as never,
           capturedAt: spec.capturedAt, sourceTimeZone: "UTC", method: spec.method, deviceModel: spec.deviceModel,
           sourceEventId: `${persona.key}-${index}-correction`, supersedesId: created.id, correlationId: randomUUID(),
         });
