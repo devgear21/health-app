@@ -38,13 +38,13 @@ async function latestExpiries(seasonIds: string[]) {
 }
 
 /** Stores one notice and, for a warning, enqueues its privacy-safe email. Both are deduplicated, so repeats do nothing. */
-async function createNotice(notice: DueNotice, email: string | undefined): Promise<boolean> {
+async function createNotice(notice: DueNotice, email: string | undefined, simulation: boolean): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [created] = await tx.insert(participantNotices).values({ participantId: notice.participantId, seasonId: notice.seasonId, kind: notice.kind, marker: notice.marker, expiresOn: notice.expiresOn, deduplicationKey: notice.key })
       .onConflictDoNothing({ target: participantNotices.deduplicationKey }).returning({ id: participantNotices.id });
     if (!created) return false;
     if (notice.kind === "warning" && email) {
-      const message = expiryWarningNotification();
+      const message = expiryWarningNotification({ simulation });
       await tx.insert(outbox).values({ type: "expiry_warning", recipientEmail: email, subject: message.subject, textBody: message.textBody, deduplicationKey: `expiry-warning:${created.id}` })
         .onConflictDoNothing({ target: outbox.deduplicationKey });
     }
@@ -61,16 +61,18 @@ export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; 
   const modes = env.OFFICIAL_ACTIVATION_ENABLED ? (["simulation", "official"] as const) : (["simulation"] as const);
   // Recently ended seasons are included so one ended on its last day still gets its final run; whatsDue decides.
   const recentlyEnded = new Date(now.getTime() - (FINAL_RUN_CATCH_UP_DAYS + 1) * 86_400_000).toISOString().slice(0, 10);
-  const candidateSeasons = await db.select({ seasonId: seasons.id, groupId: seasons.groupId, baselineEndsOn: seasons.baselineEndsOn, endsOn: seasons.endsOn, state: seasons.state, endedAt: seasons.endedAt })
+  const candidateSeasons = await db.select({ seasonId: seasons.id, groupId: seasons.groupId, baselineEndsOn: seasons.baselineEndsOn, endsOn: seasons.endsOn, state: seasons.state, endedAt: seasons.endedAt, mode: seasons.mode })
     .from(seasons).where(and(inArray(seasons.mode, [...modes]), or(eq(seasons.state, "active"), and(eq(seasons.state, "ended"), gte(seasons.endsOn, recentlyEnded)))));
   if (!candidateSeasons.length) return { due: { runs: [], notices: [] }, queued: 0, notified: 0, failed: 0 };
-  const activeSeasons = candidateSeasons.map(({ state, endedAt, ...season }) => ({ ...season, endedOn: state === "ended" && endedAt ? dailyUpdateDate(endedAt) : null }));
-  const seasonIds = activeSeasons.map((season) => season.seasonId);
+  const seasonIds = candidateSeasons.map((season) => season.seasonId);
+  const simulationSeasonIds = new Set(candidateSeasons.filter((season) => season.mode === "simulation").map((season) => season.seasonId));
   const activeSeasonIds = candidateSeasons.filter((season) => season.state === "active").map((season) => season.seasonId);
   const scheduled = await db.select({ seasonId: calculationRuns.seasonId, key: calculationRuns.idempotencyKey }).from(calculationRuns)
     .where(and(inArray(calculationRuns.seasonId, seasonIds), like(calculationRuns.idempotencyKey, "scheduled-calculation:%")));
-  const dueSeasons: DueSeason[] = activeSeasons.map((season) => ({
-    ...season,
+  const dueSeasons: DueSeason[] = candidateSeasons.map((season) => ({
+    seasonId: season.seasonId,
+    groupId: season.groupId,
+    endedOn: season.state === "ended" && season.endedAt ? dailyUpdateDate(season.endedAt) : null,
     baselineEndsOn: String(season.baselineEndsOn),
     endsOn: String(season.endsOn),
     queuedRunKeys: scheduled.filter((run) => run.seasonId === season.seasonId).map((run) => run.key),
@@ -95,7 +97,7 @@ export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; 
   }
   for (const notice of due.notices) {
     try {
-      if (await createNotice(notice, emails.get(notice.participantId))) notified += 1;
+      if (await createNotice(notice, emails.get(notice.participantId), simulationSeasonIds.has(notice.seasonId))) notified += 1;
     } catch {
       failed += 1;
     }
