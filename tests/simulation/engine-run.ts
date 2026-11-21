@@ -39,7 +39,7 @@ export function runEngine(personas: Persona[], rules: Rules, transform?: (person
       evidencePolicy: rules.evidencePolicy, evidenceRules: rules.evidenceRules, healthyBands: rules.healthyBands,
       measurements: engineMeasurements(persona, transform ? (rows) => transform(persona, rows) : undefined),
       baselineWindow: { start: `${SEASON.baseline.startsOn}T00:00:00Z`, endExclusive: `${dayAfter(SEASON.baseline.endsOn)}T00:00:00Z` },
-      asOf: SEASON.endpoint.endsOn,
+      asOf: SEASON.recent.endsOn,
     });
     return { participantId: persona.key, trace: calculation.trace };
   });

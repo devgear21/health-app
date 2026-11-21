@@ -2,26 +2,26 @@
 // Pure data: no database or service imports, so it can also drive engine-only checks.
 
 export type Window = { startsOn: string; endsOn: string };
-export type SeasonWindows = { baseline: Window; endpoint: Window };
+export type SeasonWindows = { baseline: Window; recent: Window };
 export const SEASON = {
   startsOn: "2027-01-01",
   endsOn: "2027-03-31",
   baseline: { startsOn: "2027-01-01", endsOn: "2027-01-14" } satisfies Window,
-  endpoint: { startsOn: "2027-03-18", endsOn: "2027-03-31" } satisfies Window,
+  recent: { startsOn: "2027-03-18", endsOn: "2027-03-31" } satisfies Window,
   cutoffAt: "2027-04-01T00:00:00Z",
 };
 
 export type Scenario =
   | "random"
   | "golden" // hand-computed oracle: only VO2 improves, 80 -> 100
-  | "maintainer" // inside every healthy band at baseline and endpoint
-  | "high_baseline_only" // inside the bands at baseline, outside at endpoint
+  | "maintainer" // inside every healthy band at baseline and recently
+  | "high_baseline_only" // inside the bands at baseline, outside recently
   | "tie" // identical evidence to the other tie participant
   | "late_joiner" // scoring profile only recorded after the baseline window opened
   | "no_profile" // context the profile form cannot record (e.g. age 80+), so no profile
   | "correction" // a wrong VO2 reading corrected mid-season
   | "disputed" // a disputed but reviewed-eligible reading
-  | "missing_endpoint" // no endpoint sleep evidence
+  | "missing_recent" // no recent sleep evidence
   | "shift_worker" // sleep flagged as shift work
   | "consent_withdrawn" // health-data consent withdrawn after all evidence was submitted
   | "rejected_evidence"; // reviewer rejects the baseline HbA1c
@@ -35,11 +35,11 @@ export type Persona = {
   category: "Male" | "Female";
   heightCm: number;
   baseline: MarkerValues;
-  endpoint: MarkerValues;
+  recent: MarkerValues;
 };
 
 export type ReadingSpec = {
-  window: "baseline" | "endpoint";
+  window: "baseline" | "recent";
   measurement: Record<string, unknown> & { marker: string };
   capturedAt: string;
   method: string;
@@ -67,8 +67,8 @@ const HEALTHY: MarkerValues = { vo2: 50, waistCm: 85, hba1c: 5.2, restingHr: 58,
 // Values that score clearly below the 80-point healthy bands.
 const UNHEALTHY: MarkerValues = { vo2: 33, waistCm: 102, hba1c: 6.2, restingHr: 78, bodyFat: 24, sleepHours: 5.5 };
 
-function fixed(key: string, scenario: Scenario, baseline: MarkerValues, endpoint: MarkerValues): Persona {
-  return { key, scenario, ageBand: "30-39", category: "Male", heightCm: 180, baseline, endpoint };
+function fixed(key: string, scenario: Scenario, baseline: MarkerValues, recent: MarkerValues): Persona {
+  return { key, scenario, ageBand: "30-39", category: "Male", heightCm: 180, baseline, recent };
 }
 
 export function randomPersona(key: string, next: () => number): Persona {
@@ -85,7 +85,7 @@ export function randomPersona(key: string, next: () => number): Persona {
   };
   // Mostly improvement, with some deterioration.
   const trend = next() * 1.3 - 0.3;
-  const endpoint: MarkerValues = {
+  const recent: MarkerValues = {
     vo2: round1(baseline.vo2 * (1 + 0.12 * trend)),
     waistCm: round1(baseline.waistCm * (1 - 0.05 * trend)),
     hba1c: round1(baseline.hba1c - 0.3 * trend),
@@ -93,25 +93,25 @@ export function randomPersona(key: string, next: () => number): Persona {
     bodyFat: round1(baseline.bodyFat * (1 - 0.08 * trend)),
     sleepHours: round1(Math.min(8.5, baseline.sleepHours + 0.6 * trend)),
   };
-  return { key, scenario: "random", ageBand, category, heightCm, baseline, endpoint };
+  return { key, scenario: "random", ageBand, category, heightCm, baseline, recent };
 }
 
 export function buildPopulation(seed: number, randomCount = 18): Persona[] {
   const next = rng(seed);
   const tieValues: MarkerValues = { vo2: 41.2, waistCm: 92, hba1c: 5.7, restingHr: 66, bodyFat: 19, sleepHours: 6.8 };
-  const tieEndpoint: MarkerValues = { ...tieValues, vo2: 44.1, restingHr: 62 };
+  const tieRecent: MarkerValues = { ...tieValues, vo2: 44.1, restingHr: 62 };
   return [
     // 38.64 / 48.3 = exactly 80% of the 30-39 Male VO2 target.
     fixed("golden", "golden", { ...HEALTHY, vo2: 38.64 }, { ...HEALTHY, vo2: 48.3 }),
     fixed("maintainer", "maintainer", HEALTHY, HEALTHY),
     fixed("high-baseline-only", "high_baseline_only", HEALTHY, UNHEALTHY),
-    fixed("tie-a", "tie", tieValues, tieEndpoint),
-    fixed("tie-b", "tie", tieValues, tieEndpoint),
+    fixed("tie-a", "tie", tieValues, tieRecent),
+    fixed("tie-b", "tie", tieValues, tieRecent),
     fixed("late-joiner", "late_joiner", UNHEALTHY, HEALTHY),
     fixed("no-profile", "no_profile", UNHEALTHY, HEALTHY),
     fixed("correction", "correction", UNHEALTHY, HEALTHY),
     fixed("disputed", "disputed", UNHEALTHY, HEALTHY),
-    fixed("missing-endpoint", "missing_endpoint", UNHEALTHY, HEALTHY),
+    fixed("missing-recent", "missing_recent", UNHEALTHY, HEALTHY),
     fixed("shift-worker", "shift_worker", HEALTHY, HEALTHY),
     fixed("consent-withdrawn", "consent_withdrawn", UNHEALTHY, HEALTHY),
     fixed("rejected-evidence", "rejected_evidence", UNHEALTHY, HEALTHY),
@@ -125,7 +125,7 @@ const fmt = (value: number) => String(value);
 
 export function readingsFor(persona: Persona, season: SeasonWindows = SEASON): ReadingSpec[] {
   const specs: ReadingSpec[] = [];
-  for (const window of ["baseline", "endpoint"] as const) {
+  for (const window of ["baseline", "recent"] as const) {
     const start = season[window].startsOn;
     const values = persona[window];
     for (const offset of [0, 2, 4]) {
@@ -139,7 +139,7 @@ export function readingsFor(persona: Persona, season: SeasonWindows = SEASON): R
     for (const offset of [0, 1, 2]) {
       specs.push({ window, measurement: { marker: "body_fat", value: fmt(values.bodyFat), unit: "%", conditionKey: "morning-fasted" }, capturedAt: at(start, offset, "06:45:00"), method: "bioimpedance scale", deviceModel: "Synthetic Scale" });
     }
-    if (!(window === "endpoint" && persona.scenario === "missing_endpoint")) {
+    if (!(window === "recent" && persona.scenario === "missing_recent")) {
       for (let offset = 0; offset < 10; offset += 1) {
         specs.push({ window, measurement: { marker: "sleep", duration: fmt(values.sleepHours), unit: "hours", sleepDate: day(start, offset), onsetMinute: 1380 + (offset % 3) * 5, wakeMinute: 420 + (offset % 2) * 10, timezoneOffsetMinutes: 0, ...(persona.scenario === "shift_worker" ? { shiftWork: true } : {}) }, capturedAt: at(start, offset, "07:15:00"), method: "wearable sleep tracker", deviceModel: "Synthetic Band" });
       }

@@ -54,14 +54,14 @@ describe("Simulation invariants across seeded populations", () => {
 
   it("never treat a marker with removed evidence as zero: the participant becomes unranked instead", () => {
     const markers = ["vo2_max", "waist_circumference", "hba1c", "resting_heart_rate", "body_fat", "sleep"] as const;
-    fc.assert(fc.property(fc.integer({ min: 1, max: 2 ** 31 - 1 }), fc.constantFrom(...markers), fc.constantFrom("baseline", "endpoint"), (seed, marker, window) => {
+    fc.assert(fc.property(fc.integer({ min: 1, max: 2 ** 31 - 1 }), fc.constantFrom(...markers), fc.constantFrom("baseline", "recent"), (seed, marker, window) => {
       const personas = buildPopulation(seed, 6);
       const target = personas.at(-1)!;
-      const endpointStart = Date.parse("2027-03-18T00:00:00Z");
+      const recentStart = Date.parse("2027-03-18T00:00:00Z");
       // Current evidence is whatever lies inside the marker's scoring window ending on the season's last day (90 days for slow tests).
       const scoringWindowStart = (method: string) => Date.parse("2027-04-01T00:00:00Z") - (marker === "hba1c" || vo2SingleTestMethods.includes(method) ? 90 : 14) * 86_400_000;
       const rows = runEngine(personas, draftRules, (persona, readings) => persona.key !== target.key ? readings
-        : readings.filter((reading) => reading.marker !== marker || (window === "baseline" ? Date.parse(reading.capturedAt) >= endpointStart : Date.parse(reading.capturedAt) < scoringWindowStart(reading.method))));
+        : readings.filter((reading) => reading.marker !== marker || (window === "baseline" ? Date.parse(reading.capturedAt) >= recentStart : Date.parse(reading.capturedAt) < scoringWindowStart(reading.method))));
       const row = rows.find((candidate) => candidate.participantId === target.key)!;
       expect(row).toMatchObject({ eligibility: "provisional", overall: null, ranks: { overall: null } });
       expect(row.reasons.length).toBeGreaterThan(0);
