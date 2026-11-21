@@ -201,6 +201,7 @@ export function calculateParticipant(input: ParticipantCalculationInput): Partic
   const baseline: Partial<Record<MarkerKey, Reduced>> = {};
   const current: Partial<Record<MarkerKey, Reduced>> = {};
   for (const marker of input.config.activeMarkers) {
+    // Baseline evidence deliberately ignores baselineWindow.start: a pre-season reading (e.g. a slow test) counts as baseline (spec story 9).
     const baselineValue = evaluateMarker(marker, input.measurements, input.baselineWindow.endExclusive, input);
     const currentValue = evaluateCurrent(marker, input);
     const comparability = classifyComparability({ normalizedUnit: marker, method: baselineValue.signature, profileVersion: input.profile?.profileVersion ?? "", referenceVersion: input.referenceVersion }, { normalizedUnit: marker, method: currentValue.signature, profileVersion: input.profile?.profileVersion ?? "", referenceVersion: input.referenceVersion });
