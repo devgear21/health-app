@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { calculateParticipant, type CalculationMeasurement } from "@/domain/calculation/participant";
 import type { MarkerKey, ScoringConfig } from "@/domain/policies/config";
+import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 
 const profile = { profileVersion: "profile-v1", ageBand: "20-29", referenceCategory: "Male" as const, verifiedHeightCm: "180", heightVersion: "height-v1", referenceVersion: "synthetic-ref-v1" };
-const evidencePolicy = { sleepMode: "duration-only" as const, waistMaximumDifferenceCm: "1", bodyFatMinimumCount: 3, hba1cTimingToleranceDays: 2 };
-const windows = { baselineWindow: { start: "2027-01-01T00:00:00Z", endExclusive: "2027-01-15T00:00:00Z" }, currentWindow: { start: "2027-03-01T00:00:00Z", endExclusive: "2027-03-15T00:00:00Z" } };
+const evidencePolicy = { sleepMode: "duration-only" as const };
+const evidenceRules = defaultEvidenceRules();
+const windows = { evidenceRules, baselineWindow: { start: "2027-01-01T00:00:00Z", endExclusive: "2027-01-15T00:00:00Z" }, asOf: "2027-03-14" };
 
 function config(marker: MarkerKey): ScoringConfig {
   return {
@@ -79,5 +81,64 @@ describe("participant evidence calculation", () => {
     expect(result.trace).toMatchObject({ status: "provisional", reasons: ["health_data_consent_withdrawn"], healthScore: null, overallScore: null });
     expect(result.baseline).toEqual({});
     expect(result.current).toEqual({});
+  });
+});
+
+describe("rolling scoring windows", () => {
+  const vo2 = (id: string, date: string, value: string, method = "Wearable estimate") => reading({ id, marker: "vo2_max", capturedAt: `${date}T08:00:00Z`, normalizedPayload: { value }, method, deviceModel: "watch-a" });
+  const baselineVo2 = [vo2("b1", "2027-01-02", "40"), vo2("b2", "2027-01-06", "40"), vo2("b3", "2027-01-10", "40")];
+  const run = (measurements: CalculationMeasurement[], asOf: string, overrides: Partial<Parameters<typeof calculateParticipant>[0]> = {}) =>
+    calculateParticipant({ participantId: "p1", config: config("vo2"), referenceVersion: "synthetic-ref-v1", profile, evidencePolicy, healthyBands: {}, measurements, ...windows, asOf, ...overrides });
+
+  it("scores each marker from the evidence inside its window ending at the as-of date", () => {
+    const measurements = [...baselineVo2, vo2("c1", "2027-02-01", "44"), vo2("c2", "2027-02-20", "45"), vo2("c3", "2027-02-24", "46"), vo2("c4", "2027-02-28", "47")];
+    expect(run(measurements, "2027-03-01").current.vo2).toMatchObject({ eligibility: "eligible", selectedIds: ["c2", "c3", "c4"], reading: "46" });
+  });
+
+  const labContext = { withinLabRange: true, reliable: true, knownDiabetes: false, pregnant: false };
+  const hba1c = (id: string, date: string, value: string) => reading({ id, marker: "hba1c", capturedAt: `${date}T08:00:00Z`, normalizedPayload: { value }, normalizedUnit: "%", method: "Laboratory test", deviceModel: undefined, originalPayload: { labContext } });
+  const runHba1c = (measurements: CalculationMeasurement[], asOf: string, overrides: Partial<Parameters<typeof calculateParticipant>[0]> = {}) =>
+    run(measurements, asOf, { config: config("hba1c"), healthyBands: { hba1c: { minimum: "70" } }, ...overrides });
+
+  it("keeps counting an HbA1c result for 90 days and reports the day it expires", () => {
+    const result = runHba1c([hba1c("base", "2027-01-05", "5.2"), hba1c("mid", "2027-01-20", "5.3")], "2027-04-19");
+    expect(result.current.hba1c).toMatchObject({ eligibility: "eligible", selectedIds: ["mid"], expiresOn: "2027-04-20" });
+  });
+
+  it("makes a marker provisional with an expired reason once its only evidence leaves the window", () => {
+    const result = runHba1c([hba1c("base", "2027-01-05", "5.2"), hba1c("mid", "2027-01-20", "5.3")], "2027-04-20");
+    expect(result.current.hba1c).toMatchObject({ eligibility: "provisional", score: null, reasons: expect.arrayContaining(["hba1c_evidence_expired"]), expiresOn: "2027-04-20" });
+    expect(result.trace.reasons).toContain("hba1c:hba1c_evidence_expired");
+  });
+
+  it("does not call never-qualifying evidence expired", () => {
+    const tooFew = [vo2("c1", "2027-02-10", "44"), vo2("c2", "2027-02-11", "44")];
+    expect(run([...baselineVo2, ...tooFew], "2027-03-01").current.vo2?.reasons).toEqual(expect.arrayContaining(["vo2_evidence_missing"]));
+    expect(run([...baselineVo2, ...tooFew], "2027-02-12").current.vo2?.reasons).toEqual(expect.arrayContaining(["vo2_minimum_three_readings"]));
+  });
+
+  it("needs three wearable VO₂ readings inside the 14-day window and expires when the oldest leaves", () => {
+    const measurements = [...baselineVo2, vo2("c1", "2027-02-10", "44"), vo2("c2", "2027-02-15", "45"), vo2("c3", "2027-02-20", "46")];
+    expect(run(measurements, "2027-02-23").current.vo2).toMatchObject({ eligibility: "eligible", expiresOn: "2027-02-24" });
+    expect(run(measurements, "2027-02-24").current.vo2).toMatchObject({ eligibility: "provisional", reasons: expect.arrayContaining(["vo2_evidence_expired"]), expiresOn: "2027-02-24" });
+  });
+
+  it("keeps a laboratory VO₂ test for 90 days and lets a newer test replace it", () => {
+    const lab = (id: string, date: string, value: string) => vo2(id, date, value, "Laboratory test");
+    expect(run([lab("t1", "2027-01-05", "40"), lab("t2", "2027-03-01", "44")], "2027-03-31").current.vo2).toMatchObject({ eligibility: "eligible", selectedIds: ["t2"], reading: "44", expiresOn: "2027-05-30" });
+    expect(run([lab("t1", "2027-01-05", "40")], "2027-03-31").current.vo2).toMatchObject({ eligibility: "eligible", selectedIds: ["t1"], expiresOn: "2027-04-05" });
+  });
+
+  it("accepts a slow test taken before the season as baseline, and the same test as current earns maintenance credit", () => {
+    const result = runHba1c([hba1c("pre", "2026-12-01", "5.0")], "2027-02-15");
+    expect(result.baseline.hba1c).toMatchObject({ eligibility: "eligible", selectedIds: ["pre"] });
+    expect(result.current.hba1c).toMatchObject({ eligibility: "eligible", selectedIds: ["pre"], comparable: true, maintenanceEligible: true, expiresOn: "2027-03-01" });
+  });
+
+  it("applies configured evidence rules instead of the defaults", () => {
+    const evidenceRules = { ...defaultEvidenceRules(), hba1c: { windowDays: 30, minimumReadings: 1 }, vo2: { ...defaultEvidenceRules().vo2, wearable: { windowDays: 21, minimumReadings: 2 } } };
+    expect(runHba1c([hba1c("base", "2027-01-05", "5.2")], "2027-02-10", { evidenceRules }).current.hba1c).toMatchObject({ eligibility: "provisional", reasons: expect.arrayContaining(["hba1c_evidence_expired"]), expiresOn: "2027-02-04" });
+    const pair = [vo2("c1", "2027-02-01", "44"), vo2("c2", "2027-02-18", "46")];
+    expect(run([...baselineVo2, ...pair], "2027-02-20", { evidenceRules }).current.vo2).toMatchObject({ eligibility: "eligible", selectedIds: ["c1", "c2"], reading: "45" });
   });
 });

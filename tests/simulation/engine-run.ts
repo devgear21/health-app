@@ -36,10 +36,10 @@ export function runEngine(personas: Persona[], rules: Rules, transform?: (person
     const calculation = calculateParticipant({
       participantId: persona.key, config, referenceVersion: rules.referenceVersion,
       profile: hasProfile ? { profileVersion: "1", ageBand: persona.ageBand, referenceCategory: persona.category, verifiedHeightCm: persona.heightCm.toFixed(1), heightVersion: "1", referenceVersion: rules.referenceVersion } : null,
-      evidencePolicy: rules.evidencePolicy, healthyBands: rules.healthyBands,
+      evidencePolicy: rules.evidencePolicy, evidenceRules: rules.evidenceRules, healthyBands: rules.healthyBands,
       measurements: engineMeasurements(persona, transform ? (rows) => transform(persona, rows) : undefined),
       baselineWindow: { start: `${SEASON.baseline.startsOn}T00:00:00Z`, endExclusive: `${dayAfter(SEASON.baseline.endsOn)}T00:00:00Z` },
-      currentWindow: { start: `${SEASON.endpoint.startsOn}T00:00:00Z`, endExclusive: `${dayAfter(SEASON.endpoint.endsOn)}T00:00:00Z` },
+      asOf: SEASON.endpoint.endsOn,
     });
     return { participantId: persona.key, trace: calculation.trace };
   });

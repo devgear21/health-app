@@ -3,8 +3,9 @@ import { evaluateMaintenance, type HealthyBand } from "@/domain/policies/mainten
 import { resolveBodyFatGoalposts, resolveVo2Target, type FrozenSeasonProfile } from "@/domain/policies/references";
 import { aggregateBodyFat, aggregateRestingHeartRate, aggregateSleepDays, aggregateVo2, aggregateWaistDuplicates, type AggregateResult } from "@/domain/evidence/aggregation";
 import { classifyComparability } from "@/domain/evidence/comparability";
+import { vo2SingleTestMethods } from "@/domain/evidence/methods";
 import { selectEvidenceInWindow } from "@/domain/evidence/selection";
-import { classifyHba1cTiming } from "@/domain/evidence/windows";
+import type { EvidenceRules } from "@/domain/policies/evidence-rules";
 import { canonical, Decimal } from "@/domain/scoring/decimal";
 import { scoreParticipant, type MarkerEvidence, type ParticipantScoreTrace } from "@/domain/scoring/engine";
 import { scoreBodyFat, scoreHba1c, scoreRestingHeartRate, scoreVo2, scoreWaistHeight, type ScoreResult } from "@/domain/scoring/markers";
@@ -24,12 +25,7 @@ export type CalculationMeasurement = {
   superseded: boolean;
 };
 
-export type EvidencePolicy = {
-  sleepMode: "duration-only" | "combined";
-  waistMaximumDifferenceCm: string;
-  bodyFatMinimumCount: number;
-  hba1cTimingToleranceDays: number;
-};
+export type EvidencePolicy = { sleepMode: "duration-only" | "combined" };
 
 export type ParticipantCalculationInput = {
   participantId: string;
@@ -37,11 +33,15 @@ export type ParticipantCalculationInput = {
   referenceVersion: string;
   profile: FrozenSeasonProfile | null;
   evidencePolicy: EvidencePolicy;
+  /** Each marker's evidence rule from the frozen scoring configuration: readings needed and scoring window length. */
+  evidenceRules: EvidenceRules;
   healthyBands: Partial<Record<MarkerKey, HealthyBand>>;
   measurements: CalculationMeasurement[];
   healthDataWithdrawn?: boolean;
+  /** Baseline evidence is selected with the same evidence rules, as of the last day of this window. */
   baselineWindow: { start: string; endExclusive: string };
-  currentWindow: { start: string; endExclusive: string };
+  /** The day (YYYY-MM-DD, UTC) each marker's scoring window ends on, inclusive. */
+  asOf: string;
 };
 
 export type ParticipantCalculation = {
@@ -86,35 +86,40 @@ function localDate(measurement: CalculationMeasurement): string {
   }
 }
 
-function candidates(measurements: CalculationMeasurement[], marker: string, window: { start: string; endExclusive: string }) {
-  return selectEvidenceInWindow(measurements.filter((measurement) => measurement.marker === marker), window.start, window.endExclusive);
+const DAY_MS = 86_400_000;
+const sourceMarkers: Record<MarkerKey, string> = { vo2: "vo2_max", waist_height: "waist_circumference", hba1c: "hba1c", resting_heart_rate: "resting_heart_rate", body_fat: "body_fat", sleep: "sleep" };
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+const utcDay = (instant: string) => new Date(Date.parse(instant)).toISOString().slice(0, 10);
+const endOf = (asOf: string) => `${addDays(asOf, 1)}T00:00:00Z`;
+
+/** Scoring window length for one measurement: VO₂ single tests and wearable estimates have their own windows. */
+function windowDaysFor(marker: MarkerKey, measurement: CalculationMeasurement, rules: EvidenceRules): number {
+  if (marker === "vo2") return vo2SingleTestMethods.includes(measurement.method) ? rules.vo2.singleTest.windowDays : rules.vo2.wearable.windowDays;
+  return rules[marker].windowDays;
 }
 
-function reduceMarker(marker: MarkerKey, all: CalculationMeasurement[], window: { start: string; endExclusive: string }, input: ParticipantCalculationInput): Reduced {
+/** Eligible, not superseded measurements inside the window of `days` days ending just before `endExclusive`. */
+function inWindow(measurements: CalculationMeasurement[], endExclusive: string, days: number): CalculationMeasurement[] {
+  return selectEvidenceInWindow(measurements, new Date(Date.parse(endExclusive) - days * DAY_MS).toISOString(), endExclusive);
+}
+
+function evaluateMarker(marker: MarkerKey, all: CalculationMeasurement[], endExclusive: string, input: ParticipantCalculationInput): Reduced {
   const profile = input.profile;
   if (!profile) return provisional("scoring_profile_missing");
-  const sourceMarker = { vo2: "vo2_max", waist_height: "waist_circumference", hba1c: "hba1c", resting_heart_rate: "resting_heart_rate", body_fat: "body_fat", sleep: "sleep" }[marker];
-  let selected = candidates(all, sourceMarker, window);
-
-  if (marker === "hba1c") {
-    selected = all.filter((measurement) => measurement.marker === sourceMarker && measurement.reviewEligible && !measurement.superseded &&
-      classifyHba1cTiming(measurement.capturedAt.slice(0, 10), window, input.evidencePolicy.hba1cTimingToleranceDays).eligible)
-      .sort((left, right) => left.capturedAt.localeCompare(right.capturedAt) || left.id.localeCompare(right.id));
-  }
+  const rules = input.evidenceRules;
+  const own = all.filter((measurement) => measurement.marker === sourceMarkers[marker]);
+  if (marker === "vo2") return evaluateVo2(own, endExclusive, input, profile);
+  const selected = inWindow(own, endExclusive, rules[marker].windowDays);
   if (!selected.length) return provisional(`${marker}_evidence_missing`);
 
-  if (marker === "vo2") {
-    const aggregate = aggregateVo2(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, value: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, deviceModel: reading.deviceModel })));
-    if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
-    const target = resolveVo2Target(profile);
-    if (target.status === "outside_scope") return provisional(target.reason);
-    return scored(aggregate, scoreVo2(aggregate.value, target.target), `vo2|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}|${profile.profileVersion}`);
-  }
   if (marker === "waist_height") {
-    const aggregate = aggregateWaistDuplicates(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, waistCm: text(reading.normalizedPayload, "value") ?? "0", protocol: reading.method, heightCm: profile.verifiedHeightCm, heightProfileVersion: profile.heightVersion })), input.evidencePolicy.waistMaximumDifferenceCm);
-    return aggregate.status === "provisional" ? { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons } : scored(aggregate, scoreWaistHeight(aggregate.value, profile.verifiedHeightCm), `waist|${selected[0]!.method}|${profile.heightVersion}`, canonical(new Decimal(aggregate.value).div(profile.verifiedHeightCm)));
+    // Latest qualifying evidence wins: the most recent duplicate pair inside the window.
+    const latest = selected.slice(-rules.waist_height.minimumReadings);
+    const aggregate = aggregateWaistDuplicates(latest.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, waistCm: text(reading.normalizedPayload, "value") ?? "0", protocol: reading.method, heightCm: profile.verifiedHeightCm, heightProfileVersion: profile.heightVersion })), rules.waist_height.maximumSpreadCm, rules.waist_height.minimumReadings);
+    return aggregate.status === "provisional" ? { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons } : scored(aggregate, scoreWaistHeight(aggregate.value, profile.verifiedHeightCm), `waist|${latest[0]!.method}|${profile.heightVersion}`, canonical(new Decimal(aggregate.value).div(profile.verifiedHeightCm)));
   }
   if (marker === "hba1c") {
+    if (selected.length < rules.hba1c.minimumReadings) return provisional("hba1c_minimum_readings");
     const reading = selected.at(-1)!;
     const context = reading.originalPayload.labContext;
     if (!context || typeof context !== "object" || Array.isArray(context)) return provisional("hba1c_context_missing");
@@ -125,23 +130,68 @@ function reduceMarker(marker: MarkerKey, all: CalculationMeasurement[], window: 
     return scored(aggregate, scoreHba1c(value, { withinLabRange: boolean(typed, "withinLabRange") === true, reliable: boolean(typed, "reliable"), knownDiabetes: boolean(typed, "knownDiabetes"), pregnant: boolean(typed, "pregnant") }), `hba1c|${reading.method}|${reading.deviceModel ?? ""}`);
   }
   if (marker === "resting_heart_rate") {
-    const aggregate = aggregateRestingHeartRate(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, date: localDate(reading), value: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, deviceModel: reading.deviceModel })));
+    const aggregate = aggregateRestingHeartRate(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, date: localDate(reading), value: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, deviceModel: reading.deviceModel })), rules.resting_heart_rate.minimumReadings);
     if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
     const used = selected.find((reading) => reading.id === aggregate.selectedIds[0])!;
     return scored(aggregate, scoreRestingHeartRate(aggregate.value), `rhr|${used.method}|${used.deviceModel ?? ""}`);
   }
   if (marker === "body_fat") {
     if (selected.some((reading) => !text(reading.originalPayload, "conditionKey"))) return provisional("body_fat_condition_missing");
-    const aggregate = aggregateBodyFat(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, percent: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, instrument: reading.deviceModel ?? "", conditionKey: text(reading.originalPayload, "conditionKey")! })), input.evidencePolicy.bodyFatMinimumCount);
+    const aggregate = aggregateBodyFat(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, percent: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, instrument: reading.deviceModel ?? "", conditionKey: text(reading.originalPayload, "conditionKey")! })), rules.body_fat.minimumReadings);
     if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
     const goalposts = resolveBodyFatGoalposts(profile);
     if (goalposts.status === "outside_scope") return provisional(goalposts.reason);
     return scored(aggregate, scoreBodyFat(aggregate.value, goalposts), `body_fat|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}|${text(selected[0]!.originalPayload, "conditionKey")}`);
   }
-  const aggregate = aggregateSleepDays(selected.map((reading) => ({ id: reading.id, date: localDate(reading), durationHours: Number(text(reading.normalizedPayload, "durationHours")), onsetMinute: number(reading.originalPayload, "onsetMinute"), wakeMinute: number(reading.originalPayload, "wakeMinute"), timezoneOffsetMinutes: number(reading.originalPayload, "timezoneOffsetMinutes"), shiftWork: boolean(reading.originalPayload, "shiftWork") })), input.evidencePolicy.sleepMode);
+  const aggregate = aggregateSleepDays(selected.map((reading) => ({ id: reading.id, date: localDate(reading), durationHours: Number(text(reading.normalizedPayload, "durationHours")), onsetMinute: number(reading.originalPayload, "onsetMinute"), wakeMinute: number(reading.originalPayload, "wakeMinute"), timezoneOffsetMinutes: number(reading.originalPayload, "timezoneOffsetMinutes"), shiftWork: boolean(reading.originalPayload, "shiftWork") })), input.evidencePolicy.sleepMode, { minimumDays: rules.sleep.minimumReadings, windowDays: rules.sleep.windowDays });
   if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
   const averageHours = canonical(Decimal.sum(...selected.filter((reading) => aggregate.selectedIds.includes(reading.id)).map((reading) => new Decimal(text(reading.normalizedPayload, "durationHours") ?? "0"))).div(aggregate.selectedIds.length));
   return scored(aggregate, { status: "eligible", score: aggregate.value, flags: [] }, `sleep|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}`, averageHours);
+}
+
+function evaluateVo2(own: CalculationMeasurement[], endExclusive: string, input: ParticipantCalculationInput, profile: FrozenSeasonProfile): Reduced {
+  const rule = input.evidenceRules.vo2;
+  const tests = inWindow(own.filter((reading) => vo2SingleTestMethods.includes(reading.method)), endExclusive, rule.singleTest.windowDays);
+  const wearables = inWindow(own.filter((reading) => !vo2SingleTestMethods.includes(reading.method)), endExclusive, rule.wearable.windowDays);
+  if (!tests.length && !wearables.length) return provisional("vo2_evidence_missing");
+  const testSet = tests.length >= rule.singleTest.minimumReadings ? tests.slice(-rule.singleTest.minimumReadings) : null;
+  const wearableSet = wearables.length >= rule.wearable.minimumReadings ? wearables : null;
+  // Latest qualifying evidence wins, whether that is a single test or a run of wearable estimates.
+  const chosen = testSet && (!wearableSet || testSet.at(-1)!.capturedAt >= wearableSet.at(-1)!.capturedAt) ? testSet : wearableSet ?? (wearables.length ? wearables : null);
+  if (!chosen) return provisional("vo2_minimum_readings");
+  const aggregate = aggregateVo2(chosen.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, value: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, deviceModel: reading.deviceModel })), { wearableMinimumReadings: rule.wearable.minimumReadings, maximumSpanDays: chosen === testSet ? rule.singleTest.windowDays : rule.wearable.windowDays });
+  if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
+  const target = resolveVo2Target(profile);
+  if (target.status === "outside_scope") return provisional(target.reason);
+  return scored(aggregate, scoreVo2(aggregate.value, target.target), `vo2|${chosen[0]!.method}|${chosen[0]!.deviceModel ?? ""}|${profile.profileVersion}`);
+}
+
+const qualifies = (result: Reduced) => result.eligibility !== "provisional";
+
+/** The first as-of date after `asOf` on which the marker stops qualifying if no new evidence arrives. */
+function expiryDate(marker: MarkerKey, known: CalculationMeasurement[], asOf: string, input: ParticipantCalculationInput): string | undefined {
+  const own = known.filter((measurement) => measurement.marker === sourceMarkers[marker] && measurement.reviewEligible && !measurement.superseded);
+  // A measurement leaves its window its window length after its capture day; only those days can change the result.
+  const exits = [...new Set(own.map((measurement) => addDays(utcDay(measurement.capturedAt), windowDaysFor(marker, measurement, input.evidenceRules))))]
+    .filter((day) => day > asOf).sort();
+  return exits.find((day) => !qualifies(evaluateMarker(marker, known, endOf(day), input)));
+}
+
+function evaluateCurrent(marker: MarkerKey, input: ParticipantCalculationInput): Reduced {
+  const endExclusive = endOf(input.asOf);
+  const known = input.measurements.filter((measurement) => Date.parse(measurement.capturedAt) < Date.parse(endExclusive));
+  const result = evaluateMarker(marker, known, endExclusive, input);
+  if (qualifies(result)) {
+    const expiresOn = expiryDate(marker, known, input.asOf, input);
+    return expiresOn ? { ...result, expiresOn } : result;
+  }
+  // Expired: the marker qualified as of its latest evidence, but that evidence has since left its scoring window.
+  const latest = selectEvidenceInWindow(known.filter((measurement) => measurement.marker === sourceMarkers[marker]), "1970-01-01T00:00:00Z", endExclusive).at(-1);
+  if (!latest) return result;
+  const latestDay = utcDay(latest.capturedAt);
+  if (!qualifies(evaluateMarker(marker, known, endOf(latestDay), input))) return result;
+  const expiredOn = expiryDate(marker, known, latestDay, input);
+  return expiredOn && expiredOn <= input.asOf ? { ...provisional(`${marker}_evidence_expired`), expiresOn: expiredOn } : result;
 }
 
 export function calculateParticipant(input: ParticipantCalculationInput): ParticipantCalculation {
@@ -151,8 +201,8 @@ export function calculateParticipant(input: ParticipantCalculationInput): Partic
   const baseline: Partial<Record<MarkerKey, Reduced>> = {};
   const current: Partial<Record<MarkerKey, Reduced>> = {};
   for (const marker of input.config.activeMarkers) {
-    const baselineValue = reduceMarker(marker, input.measurements, input.baselineWindow, input);
-    const currentValue = reduceMarker(marker, input.measurements, input.currentWindow, input);
+    const baselineValue = evaluateMarker(marker, input.measurements, input.baselineWindow.endExclusive, input);
+    const currentValue = evaluateCurrent(marker, input);
     const comparability = classifyComparability({ normalizedUnit: marker, method: baselineValue.signature, profileVersion: input.profile?.profileVersion ?? "", referenceVersion: input.referenceVersion }, { normalizedUnit: marker, method: currentValue.signature, profileVersion: input.profile?.profileVersion ?? "", referenceVersion: input.referenceVersion });
     currentValue.comparable = comparability.comparable;
     if (!comparability.comparable) currentValue.reasons.push(...comparability.reasons);
