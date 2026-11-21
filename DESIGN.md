@@ -215,7 +215,7 @@ The marker fields. Each is a pair of gradient stops (`-a` to `-b` at 165deg) plu
 - **Olive Ink** (`ink`): all primary text, the floating tab bar, the active sort pill, the settings data bar, operations summary tiles, hover borders.
 - **Muted Olive** (`muted`): secondary text, table headers, captions.
 - **Hairline** (`line`) and **Strong Hairline** (`line-strong`): panel borders and row dividers; input and default-button borders.
-- **Status pairs**: `red` on `red-soft` (removed, rejected, failed, errors, destructive text), `amber-ink` on `amber-soft` (provisional, pending, stale, coverage), `blue-ink` on `blue-soft` (accepted), muted on sunken (superseded).
+- **Status pairs**: `red` on `red-soft` (removed, rejected, failed, errors, destructive text), `amber-ink` on `amber-soft` (provisional, pending, expired evidence, coverage), `blue-ink` on `blue-soft` (accepted), muted on sunken (superseded).
 
 ### Named Rules
 **The One Lime Rule.** Lime means now, active, or the one thing to do next. It is always a fill with ink text or an ink icon on it, never text on a light surface, and there is no second accent.

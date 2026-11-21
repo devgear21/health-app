@@ -174,7 +174,7 @@ nav, .admin-header { align-items: center; display: flex; justify-content: space-
 .status.active, .status.eligible, .status.frozen, .status.completed, .status.published { background: var(--mint); color: #33491f; }
 .status.removed, .status.revoked, .status.expired, .status.rejected, .status.not_comparable, .status.outside_scope, .status.unpublished, .status.failed, .status.withdrawn { background: var(--red-soft); color: var(--red); }
 .status.accepted { background: var(--blue-soft); color: var(--blue-ink); }
-.status.provisional, .status.draft, .status.pending, .status.running, .status.missing, .status.stale, .status.method_mismatch, .status.device_mismatch, .status.completed_with_errors { background: var(--amber-soft); color: var(--amber-ink); }
+.status.provisional, .status.draft, .status.pending, .status.running, .status.missing, .operation-exceptions .status.expired, .status.method_mismatch, .status.device_mismatch, .status.completed_with_errors { background: var(--amber-soft); color: var(--amber-ink); }
 .status.superseded { background: var(--sunken); color: var(--muted); }
 .verified-chip, .coverage-chip { border-radius: .45rem; font-size: .75rem; font-weight: 600; justify-self: start; padding: .15rem .45rem; }
 .verified-chip { background: var(--mint); color: #33491f; }
