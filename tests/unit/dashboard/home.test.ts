@@ -1,5 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { buildHomeMarkers, improveNext, readingChange } from "@/domain/dashboard/home";
+import { buildHomeMarkers, expiringSoon, improveNext, readingChange } from "@/domain/dashboard/home";
+
+describe("markers expiring soon", () => {
+  const traceExpiring = { evidence: { current: {
+    hba1c: { eligibility: "eligible", reading: "5.4", expiresOn: "2026-11-25" },
+    vo2: { eligibility: "eligible", expiresOn: "2026-11-28" },
+    sleep: { eligibility: "eligible", expiresOn: "2026-11-29" },
+    waist_height: { eligibility: "provisional", reasons: ["waist_height_evidence_expired"], expiresOn: "2026-11-20" },
+    body_fat: { eligibility: "eligible" },
+  } } };
+
+  it("lists markers whose evidence stops counting in the next seven days, soonest first", () => {
+    expect(expiringSoon({ trace: traceExpiring, today: "2026-11-21", activeMarkers: [...active] })).toEqual([
+      { marker: "hba1c", expiresOn: "2026-11-25" },
+      { marker: "vo2", expiresOn: "2026-11-28" },
+    ]);
+  });
+  it("leaves out markers that have already expired or have no expiry date", () => {
+    expect(expiringSoon({ trace: traceExpiring, today: "2026-11-21", activeMarkers: ["waist_height", "body_fat"] })).toEqual([]);
+  });
+  it("includes a marker expiring today, from an update made before today", () => {
+    expect(expiringSoon({ trace: traceExpiring, today: "2026-11-25", activeMarkers: ["hba1c"] })).toEqual([{ marker: "hba1c", expiresOn: "2026-11-25" }]);
+  });
+  it("is empty for snapshots without evidence", () => {
+    expect(expiringSoon({ trace: null, today: "2026-11-21", activeMarkers: [...active] })).toEqual([]);
+  });
+});
 
 const active = ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"] as const;
 const scoredMarker = (weight: string, baselineScore: string, currentScore: string, weightedHealth: string, weightedImprovement: string) =>
