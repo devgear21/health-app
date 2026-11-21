@@ -1,12 +1,12 @@
 # Health Leaderboard: the simple version
 
-*Last updated: 19 November 2026.*
+*Last updated: 21 November 2026.*
 
 ## The app in one breath
 
-It's a friendly health competition for a small group of invited friends. Everyone gets a score out of 100. You get points for being healthy now, and extra points for getting healthier over time. There's a table that shows who's ahead.
+It's a friendly health competition for a small group of invited friends. Everyone gets a score out of 100. You get points for being healthy now, and extra points for getting healthier over time. There's a table that shows who's ahead, and it updates itself every day of the season.
 
-**Where we are:** nearly everything the brief asked for is working. Three things are still missing: graphs, streaks, and linking to fitness watches.
+**Where we are:** nearly everything the brief asked for is working, including live daily standings, graphs and streaks. The main thing still missing is linking to fitness watches.
 
 ---
 
@@ -15,8 +15,11 @@ It's a friendly health competition for a small group of invited friends. Everyon
 - Join from an invite link and enter their date of birth, sex and height once.
 - Type in their health numbers using one simple form.
 - See their score, their place in the table, and what to work on next.
-- See the table of everyone, and sort it different ways.
+- See the table of everyone, and sort it different ways. It updates by itself every morning, with arrows showing how many places each person moved this week.
 - See how much they've improved since the start.
+- See a graph for each check and for their overall score, over 30 days, 90 days, 6 months, 12 months or all time.
+- Keep a weekly streak going by logging at least one reading every week.
+- Get a warning, in the app and by one email, a week before a reading stops counting.
 - Look at friends' pages, but only what each friend agreed to share.
 - Attach a lab report to a number, which gives it a "verified" tick.
 - Choose how much of their own information others can see.
@@ -26,9 +29,9 @@ It's a friendly health competition for a small group of invited friends. Everyon
 ## 2. What the person running it can do
 
 - Invite people and remove people.
-- Change how points are shared out, using a form.
-- Create a season and set its dates, including the start and end windows.
-- Work out the scores and show them to everyone.
+- Change how points are shared out, and how many readings each check needs and for how long they count, using a form.
+- Create a season: its first and last day and its start (baseline) window.
+- Nothing else is needed during a season: the scores are worked out and shown to everyone automatically every day. The admin can still work them out by hand and withdraw a bad update.
 - Look at any numbers that seem strange.
 - Load in numbers from a file.
 
@@ -38,8 +41,8 @@ It's a friendly health competition for a small group of invited friends. Everyon
 
 1. **Six health checks.** Fitness (VO₂ max), waist size, blood sugar (HbA1c), resting heart rate, body fat and sleep. Some count for more than others. Fitness counts the most.
 2. **Each check gets a mark out of 100**, read off a straight line between two fixed **goalposts**: a healthy level (100 points) and a very unhealthy level (0 points). Going past healthy doesn't give extra marks. Your mark never depends on how anyone else did.
-3. **Health score:** how healthy you are at the end of the season.
-4. **Improvement score:** how much closer you got to healthy since the start. People who were already healthy and stayed healthy still get a fair share, so they're not punished for having nothing to fix.
+3. **Health score:** how healthy you are now, from your recent readings (usually the last two weeks).
+4. **Improvement score:** how much closer you got to healthy since the start of the season. People who were already healthy and stayed healthy still get a fair share, so they're not punished for having nothing to fix.
 5. **Overall score:** mostly the health score, with a smaller part from improvement.
 6. **To be in the table** you need at least five of the six checks, and fitness must be one of them.
 7. **Rules are locked once a season starts,** so nobody can change them halfway through.
@@ -51,21 +54,39 @@ It's a friendly health competition for a small group of invited friends. Everyon
 
 These are the rules the app uses right now, with its default settings. Every example below matches what the app would calculate.
 
-### 4.1 The season and its two windows
+### 4.1 The season and its windows
 
-A season has a **start window** (the *baseline*) and an **end window** (the *endpoint*). The admin sets four dates when creating a season: baseline start, baseline end, endpoint start and endpoint end. Both windows are usually 14 days.
+A season has a fixed **start window** (the *baseline window*) at its beginning, usually 14 days. The admin sets its dates when creating the season, along with the season's first and last day. There is no end window.
+
+After that, each check is scored from a **rolling window** of recent readings that always ends today (the *scoring window*):
+
+| Check | Window | Readings needed inside it |
+|---|---|---|
+| VO₂ max, lab or treadmill test | 90 days | 1 |
+| VO₂ max, from a watch | 14 days | 3 from the same watch |
+| Waist | 14 days | 2, no more than 1 cm apart |
+| HbA1c | 90 days | 1 |
+| Resting heart rate | 14 days | a watch's 30-day average, or 3 mornings by hand |
+| Body fat | 14 days | 3 |
+| Sleep | 14 days | 10 nights |
+
+These are the defaults; the admin can change each window (7 to 180 days) and each number of readings in the form before a season starts.
 
 ```
-Season start ── [ baseline window ] ────── middle of season ────── [ endpoint window ] ── Season end
-                 "where you started"                                 "where you finished"
+Season start ── [ baseline window ] ── live standings, updated every day ───────────── Season end
+                 "where you started"     your score = your readings from the last          ↑
+                                         two weeks (90 days for slow tests)          final standings
 ```
 
-- **Baseline readings** give your starting mark for each check.
-- **Endpoint readings** give your finishing mark. That is your **health score**.
-- **Improvement** compares the two.
-- **Readings in the middle of the season are saved but don't change the score.** Everyone is measured at the same two points, which keeps it fair.
-- The windows are a couple of weeks long, not a single day, because most checks need several readings (see 4.3).
-- The app won't let the windows overlap or fall outside the season.
+- **Baseline readings** give your starting mark for each check. A slow test (HbA1c, a lab VO₂ test) taken shortly before the season still counts as your baseline if it's inside its 90 days when the baseline window closes.
+- **Your recent readings** give your current mark. That is your **health score**, and it changes as you log new readings.
+- **Improvement** compares your current mark with your baseline.
+- If you have several qualifying readings, the **latest** is used.
+- If the same HbA1c test is both your baseline and your current reading, and you're in the healthy band, you still get the "stayed healthy" credit (4.5).
+- **Readings expire.** When a reading falls out of its window it stops counting (it stays in your history), and that check becomes missing until you log a new one. You're warned in the app and by one email seven days before, and told in the app on the day. The email never names the check or the value. Friends see "HbA1c expired" next to your name on the table, never the number.
+- **Daily update.** Every night at 02:00 UK time the app works out everyone's scores and publishes them, with no admin action. The first update is the day after the baseline window closes; until then everyone sees a "Season starting" checklist of what they still need to record. The update on the season's last day is the **final standings**; awards are decided on it.
+- There's no daily email about updates; only the final standings send one.
+- The app won't let the baseline window fall outside the season or run to its last day.
 
 ### 4.2 Which readings count
 
@@ -81,7 +102,7 @@ Season start ── [ baseline window ] ────── middle of season ─�
 
 #### VO₂ max (fitness): counts for 25%
 
-**Readings needed:** 1 lab or treadmill test, **or** 3 readings from the same watch, all within 14 days. With 3 watch readings, the **middle** one is used, so one weird reading can't help or hurt.
+**Readings needed:** 1 lab or treadmill test within the last 90 days, **or** 3 readings from the same watch, all within the last 14 days. With 3 watch readings, the **middle** one is used, so one weird reading can't help or hurt.
 
 **Goalposts:** 100 points at the target for your age and sex, 0 points at zero. In other words, your VO₂ max as a % of your target, capped at 100.
 
@@ -118,7 +139,7 @@ Season start ── [ baseline window ] ────── middle of season ─�
 
 #### HbA1c (blood sugar): counts for 15%
 
-**Readings needed:** 1 lab or home-kit result, taken within the window (up to 2 days either side is allowed). If there's more than one, the latest is used. The person also confirms some context: was it inside the lab's normal range, is it reliable, do they have known diabetes, are they pregnant.
+**Readings needed:** 1 lab or home-kit result from the last 90 days. If there's more than one, the latest is used. The person also confirms some context: was it inside the lab's normal range, is it reliable, do they have known diabetes, are they pregnant.
 
 **Goalposts:** 100 points at 5.6% or less, 0 points at 7.6%. That works out as **5 points lost for every 0.1% above 5.6**.
 - 6.5% or more → **held back** (this needs a doctor, not a game).
@@ -199,7 +220,7 @@ The final sleep mark = the duration mark, reduced by up to 20% if your times are
 
 ### 4.4 Health score (how healthy you are now)
 
-Each check's end-of-season mark × its weight, added up.
+Each check's current mark (from its rolling window) × its weight, added up.
 
 **Example:**
 
@@ -229,7 +250,7 @@ Going down scores 0, never negative. Progress can't go above 100.
 - 90 → 95: only 10 left to go, so 5 ÷ 20 = **25**. (Stops a tiny step near the top looking huge.)
 - 80 → 70: went down → **0**.
 
-**The "stayed healthy" bonus:** if a check was **80 or above at both the start and the end**, it gets at least **25** improvement points, even if it didn't move. If real progress is bigger, the bigger one is used.
+**The "stayed healthy" bonus:** if a check was **80 or above at both the start and now**, it gets at least **25** improvement points, even if it didn't move. If real progress is bigger, the bigger one is used.
 - 95 → 95: progress 0, but stayed healthy → **25**.
 - 85 → 92: progress 7 ÷ 20 = 35, which beats 25 → **35**.
 - 70 → 85: started below 80, so no bonus. Progress 15 ÷ 30 → **50**.
@@ -256,19 +277,23 @@ Then the same weights are applied.
 
 ### 4.7 Missing checks
 
-- A check counts as **missing** if it doesn't have enough readings in the start window **or** the end window, if it was held back, or if the start and end readings were taken differently (a smart scale at the start and a gym scan at the end, for example).
+- A check counts as **missing** if it doesn't have enough readings in the baseline window **or** in its rolling window now (including when its readings have expired), if it was held back, or if the baseline and current readings were taken differently (a smart scale at the start and a gym scan now, for example).
+- A missing check isn't permanent: it counts again as soon as enough new readings are logged, at the next daily update.
 - **Missing 1 check (not VO₂ max):** you're still ranked. The missing check's weight is shared among the other five, in proportion. You show as **"5/6"**.
   - Example: missing HbA1c (15%). The other five add up to 85%, so each is scaled up to make 100%. VO₂ max becomes 29.4%, waist 23.5%, resting heart rate 17.6%, body fat 17.6% and sleep 11.8%. Using the marks above, the health score becomes **87.06**.
 - **Missing VO₂ max:** not ranked, even with the other five.
 - **Missing 2 or more:** not ranked.
 - Missing data is **never** counted as zero.
-- Someone who joins after the start window has closed has no starting point, so they aren't ranked that season.
+- Someone who joins after the baseline window has closed has no starting point, so they aren't ranked that season.
+- Next to an unranked or 5/6 friend the table says why, for example "HbA1c expired", but never shows a value.
 
 ### 4.8 Ranking
 
 - Highest overall score is 1st.
 - Equal scores share a place. Example: two people tied for 3rd are both **3rd**, and the next person is **5th**.
 - The Health and Improvement columns are ranked the same way, on their own scores.
+- Each place has an arrow showing how many places the person moved **this week**, compared with the update from seven days earlier (or the earliest one, in a season's first week).
+- The table and home screen say when they were last updated, for example "Updated today at 02:05".
 
 ### 4.9 Awards (the brief's seven)
 
@@ -286,24 +311,26 @@ Then the same weights are applied.
 - Only people who are ranked can win.
 - Ties share the award.
 - If nobody improved at all on a check, that award isn't given.
+- During the season each award names its **current holder**; it becomes final with the final standings on the last day.
 
 ### 4.10 Badges
 
-- **Verified completion:** all six checks counted, at the start and the end.
+- **Verified completion:** all six checks counted, at the start and now.
 - **Personal best:** your overall score is higher than every earlier update this season.
-- **Maintenance badge** (per check): stayed at 80 or above from start to end.
+- **Maintenance badge** (per check): stayed at 80 or above from the start until now.
 - **Achievement badge** (per check): scored 90 or more on that check.
+- **Weekly streak:** how many weeks in a row (Monday to Sunday) you've logged at least one reading. The current week counts once you log, and never breaks the streak before it's over. Badges never give points.
 
 ### 4.11 What the admin can change
 
-From the admin form, for the **next** season: the weights (must add up to 100%), the 70/30 split, the "stayed healthy" bonus (25), the "divide by at least" number (20), how progress is worked out, and the ranking rule (5 of 6, VO₂ max required). The goalposts and the age/sex tables above need a developer to change.
+From the admin form, for the **next** season: the weights (must add up to 100%), the 70/30 split, the "stayed healthy" bonus (25), the "divide by at least" number (20), how progress is worked out, the ranking rule (5 of 6, VO₂ max required), and each check's evidence rule: how many readings it needs, how long its window is (7 to 180 days) and, for waist, how far apart the two measurements may be. The weekly streak badge can be switched off. Device and method matching, the medical "held back" rules, the goalposts and the age/sex tables above need a developer to change.
 
 ---
 
 ## 5. Brief vs app
 
 **Done exactly as the brief asked:**
-the six checks' weights, marks out of 100, healthy ranges, the improvement score, the overall score, the seven awards, seasons with start and end windows, keeping old readings safe, verified ticks, the home screen, the leaderboard, the progress screen, stopping cheating, handling missing numbers, privacy settings, and keeping it simple.
+the six checks' weights, marks out of 100, healthy ranges, the improvement score, the overall score, the seven awards, seasons with a start window, a leaderboard that updates itself "without requiring any action" (the Core Product Principle note), places moving during the season, a graph per check with 30-day to all-time ranges, streaks, keeping old readings safe, verified ticks, the home screen, the leaderboard, the progress screen, stopping cheating, handling missing numbers, privacy settings, and keeping it simple.
 
 **Done differently, and why:**
 
@@ -317,8 +344,9 @@ the six checks' weights, marks out of 100, healthy ranges, the improvement score
 | Verified tick | Checked evidence | Given when a report is attached, without anyone checking it | Less work for everyone; the tick just means "there's a report" |
 | Checking readings | Review readings | Readings count straight away; only odd ones get a look | The Core Product Principle note asks for low effort |
 | Profile page | Show profile details | Age, height and weight stay hidden | The brief's privacy section comes first |
-| "Moved up this month" | Monthly movement | "Since the last update" | Places only change when scores are updated |
-| Badges | Including streaks | Personal bests and other badges work; streaks don't yet | Time |
+| "Moved up this month" | Monthly movement | **Done**, as "this week": arrows compare with the update seven days earlier | Scores update every day, so a week is long enough to mean something and short enough to feel live |
+| End of season | A final result | The final standings are simply the last day's daily update | No surprise jump at the end |
+| Streaks | A reward | **Done**: a weekly streak badge, never points | Weekly, not daily, so nobody is pushed to log every day |
 
 **Two places where the client's documents disagree.** These need his decision. They aren't mistakes.
 
@@ -329,25 +357,23 @@ the six checks' weights, marks out of 100, healthy ranges, the improvement score
 
 The app reproduces the document's "Tom" example exactly (Current Health Score **71.4**) when it uses the document's 20/10 weights. With the Brief's 15/15 weights, Tom would score **69.7**.
 
-**Not built yet:** graphs over time, streaks, linking fitness watches and apps, and changing goalposts from the admin screen.
+**Not built yet:** linking fitness watches and apps, phone notifications, and changing goalposts from the admin screen.
 
 ---
 
 ## 6. How we know it works
 
-- **Automatic checks:** about 290 small tests that check the scoring maths, the table, the awards and privacy. They all pass.
+- **Automatic checks:** about 380 small tests that check the scoring maths, the rolling windows and expiry, the daily schedule, the table and its arrows, the awards, streaks, graphs and privacy. They all pass.
 - **The documents' own sums:** every worked example in the brief and the "Tom" example in the Scoring Methods Comparison are written into tests, and give the same answers.
-- **Pretend season:** 30 pretend people enter readings through the app itself, a whole season is scored and published, and every screen is checked by eye.
-- **Still to do before friends start:** about 70 bigger tests need a test database and haven't been run yet.
+- **Pretend season:** 30 pretend people enter readings through the app itself. The pretend season is dated so its baseline window has closed, everyone has logged daily for the last few weeks, and the daily update is replayed for the past nine days, so the table has arrows, the graphs have history, the tester has a streak and an HbA1c test about to expire. Every screen is checked by eye.
+- **Still to do before friends start:** about 75 bigger tests, including the daily update's, need a test database and haven't been run yet; the rebuilt pretend season hasn't been loaded on this computer yet either.
 
 ## 7. Still to do
 
-1. Graphs on the progress page.
-2. Linking fitness watches and apps.
-3. Streaks.
-4. Changing goalposts and healthy ranges from the admin screen.
-5. That last run of the bigger tests.
-6. A decision from the client on the two disagreements in section 5.
+1. Linking fitness watches and apps.
+2. Changing goalposts and healthy ranges from the admin screen.
+3. That last run of the bigger tests, and loading the rebuilt pretend season.
+4. A decision from the client on the two disagreements in section 5.
 
 ---
 
@@ -365,14 +391,23 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 
 ### About the windows
 
-**Q: What's the difference between the baseline start/end and the endpoint start/end?**
-> Every season has two measuring windows. Baseline is where you started, at the beginning of the season. Endpoint is where you finished, at the end. Each one has a start date and an end date, so four dates in all, and the admin sets them when creating a season. Your health score comes from the endpoint window, and your improvement is the difference between the two.
+**Q: How do the windows work now?**
+> There's one fixed window at the start of the season, the baseline: that's where you started. After that, each check is scored from your recent readings: the last 14 days, or 90 days for slow tests like HbA1c or a lab fitness test. So your score moves all season, and your improvement is how far you've come from your baseline to now. The admin only sets the season's dates and its baseline window.
 
 **Q: Why a window of two weeks, not a single day?**
 > Most checks need several readings: three watch readings for VO₂ max, ten nights of sleep, three body fat readings, three mornings of heart rate. One good or bad day can't decide anything.
 
-**Q: So if I go for a run in the middle of the season and log it, nothing happens?**
-> It's saved, but it doesn't change the score. Everyone is measured at the same two points, which is what makes it fair. Mid-season graphs are on the to-do list, so those readings will show up there.
+**Q: So if I go for a run in the middle of the season and log it, does anything happen?**
+> Yes. It counts towards your score at the next morning's update, and it shows on your graph straight away.
+
+**Q: Who presses the button to update the table?**
+> Nobody. Every night at 02:00 the app works everyone's scores out and publishes them. The table says when it was last updated, and arrows show who moved this week. The update on the last day is the final result.
+
+**Q: What happens if I stop logging?**
+> Each reading counts for its window, then expires. A week before, you get a notice in the app and one email telling you to sign in; the email never says which check or the number. If it expires, that check is missing until you log again, and your friends see, say, "HbA1c expired" next to your name, never your value.
+
+**Q: Do I need a blood test every two weeks?**
+> No. HbA1c and lab or treadmill fitness tests count for 90 days, so one test lasts most of a season. One taken shortly before the season can even be your starting point.
 
 **Q: What if someone misses the baseline window?**
 > Then that check has no starting point, so it counts as missing. If it's only one check and not VO₂ max, they're still ranked on 5 of 6. If it's VO₂ max, or two or more checks, they're not ranked this season. They're never given a zero.
@@ -380,8 +415,8 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 **Q: What if someone joins halfway through?**
 > They can't be ranked this season because they have no starting point. They take part properly from the next season.
 
-**Q: Can the windows overlap?**
-> No. The app refuses dates where the endpoint starts before the baseline ends, or where either window falls outside the season.
+**Q: What do people see before the first update?**
+> During the baseline window there's no table yet. Everyone sees a "Season starting" checklist of the readings they still need. The live table appears the morning after the baseline window closes.
 
 ### About the scoring
 
@@ -415,7 +450,7 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 ### About fairness and cheating
 
 **Q: Can someone cheat?**
-> It's hard. Most checks need several readings. Start and end must use the same method and device. Big sudden jumps are flagged for a reviewer. Every reading records how it was taken. Nothing can be quietly edited.
+> It's hard. Most checks need several readings. Baseline and current readings must use the same method and device. Big sudden jumps are flagged for a reviewer. Every reading records how it was taken. Nothing can be quietly edited.
 
 **Q: What does the "verified" tick mean?**
 > That a lab or medical report is attached. Nobody checks the report itself; the tick just means there is one. Readings loaded from a file are verified too.
@@ -427,7 +462,10 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 > They ask for a fix. The fix is saved as a new reading that replaces the old one, and the old one stays in the history.
 
 **Q: Can I change the rules mid-season?**
-> No, the rules lock when the season starts so nobody's score changes underneath them. You can change weights and the 70/30 split from the admin form for the next season.
+> No, the rules lock when the season starts so nobody's score changes underneath them. You can change weights, the 70/30 split and each check's readings and window length from the admin form for the next season.
+
+**Q: Why a weekly streak and not a daily one?**
+> Nobody needs to measure every day, and a daily streak would push people to. One reading a week keeps it going. It's a badge only; it never adds points.
 
 ### About privacy and data
 
@@ -463,7 +501,7 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 ### About what's missing
 
 **Q: Why isn't X built yet?**
-> We finished the parts that make the competition fair and working first. Graphs, streaks and watch linking are next.
+> We finished the parts that make the competition fair and working first, then the live daily table, graphs and streaks. Watch linking is next.
 
 **Q: Can it connect to Apple Watch, Garmin or WHOOP?**
 > Not yet. People type numbers in, or we load them from a file. The brief says typing numbers in must always be possible anyway, so that part is done.
@@ -476,5 +514,5 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 1. HbA1c 20% and body fat 10% (comparison document), or 15% and 15% (Brief)?
 2. Which VO₂ max target table should we use? The document's Tom example uses 36.41; the app uses 43.4 for men aged 50–59.
 3. Is he happy with resting heart rate replacing blood pressure?
-4. Which missing part matters most to him: graphs, streaks or watch linking?
-5. When should the first real season start, and how long should the start and end windows be?
+4. Which watch or app should we link first: Apple Health, Garmin or WHOOP?
+5. When should the first real season start, how long should the baseline window be, and are the default windows (14 days; 90 days for HbA1c and lab fitness tests) right for the group?
