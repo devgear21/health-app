@@ -7,7 +7,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { scoringRulesInput } from "@/contracts/seasons";
 import { calculationAsOf } from "@/domain/calculation/as-of";
 import { calculateParticipant, type CalculationMeasurement } from "@/domain/calculation/participant";
-import { deriveBadgeAwards, weeklyStreak } from "@/domain/engagement/badges";
+import { deriveBadgeAwards, streakSubmissions, weeklyStreak } from "@/domain/engagement/badges";
 import { countsTowardScore } from "@/domain/evidence/review-policy";
 import type { ScoringConfig } from "@/domain/policies/config";
 import { healthDataWithdrawnAt, type ConsentDecision, type ConsentPurpose } from "@/domain/profiles/consent";
@@ -137,7 +137,8 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
       referenceCategory: participant.reference_category as "Male" | "Female", verifiedHeightCm: participant.verified_height_cm,
       heightVersion: String(participant.profile_version), referenceVersion: run.reference_version,
     } : null;
-    const measurements: CalculationMeasurement[] = measurementResult.rows.filter((measurement) => measurement.participant_id === participant.participant_id).map((measurement) => ({
+    const rows = measurementResult.rows.filter((measurement) => measurement.participant_id === participant.participant_id);
+    const measurements: CalculationMeasurement[] = rows.map((measurement) => ({
       id: measurement.id, marker: measurement.marker, capturedAt: toIso(measurement.captured_at), submittedAt: toIso(measurement.created_at),
       normalizedPayload: measurement.normalized_payload, originalPayload: measurement.original_payload,
       normalizedUnit: normalizedUnit(measurement.marker), method: measurement.method,
@@ -152,7 +153,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
       baselineWindow: { start: `${run.baseline_starts_on}T00:00:00Z`, endExclusive: `${dayAfter(run.baseline_ends_on)}T00:00:00Z` },
       asOf,
     });
-    const streakWeeks = weeklyStreak({ submittedAt: measurements.map((measurement) => measurement.submittedAt), timeZone: participant.time_zone, asOf: toIso(run.cutoff_at) });
+    const streakWeeks = weeklyStreak({ submittedAt: streakSubmissions(rows.map((row) => ({ submittedAt: toIso(row.created_at), reviewDecision: row.decision, superseded: row.superseded }))), timeZone: participant.time_zone, asOf: toIso(run.cutoff_at) });
     return { participantId: participant.participant_id, calculation, streakWeeks };
   });
 

@@ -16,9 +16,10 @@ import { auth } from "@/server/auth/auth";
 import { categoryAwardsForRun } from "@/server/services/category-awards";
 import { seasonStartFor } from "@/server/services/season-start";
 import { currentStandings } from "@/server/services/standings";
+import { streakSubmissionTimes } from "@/server/services/streak";
 import { verifiedMeasurementIds } from "@/server/services/verification";
 import { db } from "@/server/db";
-import { badgeAwards, consentEvents, groups, measurements, memberships, participants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
+import { badgeAwards, consentEvents, groups, memberships, participants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
 import { AppBar } from "@/ui/app-bar";
 import { InstallCard } from "@/ui/install-card";
 import { ExpiryNotices } from "@/ui/expiry-notices";
@@ -47,7 +48,7 @@ export default async function DashboardPage(){
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
   const now=new Date();
   const notices=<ExpiryNotices notices={await openNotices(scope.participantId)}/>;
-  const streak=weeklyStreak({submittedAt:(await db.select({createdAt:measurements.createdAt}).from(measurements).where(eq(measurements.participantId,scope.participantId))).map(row=>row.createdAt.toISOString()),timeZone:scope.timeZone,asOf:now.toISOString()});
+  const streak=weeklyStreak({submittedAt:await streakSubmissionTimes(scope.participantId),timeZone:scope.timeZone,asOf:now.toISOString()});
   const published=await currentStandings(scope.groupId);
   if(!published){const start=await seasonStartFor(scope.groupId,scope.participantId,now);return <><AppBar active="home"/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<header className="page-header"><h1>{start?`Hello, ${scope.alias}`:"No score yet"}</h1><p className="meta">{scope.groupName}</p></header>{start?<SeasonStarting start={start}/>:<p className="lede">Keep adding readings. Your score appears here after the first update.</p>}<p className="home-note">{streakText(streak)}</p><div className="actions"><Link className="button primary" href="/measurements/new">Add a reading</Link><Link className="button ghost" href="/history">Your readings</Link></div></main></>;}
   const updates=published.history;
