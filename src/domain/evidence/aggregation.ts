@@ -1,11 +1,17 @@
 import { canonical, Decimal } from "@/domain/scoring/decimal";
 import { combineSleepScores, scoreSleepConsistency, scoreSleepDuration } from "@/domain/scoring/sleep";
+import { DAY_MS } from "@/domain/dates";
+import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
+
 import { restingHeartRateSummaryMethods, vo2SingleTestMethods } from "./methods";
+
+/** Used when a caller gives no rule; the configured rule always wins. */
+const defaults = defaultEvidenceRules();
 
 export type TimedReading = { id: string; capturedAt: string; value: string; method: string; deviceModel?: string };
 export type AggregateResult = { status: "eligible"; value: string; selectedIds: string[] } | { status: "provisional"; value: null; reasons: string[] };
 
-export function aggregateWaistDuplicates(readings: Array<{ id: string; capturedAt: string; waistCm: string; protocol: string; heightCm: string; heightProfileVersion: string }>, maximumDifferenceCm: string, requiredCount = 2): AggregateResult {
+export function aggregateWaistDuplicates(readings: Array<{ id: string; capturedAt: string; waistCm: string; protocol: string; heightCm: string; heightProfileVersion: string }>, maximumDifferenceCm: string, requiredCount = defaults.waist_height.minimumReadings): AggregateResult {
   if (readings.length !== requiredCount) return provisional("waist_required_readings");
   const ordered = [...readings].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
   if (new Set(ordered.map((reading) => reading.protocol)).size !== 1) return provisional("waist_protocol_mismatch");
@@ -35,15 +41,15 @@ function median(values: Decimal[]): Decimal {
 export function aggregateVo2(all: TimedReading[], rule: { wearableMinimumReadings?: number; maximumSpanDays?: number } = {}): AggregateResult {
   const tests = all.filter((reading) => vo2SingleTestMethods.includes(reading.method));
   const readings = tests.length ? tests : all;
-  if (!tests.length && readings.length < (rule.wearableMinimumReadings ?? 3)) return provisional("vo2_minimum_readings");
+  if (!tests.length && readings.length < (rule.wearableMinimumReadings ?? defaults.vo2.wearable.minimumReadings)) return provisional("vo2_minimum_readings");
   const ordered = [...readings].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
-  if (new Date(ordered.at(-1)!.capturedAt).getTime() - new Date(ordered[0]!.capturedAt).getTime() > (rule.maximumSpanDays ?? 14) * 24 * 60 * 60 * 1000) return provisional("vo2_window_exceeded");
+  if (new Date(ordered.at(-1)!.capturedAt).getTime() - new Date(ordered[0]!.capturedAt).getTime() > (rule.maximumSpanDays ?? defaults.vo2.wearable.windowDays) * DAY_MS) return provisional("vo2_window_exceeded");
   const signature = `${ordered[0]!.method}|${ordered[0]!.deviceModel ?? ""}`;
   if (ordered.some((reading) => `${reading.method}|${reading.deviceModel ?? ""}` !== signature)) return provisional("vo2_method_or_device_mismatch");
   return { status: "eligible", value: canonical(median(ordered.map((reading) => new Decimal(reading.value)))), selectedIds: ordered.map((reading) => reading.id) };
 }
 
-export function aggregateRestingHeartRate(all: Array<TimedReading & { date: string }>, minimumMornings = 3): AggregateResult {
+export function aggregateRestingHeartRate(all: Array<TimedReading & { date: string }>, minimumMornings = defaults.resting_heart_rate.minimumReadings): AggregateResult {
   const ordered = [...all].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
   const summary = ordered.filter((reading) => restingHeartRateSummaryMethods.includes(reading.method)).at(-1);
   if (summary) return { status: "eligible", value: canonical(new Decimal(summary.value)), selectedIds: [summary.id] };
@@ -61,9 +67,9 @@ function populationSd(values: number[]): string {
 
 export function aggregateSleepDays(days: Array<{ id: string; date: string; durationHours: number; onsetMinute?: number; wakeMinute?: number; timezoneOffsetMinutes?: number; shiftWork?: boolean }>, mode: "duration-only" | "combined", rule: { minimumDays?: number; windowDays?: number } = {}): AggregateResult & { consistencyJ?: string; durationScore?: string } {
   const ordered = [...days].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  const minimumDays = rule.minimumDays ?? 10;
+  const minimumDays = rule.minimumDays ?? defaults.sleep.minimumReadings;
   if (ordered.length < minimumDays || new Set(ordered.map((day) => day.date)).size < minimumDays) return provisional("sleep_minimum_complete_days");
-  if (new Date(`${ordered.at(-1)!.date}T00:00:00Z`).getTime() - new Date(`${ordered[0]!.date}T00:00:00Z`).getTime() > ((rule.windowDays ?? 14) - 1) * 24 * 60 * 60 * 1000) return provisional("sleep_window_exceeded");
+  if (new Date(`${ordered.at(-1)!.date}T00:00:00Z`).getTime() - new Date(`${ordered[0]!.date}T00:00:00Z`).getTime() > ((rule.windowDays ?? defaults.sleep.windowDays) - 1) * DAY_MS) return provisional("sleep_window_exceeded");
   const durationScore = canonical(mean(ordered.map((day) => new Decimal(scoreSleepDuration(day.durationHours)))));
   const selectedIds = ordered.map((day) => day.id);
   if (mode === "duration-only") return { status: "eligible", value: durationScore, durationScore, selectedIds };
