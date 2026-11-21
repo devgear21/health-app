@@ -3,7 +3,7 @@ import Link from "next/link";
 import { graphRangeLabels, graphRanges, type GraphRange, type MarkerGraph, type ScoreGraph } from "@/domain/dashboard/progress";
 
 import { markerStyle } from "./marker-style";
-import { markerLabels } from "@/domain/policies/markers";
+import { graphLabels } from "@/domain/policies/markers";
 import { DAY_MS } from "@/domain/dates";
 
 
@@ -57,11 +57,11 @@ export function ScoreGraphCard({ graph }: { graph: ScoreGraph }) {
 
 export function MarkerGraphs({ graphs, own }: { graphs: MarkerGraph[]; own: boolean }) {
   return <div className="graph-grid">{graphs.map((graph) => <article className="panel graph-card" key={graph.marker}>
-    <header className={`graph-heading ${markerStyle[graph.marker].field}`}><h3>{markerLabels[graph.marker]}</h3>{graph.unit && <small>{graph.unit}</small>}</header>
+    <header className={`graph-heading ${markerStyle[graph.marker].field}`}><h3>{graphLabels[graph.marker]}</h3>{graph.unit && <small>{graph.unit}</small>}</header>
     {graph.points.length === 0
-      ? <p className="empty-state">No {markerLabels[graph.marker]} readings in this range.{own && <> <Link href="/measurements/new">Add a reading</Link></>}</p>
+      ? <p className="empty-state">No {graphLabels[graph.marker]} readings in this range.{own && <> <Link href="/measurements/new">Add a reading</Link></>}</p>
       : <>
-        <Plot from={graph.from} to={graph.to} baseline={graph.baseline} label={`${markerLabels[graph.marker]} readings over time`} points={graph.points.map((point) => ({ ...point, key: point.id }))}/>
+        <Plot from={graph.from} to={graph.to} baseline={graph.baseline} label={`${graphLabels[graph.marker]} readings over time`} points={graph.points.map((point) => ({ ...point, key: point.id }))}/>
         {graph.points.some((point) => !point.counted) && <p className="quiet graph-legend"><span className="legend-dot"/>counted <span className="legend-dot not-counted"/>no longer counted</p>}
       </>}
   </article>)}</div>;
