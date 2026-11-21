@@ -1,6 +1,6 @@
 # Live standings and reasons to come back
 
-Status: ready-for-agent
+Status: done
 
 Vocabulary follows `GLOSSARY.md` (Baseline Window, Scoring Window, Evidence Rule, Expired, Live Standings, Final Standings, Streak, Publication, Ranked, Incomplete, Unranked, Provisional). The core decision is recorded in `docs/adr/0004-rolling-scoring-windows-and-live-standings.md`.
 
