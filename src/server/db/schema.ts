@@ -216,7 +216,9 @@ export const publications = pgTable("publications", {
   manifest: jsonb("manifest").notNull(),
   manifestHash: text("manifest_hash").notNull(),
   reason: text("reason").notNull(),
-  publishedBy: uuid("published_by").notNull().references(() => user.id),
+  publishedBy: uuid("published_by").references(() => user.id),
+  // Scheduled daily-update publications have no person behind them; they name the service instead.
+  publishedByService: text("published_by_service"),
   publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
   supersedesId: uuid("supersedes_id"),
   unpublishedBy: uuid("unpublished_by").references(() => user.id),
@@ -227,6 +229,7 @@ export const publications = pgTable("publications", {
   unique("publication_season_sequence").on(t.seasonId, t.sequence),
   unique("publication_run_once").on(t.runId),
   foreignKey({ columns: [t.supersedesId], foreignColumns: [t.id], name: "publication_supersedes_fk" }),
+  check("publication_publisher", sql`(${t.publishedBy} is not null)::int + (${t.publishedByService} is not null)::int = 1`),
   check("publication_unpublish_state", sql`(${t.state} = 'unpublished' and ${t.unpublishedAt} is not null and ${t.unpublishedBy} is not null and ${t.unpublishReason} is not null) or (${t.state} <> 'unpublished' and ${t.unpublishedAt} is null and ${t.unpublishedBy} is null and ${t.unpublishReason} is null)`),
 ]);
 
