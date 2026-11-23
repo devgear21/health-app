@@ -1,6 +1,6 @@
 # Health Leaderboard: the simple version
 
-*Last updated: 21 November 2026.*
+*Last updated: 23 November 2026.*
 
 ## The app in one breath
 
@@ -20,7 +20,7 @@ It's a friendly health competition for a small group of invited friends. Everyon
 - See a graph for each check and for their overall score, over 30 days, 90 days, 6 months, 12 months or all time.
 - Keep a weekly streak going by logging at least one reading every week.
 - Get a warning, in the app and by one email, a week before a reading stops counting.
-- Look at friends' pages, but only what each friend agreed to share.
+- Look at friends' pages, but only what each friend agreed to share. A friend's reading graphs show only readings that count, from this season, and nothing at all if they've withdrawn consent.
 - Attach a lab report to a number, which gives it a "verified" tick.
 - Choose how much of their own information others can see.
 - Ask for a mistake to be fixed.
@@ -31,7 +31,7 @@ It's a friendly health competition for a small group of invited friends. Everyon
 - Invite people and remove people.
 - Change how points are shared out, and how many readings each check needs and for how long they count, using a form.
 - Create a season: its first and last day and its start (baseline) window.
-- Nothing else is needed during a season: the scores are worked out and shown to everyone automatically every day. The admin can still work them out by hand and withdraw a bad update.
+- Nothing else is needed during a season: the scores are worked out and shown to everyone automatically every day. The admin can still work them out by hand and withdraw a bad update. After a withdrawal the automatic updates pause until the admin publishes again by hand, so a bad update can't quietly come back the next morning.
 - Look at any numbers that seem strange.
 - Load in numbers from a file.
 
@@ -86,6 +86,7 @@ Season start ── [ baseline window ] ── live standings, updated every day
 - **Readings expire.** When a reading falls out of its window it stops counting (it stays in your history), and that check becomes missing until you log a new one. You're warned in the app and by one email seven days before, and told in the app on the day. The email never names the check or the value. Friends see "HbA1c expired" next to your name on the table, never the number.
 - **Daily update.** Every night at 02:00 UK time the app works out everyone's scores and publishes them, with no admin action. The first update is the day after the baseline window closes; until then everyone sees a "Season starting" checklist of what they still need to record. The update on the season's last day is the **final standings**; awards are decided on it.
 - There's no daily email about updates; only the final standings send one.
+- If the admin ends the season on its last day, the final standings are still worked out the next morning.
 - The app won't let the baseline window fall outside the season or run to its last day.
 
 ### 4.2 Which readings count
@@ -319,7 +320,7 @@ Then the same weights are applied.
 - **Personal best:** your overall score is higher than every earlier update this season.
 - **Maintenance badge** (per check): stayed at 80 or above from the start until now.
 - **Achievement badge** (per check): scored 90 or more on that check.
-- **Weekly streak:** how many weeks in a row (Monday to Sunday) you've logged at least one reading. The current week counts once you log, and never breaks the streak before it's over. Badges never give points.
+- **Weekly streak:** how many weeks in a row (Monday to Sunday) you've logged at least one reading. The current week counts once you log, and never breaks the streak before it's over. Rejected readings don't count; a corrected reading still counts in the week it was first logged, so fixing an old mistake never breaks a streak. Badges never give points.
 
 ### 4.11 What the admin can change
 
@@ -363,16 +364,18 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 
 ## 6. How we know it works
 
-- **Automatic checks:** about 380 small tests that check the scoring maths, the rolling windows and expiry, the daily schedule, the table and its arrows, the awards, streaks, graphs and privacy. They all pass.
+- **Automatic checks:** about 420 small tests that check the scoring maths, the rolling windows and expiry, the daily schedule, the table and its arrows, the awards, streaks, graphs and privacy. They all pass.
 - **The documents' own sums:** every worked example in the brief and the "Tom" example in the Scoring Methods Comparison are written into tests, and give the same answers.
-- **Pretend season:** 30 pretend people enter readings through the app itself. The pretend season is dated so its baseline window has closed, everyone has logged daily for the last few weeks, and the daily update is replayed for the past nine days, so the table has arrows, the graphs have history, the tester has a streak and an HbA1c test about to expire. Every screen is checked by eye.
-- **Still to do before friends start:** about 75 bigger tests, including the daily update's, need a test database and haven't been run yet; the rebuilt pretend season hasn't been loaded on this computer yet either.
+- **Pretend season:** 30 pretend people enter readings through the app itself. The pretend season is dated so its baseline window has closed, everyone has logged daily for the last few weeks, and the daily update is replayed for the past nine days, so the table has arrows, the graphs have history, the tester has a streak and an HbA1c test about to expire. The pretend season was loaded on 23 November and produced what it should: 10 daily updates, a streak badge for everyone and the tester's HbA1c warning.
+- **Two code reviews** of the live standings work found and fixed, among other things: arrows and the score graph that would never have shown more than one update, friends' graphs showing rejected readings, and the final standings being skipped if the season was ended on its last day.
+- **Found when loading the pretend season:** expiry warnings go out far too often for checks people log regularly (sleep, body fat, waist, heart rate, watch VO₂ max). Each new reading pushes the expiry date on, and the app treats that as a new warning, so a daily logger is warned almost every day. The pretend season made 688 warnings for 30 people in 10 days. HbA1c and other slow tests are fine. This must be fixed before friends start (section 7).
+- **Still to do before friends start:** about 75 bigger tests, including the daily update's, need a test database and haven't been run yet. The screens haven't been rechecked by eye since the reviews.
 
 ## 7. Still to do
 
 1. Linking fitness watches and apps.
 2. Changing goalposts and healthy ranges from the admin screen.
-3. That last run of the bigger tests, and loading the rebuilt pretend season.
+3. **Before friends start:** fix the too-frequent expiry warnings (one warning per check until it actually expires or is safe again), run the bigger tests, and recheck the screens on the pretend season.
 4. A decision from the client on the two disagreements in section 5.
 
 ---
@@ -401,7 +404,7 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 > Yes. It counts towards your score at the next morning's update, and it shows on your graph straight away.
 
 **Q: Who presses the button to update the table?**
-> Nobody. Every night at 02:00 the app works everyone's scores out and publishes them. The table says when it was last updated, and arrows show who moved this week. The update on the last day is the final result.
+> Nobody. Every night at 02:00 the app works everyone's scores out and publishes them. The table says when it was last updated, and arrows show who moved this week. The update on the last day is the final result. If an update is ever wrong, the admin can withdraw it, and the automatic updates pause until they publish again by hand.
 
 **Q: What happens if I stop logging?**
 > Each reading counts for its window, then expires. A week before, you get a notice in the app and one email telling you to sign in; the email never says which check or the number. If it expires, that check is missing until you log again, and your friends see, say, "HbA1c expired" next to your name, never your value.
