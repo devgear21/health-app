@@ -1,6 +1,6 @@
 # Evidence files stay downloadable after the participant withdraws evidence-file consent
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: high
 Source: [bug hunt 2026-11-24](../BUGS.md) (unconfirmed suspicion, confirmed in triage)

@@ -154,6 +154,29 @@ run.sequential("private evidence files", () => {
     ]);
   });
 
+  it("refuses reviewer access while the owner has withdrawn evidence-file consent, but keeps the owner's own access", async () => {
+    const { loadEvidenceFile } = await import("@/server/services/evidence-files");
+    const downloads = async () => Number((await pool.query(
+      `select count(*) from audit_events where entity_id = $1 and action = 'evidence_file.downloaded'`, [fileId],
+    )).rows[0].count);
+    const decide = (decision: "granted" | "withdrawn", minutesAhead: number) => pool.query(
+      `insert into consent_events (participant_id, actor_id, purpose, notice_version, decision, occurred_at)
+       values ($1, $2, 'evidence_files', 'draft-v0.1', $3, now() + make_interval(mins => $4))`,
+      [participantId, ownerId, decision, minutesAhead],
+    );
+
+    await expect(loadEvidenceFile(reviewerId, fileId, randomUUID())).resolves.toMatchObject({ fileName: "private-report.pdf" });
+
+    await decide("withdrawn", 1);
+    const before = await downloads();
+    await expect(loadEvidenceFile(reviewerId, fileId, randomUUID())).rejects.toEqual(expect.objectContaining({ code: "forbidden" }));
+    expect(await downloads()).toBe(before);
+    await expect(loadEvidenceFile(ownerId, fileId, randomUUID())).resolves.toMatchObject({ fileName: "private-report.pdf" });
+
+    await decide("granted", 2);
+    await expect(loadEvidenceFile(reviewerId, fileId, randomUUID())).resolves.toMatchObject({ fileName: "private-report.pdf" });
+  });
+
   it("fails closed when stored bytes no longer match the database hash", async () => {
     const storedPath = path.join(process.env.PRIVATE_STORAGE_ROOT!, storageKey);
     await writeFile(storedPath, "%PDF-1.4\ntampered\n%%EOF", { mode: 0o600 });

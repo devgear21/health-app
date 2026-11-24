@@ -7,6 +7,7 @@ import { and, desc, eq, isNull, max } from "drizzle-orm";
 
 import { authorizeResourceAccess } from "@/domain/auth/access-matrix";
 import type { GroupRole } from "@/domain/auth/authorization";
+import { latestConsentDecisions } from "@/domain/profiles/consent";
 import { AccessError } from "@/server/auth/session-authorization";
 import { db } from "@/server/db";
 import { auditEvents, consentEvents, evidenceFiles, measurements, memberships, participants, roleGrants } from "@/server/db/schema";
@@ -121,6 +122,13 @@ export async function loadEvidenceFile(actorId: string, fileId: string, correlat
       targetParticipantId: file.participantId,
     }, "evidence_files", "view");
     if (!decision.allowed) throw new AccessError("forbidden");
+    if (decision.basis !== "self") {
+      // Anyone other than the owner needs the owner's evidence-file consent to be currently granted.
+      const events = await tx.select({ purpose: consentEvents.purpose, decision: consentEvents.decision, occurredAt: consentEvents.occurredAt })
+        .from(consentEvents).where(eq(consentEvents.participantId, file.participantId))
+        .orderBy(desc(consentEvents.createdAt)); // on an occurredAt tie the most recently recorded decision wins, as on upload
+      if (latestConsentDecisions(events).evidence_files !== "granted") throw new AccessError("forbidden");
+    }
     const bytes = await readPrivateFile(file.storageKey).catch(() => { throw new EvidenceFileError("not_found"); });
     if (createHash("sha256").update(bytes).digest("hex") !== file.sha256 || bytes.byteLength !== file.byteSize) {
       throw new EvidenceFileError("not_found");
