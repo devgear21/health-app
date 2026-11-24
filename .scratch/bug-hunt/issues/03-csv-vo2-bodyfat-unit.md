@@ -1,6 +1,6 @@
 # CSV import ignores the unit column for VO₂ max and body fat
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: high
 Source: [bug hunt 2026-11-24](../BUGS.md) (EVID-1)

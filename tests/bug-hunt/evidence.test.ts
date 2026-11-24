@@ -14,15 +14,13 @@ const row = (marker: string, value: string, unit: string, method = "Laboratory t
   `health-measurements-v2,${pid},${id},2026-03-20T08:00:00Z,Etc/UTC,${marker},${value},${unit},${method},Dev`;
 
 describe("bug hunt: evidence and intake", () => {
-  // BUG EVID-1: the CSV import ignores the unit column for vo2_max and body_fat and hard-codes the canonical unit.
-  it.fails("EVID-1a rejects a vo2_max row whose unit is not ml/kg/min", () => {
+  it("EVID-1a rejects a vo2_max row whose unit is not ml/kg/min", () => {
     const result = parseStructuredMeasurementCsv([header, row("vo2_max", "3200", "ml/min")].join("\n"));
     expect(result.rows).toEqual([]);
     expect(result.failures).toEqual([{ line: 2, code: "invalid_measurement" }]);
   });
 
-  // BUG EVID-1: same defect for body fat: fat mass in kg is accepted as a percentage.
-  it.fails("EVID-1b rejects a body_fat row whose unit is kg", () => {
+  it("EVID-1b rejects a body_fat row whose unit is kg", () => {
     const result = parseStructuredMeasurementCsv([header, row("body_fat", "18", "kg", "DEXA")].join("\n"));
     expect(result.rows).toEqual([]);
     expect(result.failures).toEqual([{ line: 2, code: "invalid_measurement" }]);

@@ -83,11 +83,11 @@ function measurementFor(row: StructuredImportRow): z.input<typeof submitMeasurem
     case "sleep":
       return { marker: row.marker, duration: row.value, unit: row.unit as "minutes" | "hours" };
     case "vo2_max":
-      return { marker: row.marker, value: row.value, unit: "ml/kg/min" };
+      return { marker: row.marker, value: row.value, unit: row.unit as "ml/kg/min" };
     case "hba1c":
       return { marker: row.marker, value: row.value, unit: row.unit as "%" | "mmol/mol" };
     case "body_fat":
-      return { marker: row.marker, value: row.value, unit: "%" };
+      return { marker: row.marker, value: row.value, unit: row.unit as "%" };
     case "body_weight":
       return { marker: row.marker, value: row.value, unit: row.unit as "kg" | "lb" };
   }
