@@ -1,6 +1,6 @@
 # Waist loses an earlier valid pair when a newer stray reading arrives
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: high
 Source: [bug hunt 2026-11-24](../BUGS.md) (SCORE-1)

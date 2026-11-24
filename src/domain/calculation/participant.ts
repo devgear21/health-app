@@ -102,6 +102,11 @@ function inWindow(measurements: CalculationMeasurement[], endExclusive: string, 
   return selectEvidenceInWindow(measurements, new Date(Date.parse(endExclusive) - days * DAY_MS).toISOString(), endExclusive);
 }
 
+/** Every run of `size` time-adjacent readings, oldest first; none when there are fewer than `size`. */
+function consecutiveSets<T>(readings: T[], size: number): T[][] {
+  return readings.length >= size ? Array.from({ length: readings.length - size + 1 }, (_, start) => readings.slice(start, start + size)) : [];
+}
+
 function evaluateMarker(marker: MarkerKey, all: CalculationMeasurement[], endExclusive: string, input: ParticipantCalculationInput): Reduced {
   const profile = input.profile;
   if (!profile) return provisional("scoring_profile_missing");
@@ -112,10 +117,14 @@ function evaluateMarker(marker: MarkerKey, all: CalculationMeasurement[], endExc
   if (!selected.length) return provisional(`${marker}_evidence_missing`);
 
   if (marker === "waist_height") {
-    // Latest qualifying evidence wins: the most recent duplicate pair inside the window.
-    const latest = selected.slice(-rules.waist_height.minimumReadings);
-    const aggregate = aggregateWaistDuplicates(latest.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, waistCm: text(reading.normalizedPayload, "value") ?? "0", protocol: reading.method, heightCm: profile.verifiedHeightCm, heightProfileVersion: profile.heightVersion })), rules.waist_height.maximumSpreadCm, rules.waist_height.minimumReadings);
-    return aggregate.status === "provisional" ? { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons } : scored(aggregate, scoreWaistHeight(aggregate.value, profile.verifiedHeightCm), `waist|${latest[0]!.method}|${profile.heightVersion}`, canonical(new Decimal(aggregate.value).div(profile.verifiedHeightCm)));
+    // Latest qualifying evidence wins: of every set of consecutive duplicates in the window, the newest one that is
+    // eligible on its own (same protocol, within the spread). With none, the newest set reports why it was blocked.
+    const { minimumReadings, maximumSpreadCm } = rules.waist_height;
+    const aggregateSet = (readings: CalculationMeasurement[]) => aggregateWaistDuplicates(readings.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, waistCm: text(reading.normalizedPayload, "value") ?? "0", protocol: reading.method, heightCm: profile.verifiedHeightCm, heightProfileVersion: profile.heightVersion })), maximumSpreadCm, minimumReadings);
+    const newestFirst = consecutiveSets(selected, minimumReadings).reverse();
+    const chosen = newestFirst.find((set) => aggregateSet(set).status === "eligible") ?? newestFirst[0] ?? selected;
+    const aggregate = aggregateSet(chosen);
+    return aggregate.status === "provisional" ? { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons } : scored(aggregate, scoreWaistHeight(aggregate.value, profile.verifiedHeightCm), `waist|${chosen[0]!.method}|${profile.heightVersion}`, canonical(new Decimal(aggregate.value).div(profile.verifiedHeightCm)));
   }
   if (marker === "hba1c") {
     if (selected.length < rules.hba1c.minimumReadings) return provisional("hba1c_minimum_readings");
@@ -158,7 +167,7 @@ function evaluateVo2(own: CalculationMeasurement[], endExclusive: string, input:
   // that are eligible on their own, the one with the newest reading is used; readings in no eligible set are ignored.
   type Candidate = { kind: "test" | "wearable"; readings: CalculationMeasurement[] };
   const testMinimum = rule.singleTest.minimumReadings;
-  const testSets = tests.length >= testMinimum ? Array.from({ length: tests.length - testMinimum + 1 }, (_, start) => tests.slice(start, start + testMinimum)) : [];
+  const testSets = consecutiveSets(tests, testMinimum);
   const deviceSeries = new Map<string, CalculationMeasurement[]>();
   for (const reading of wearables) {
     const key = `${reading.method}|${reading.deviceModel ?? ""}`;

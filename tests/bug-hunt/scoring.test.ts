@@ -24,11 +24,30 @@ const run = (marker: MarkerKey, measurements: CalculationMeasurement[], asOf: st
 });
 
 describe("scoring bug hunt", () => {
-  // BUG SCORE-1: waist uses only the newest two readings, not the latest qualifying pair (participant.ts:116)
-  it.fails("waist: an earlier qualifying pair still counts after one stray newer reading", () => {
-    const w = (id: string, at: string, value: string) => m({ id, marker: "waist_circumference", capturedAt: at, normalizedPayload: { value }, method: "Tape measure (standard protocol)", deviceModel: undefined });
-    const r = run("waist_height", [w("a", "2027-03-05T08:00:00Z", "90"), w("b", "2027-03-05T08:05:00Z", "90.4"), w("c", "2027-03-10T08:00:00Z", "95")], "2027-03-14");
-    expect(r.current.waist_height?.eligibility).toBe("eligible");
+  // SCORE-1 (fixed, issue 02): waist scores from the latest duplicate set that qualifies on its own.
+  describe("waist: latest qualifying pair", () => {
+    const w = (id: string, at: string, value: string, method = "Tape measure (standard protocol)") => m({ id, marker: "waist_circumference", capturedAt: at, normalizedPayload: { value }, method, deviceModel: undefined });
+
+    it("an earlier qualifying pair still counts after one stray newer reading", () => {
+      const r = run("waist_height", [w("a", "2027-03-05T08:00:00Z", "90"), w("b", "2027-03-05T08:05:00Z", "90.4"), w("c", "2027-03-10T08:00:00Z", "95")], "2027-03-14");
+      expect(r.current.waist_height).toMatchObject({ eligibility: "eligible", selectedIds: ["a", "b"], reading: "0.501111111111" });
+    });
+    it("of two valid pairs in the window, the newer pair is used", () => {
+      const r = run("waist_height", [w("a", "2027-03-02T08:00:00Z", "90"), w("b", "2027-03-02T08:05:00Z", "90.4"), w("c", "2027-03-06T08:00:00Z", "88"), w("d", "2027-03-06T08:05:00Z", "88.2"), w("e", "2027-03-10T08:00:00Z", "95")], "2027-03-14");
+      expect(r.current.waist_height).toMatchObject({ eligibility: "eligible", selectedIds: ["c", "d"] });
+    });
+    it("stays provisional when no pair in the window is within the spread", () => {
+      const r = run("waist_height", [w("a", "2027-03-02T08:00:00Z", "90"), w("b", "2027-03-06T08:00:00Z", "92"), w("c", "2027-03-10T08:00:00Z", "95")], "2027-03-14");
+      expect(r.current.waist_height).toMatchObject({ eligibility: "provisional", reasons: ["waist_duplicate_spread_exceeded"] });
+    });
+    it("an earlier same-protocol pair is used when the newest pair mixes protocols", () => {
+      const r = run("waist_height", [w("a", "2027-03-02T08:00:00Z", "90"), w("b", "2027-03-02T08:05:00Z", "90.2"), w("c", "2027-03-10T08:00:00Z", "90.1", "Tape measure (other protocol)")], "2027-03-14");
+      expect(r.current.waist_height).toMatchObject({ eligibility: "eligible", selectedIds: ["a", "b"] });
+    });
+    it("expires when the chosen pair leaves the window, not when the stray reading does", () => {
+      const r = run("waist_height", [w("a", "2027-03-05T08:00:00Z", "90"), w("b", "2027-03-05T08:05:00Z", "90.4"), w("c", "2027-03-10T08:00:00Z", "95")], "2027-03-14");
+      expect(r.current.waist_height?.expiresOn).toBe("2027-03-19"); // the a/b pair leaves the 14-day window
+    });
   });
   // SCORE-2 (fixed, issue 01): VO2 scores from the latest evidence set that qualifies on its own.
   describe("vo2: latest qualifying run", () => {
