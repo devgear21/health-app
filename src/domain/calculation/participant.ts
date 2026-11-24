@@ -153,13 +153,40 @@ function evaluateVo2(own: CalculationMeasurement[], endExclusive: string, input:
   const tests = inWindow(own.filter((reading) => vo2SingleTestMethods.includes(reading.method)), endExclusive, rule.singleTest.windowDays);
   const wearables = inWindow(own.filter((reading) => !vo2SingleTestMethods.includes(reading.method)), endExclusive, rule.wearable.windowDays);
   if (!tests.length && !wearables.length) return provisional("vo2_evidence_missing");
-  const testSet = tests.length >= rule.singleTest.minimumReadings ? tests.slice(-rule.singleTest.minimumReadings) : null;
-  const wearableSet = wearables.length >= rule.wearable.minimumReadings ? wearables : null;
-  // Latest qualifying evidence wins, whether that is a single test or a run of wearable estimates.
-  const chosen = testSet && (!wearableSet || testSet.at(-1)!.capturedAt >= wearableSet.at(-1)!.capturedAt) ? testSet : wearableSet ?? (wearables.length ? wearables : null);
-  if (!chosen) return provisional("vo2_minimum_readings");
-  const aggregate = aggregateVo2(chosen.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, value: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, deviceModel: reading.deviceModel })), { wearableMinimumReadings: rule.wearable.minimumReadings, maximumSpanDays: chosen === testSet ? rule.singleTest.windowDays : rule.wearable.windowDays });
-  if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
+  // Latest qualifying evidence wins. The candidates are every set of consecutive single tests that meets the single-test
+  // rule, and each same-method, same-device wearable series (Comparable readings) that meets the wearable rule. Of those
+  // that are eligible on their own, the one with the newest reading is used; readings in no eligible set are ignored.
+  type Candidate = { kind: "test" | "wearable"; readings: CalculationMeasurement[] };
+  const testMinimum = rule.singleTest.minimumReadings;
+  const testSets = tests.length >= testMinimum ? Array.from({ length: tests.length - testMinimum + 1 }, (_, start) => tests.slice(start, start + testMinimum)) : [];
+  const deviceSeries = new Map<string, CalculationMeasurement[]>();
+  for (const reading of wearables) {
+    const key = `${reading.method}|${reading.deviceModel ?? ""}`;
+    deviceSeries.set(key, [...(deviceSeries.get(key) ?? []), reading]);
+  }
+  const candidates: Candidate[] = [
+    ...testSets.map((readings) => ({ kind: "test" as const, readings })),
+    ...[...deviceSeries.values()].filter((series) => series.length >= rule.wearable.minimumReadings).map((readings) => ({ kind: "wearable" as const, readings })),
+  ];
+  const aggregateCandidate = ({ kind, readings }: Candidate) => aggregateVo2(readings.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, value: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, deviceModel: reading.deviceModel })), { wearableMinimumReadings: rule.wearable.minimumReadings, maximumSpanDays: kind === "test" ? rule.singleTest.windowDays : rule.wearable.windowDays });
+  const newest = ({ readings }: Candidate) => Date.parse(readings.at(-1)!.capturedAt);
+  const seriesKey = ({ readings }: Candidate) => `${readings[0]!.method}|${readings[0]!.deviceModel ?? ""}`;
+  const eligible = candidates.flatMap((candidate) => {
+    const aggregate = aggregateCandidate(candidate);
+    return aggregate.status === "eligible" ? [{ ...candidate, aggregate }] : [];
+  })
+    // On the same newest reading a single test beats a wearable series, then the longer series, then the series key,
+    // so the choice never depends on the order the evidence arrived in.
+    .sort((left, right) => newest(right) - newest(left) || Number(right.kind === "test") - Number(left.kind === "test")
+      || right.readings.length - left.readings.length || seriesKey(left).localeCompare(seriesKey(right)));
+  const best = eligible[0];
+  if (!best) {
+    // Nothing is eligible: report why from the newest test set, or else from all wearables together, so the reason
+    // names what blocked the evidence (too few readings, a method or device mismatch, or a span that is too long).
+    const blocked = testSets.at(-1) ? aggregateCandidate({ kind: "test", readings: testSets.at(-1)! }) : wearables.length ? aggregateCandidate({ kind: "wearable", readings: wearables }) : null;
+    return blocked?.status === "provisional" ? { ...provisional(blocked.reasons[0]!), reasons: blocked.reasons } : provisional("vo2_minimum_readings");
+  }
+  const { readings: chosen, aggregate } = best;
   const target = resolveVo2Target(profile);
   if (target.status === "outside_scope") return provisional(target.reason);
   return scored(aggregate, scoreVo2(aggregate.value, target.target), `vo2|${chosen[0]!.method}|${chosen[0]!.deviceModel ?? ""}|${profile.profileVersion}`);
