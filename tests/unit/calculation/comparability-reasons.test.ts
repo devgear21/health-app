@@ -37,6 +37,12 @@ describe("comparability reasons in the trace", () => {
     expect(issues(r.trace.reasons)).toEqual(["vo2:method_mismatch"]);
   });
 
+  it("a switch of both method and device reports both", () => {
+    const r = run("vo2", [vo2("b", "2027-01-10", "Laboratory test", "lab-a"), vo2("c", "2027-03-10", "Treadmill test (FRIEND)", "lab-b")]);
+    expect(r.trace.reasons).toEqual(expect.arrayContaining(["vo2:method_changed", "vo2:device_changed"]));
+    expect(issues(r.trace.reasons)).toEqual(["vo2:device_mismatch", "vo2:method_mismatch"]);
+  });
+
   it("a missing baseline is reported as missing, not as a method or device change", () => {
     const r = run("vo2", [vo2("c", "2027-03-10", "Laboratory test", "lab-b")]);
     expect(r.current.vo2).toMatchObject({ eligibility: "eligible", comparable: false });

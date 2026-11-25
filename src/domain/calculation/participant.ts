@@ -137,13 +137,13 @@ function evaluateMarker(marker: MarkerKey, all: CalculationMeasurement[], endExc
     if (!value) return provisional("hba1c_value_missing");
     const aggregate: AggregateResult = { status: "eligible", value, selectedIds: [reading.id] };
     const typed = context as Record<string, unknown>;
-    return scored(aggregate, scoreHba1c(value, { withinLabRange: boolean(typed, "withinLabRange") === true, reliable: boolean(typed, "reliable"), knownDiabetes: boolean(typed, "knownDiabetes"), pregnant: boolean(typed, "pregnant") }), { method: reading.method, deviceModel: reading.deviceModel ?? "" });
+    return scored(aggregate, scoreHba1c(value, { withinLabRange: boolean(typed, "withinLabRange") === true, reliable: boolean(typed, "reliable"), knownDiabetes: boolean(typed, "knownDiabetes"), pregnant: boolean(typed, "pregnant") }), { method: reading.method, deviceModel: reading.deviceModel });
   }
   if (marker === "resting_heart_rate") {
     const aggregate = aggregateRestingHeartRate(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, date: localDate(reading), value: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, deviceModel: reading.deviceModel })), rules.resting_heart_rate.minimumReadings);
     if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
     const used = selected.find((reading) => reading.id === aggregate.selectedIds[0])!;
-    return scored(aggregate, scoreRestingHeartRate(aggregate.value), { method: used.method, deviceModel: used.deviceModel ?? "" });
+    return scored(aggregate, scoreRestingHeartRate(aggregate.value), { method: used.method, deviceModel: used.deviceModel });
   }
   if (marker === "body_fat") {
     if (selected.some((reading) => !text(reading.originalPayload, "conditionKey"))) return provisional("body_fat_condition_missing");
@@ -151,7 +151,7 @@ function evaluateMarker(marker: MarkerKey, all: CalculationMeasurement[], endExc
     if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
     const goalposts = resolveBodyFatGoalposts(profile);
     if (goalposts.status === "outside_scope") return provisional(goalposts.reason);
-    return scored(aggregate, scoreBodyFat(aggregate.value, goalposts), { method: selected[0]!.method, deviceModel: selected[0]!.deviceModel ?? "", condition: text(selected[0]!.originalPayload, "conditionKey") });
+    return scored(aggregate, scoreBodyFat(aggregate.value, goalposts), { method: selected[0]!.method, deviceModel: selected[0]!.deviceModel, condition: text(selected[0]!.originalPayload, "conditionKey") });
   }
   const aggregate = aggregateSleepDays(selected.map((reading) => ({ id: reading.id, date: localDate(reading), durationHours: Number(text(reading.normalizedPayload, "durationHours")), onsetMinute: number(reading.originalPayload, "onsetMinute"), wakeMinute: number(reading.originalPayload, "wakeMinute"), timezoneOffsetMinutes: number(reading.originalPayload, "timezoneOffsetMinutes"), shiftWork: boolean(reading.originalPayload, "shiftWork") })), input.evidencePolicy.sleepMode, { minimumDays: rules.sleep.minimumReadings, windowDays: rules.sleep.windowDays });
   if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
@@ -165,7 +165,7 @@ function evaluateMarker(marker: MarkerKey, all: CalculationMeasurement[], endExc
 }
 
 /**
- * Whether the current window's evidence is Comparable with the baseline's, and if not, what differs. A window without
+ * Whether the scoring window's evidence is Comparable with the baseline's, and if not, what differs. A window without
  * evidence matches only another window without evidence, with no reason: that marker is already reported as missing.
  */
 function compareWindows(marker: MarkerKey, baseline: Signature | null, current: Signature | null, input: ParticipantCalculationInput): { comparable: boolean; reasons: string[] } {
@@ -215,7 +215,7 @@ function evaluateVo2(own: CalculationMeasurement[], endExclusive: string, input:
   const { readings: chosen, aggregate } = best;
   const target = resolveVo2Target(profile);
   if (target.status === "outside_scope") return provisional(target.reason);
-  return scored(aggregate, scoreVo2(aggregate.value, target.target), { method: chosen[0]!.method, deviceModel: chosen[0]!.deviceModel ?? "" });
+  return scored(aggregate, scoreVo2(aggregate.value, target.target), { method: chosen[0]!.method, deviceModel: chosen[0]!.deviceModel });
 }
 
 const qualifies = (result: Reduced) => result.eligibility !== "provisional";
