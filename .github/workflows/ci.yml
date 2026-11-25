@@ -6,43 +6,59 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-alpine
         env:
           POSTGRES_DB: health_app
           POSTGRES_USER: health_migrator
-          POSTGRES_PASSWORD: ci_only
+          POSTGRES_PASSWORD: local_migrator_only
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U health_migrator -d health_app"
           --health-interval 5s --health-timeout 5s --health-retries 12
+      # Keep both images in step with compose.yml.
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports: ["1025:1025", "8025:8025"]
+    # Migrate, unit tests and build read this env directly. The test configs fill only keys left unset
+    # (tests/helpers/local-env.ts), so values here must suit the tests too: integration tests expect
+    # BETTER_AUTH_URL's origin to be http://localhost:3000 and the notice version to be draft-v0.1.
+    # Playwright forces BETTER_AUTH_URL to http://127.0.0.1:3000 for browser tests. The app connects
+    # as the least-privilege health_app role, created below from the script compose.yml uses.
     env:
-      MIGRATION_DATABASE_URL: postgresql://health_migrator:ci_only@localhost:5432/health_app
-      DATABASE_URL: postgresql://health_migrator:ci_only@localhost:5432/health_app
+      MIGRATION_DATABASE_URL: postgresql://health_migrator:local_migrator_only@localhost:5432/health_app
+      DATABASE_URL: postgresql://health_app:local_app_only@localhost:5432/health_app
       APP_DATA_MODE: synthetic
       PRIVATE_STORAGE_ROOT: /tmp/health-app-evidence
-      BETTER_AUTH_URL: https://ci.example.invalid
+      BETTER_AUTH_URL: http://localhost:3000
       BETTER_AUTH_SECRET: synthetic-ci-secret-with-at-least-32-characters
       SMTP_HOST: 127.0.0.1
       SMTP_PORT: 1025
       SMTP_SECURE: "false"
       MAIL_FROM: health@example.invalid
-      PRIVACY_NOTICE_VERSION: draft-ci
-      TRUSTED_PROXY_CONFIGURED: "true"
-      TRANSPORT_SECURITY_VERIFIED: "true"
-      STORAGE_ENCRYPTION_VERIFIED: "true"
-      BACKUP_RESTORE_VERIFIED: "true"
+      PRIVACY_NOTICE_VERSION: draft-v0.1
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with: { version: 10.20.0 }
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm, cache-dependency-path: app/pnpm-lock.yaml }
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
-        working-directory: app
+      - name: Create the app database role
+        run: psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f docker/postgres/init/001-roles.sql
       - run: pnpm db:migrate
-        working-directory: app
       - run: mkdir -p /tmp/health-app-evidence
-      - run: pnpm typecheck && pnpm lint && pnpm test && pnpm build
-        working-directory: app
+      - run: pnpm typecheck && pnpm lint && pnpm test
+      - run: pnpm test:integration
+      - run: pnpm build
+      # playwright.config.ts runs both projects on the Chrome channel. --force replaces the runner's preinstalled Chrome.
+      - run: pnpm exec playwright install --with-deps --force chrome
+      - run: pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/
+          if-no-files-found: ignore
