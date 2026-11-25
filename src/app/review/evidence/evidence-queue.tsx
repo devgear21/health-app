@@ -29,7 +29,7 @@ export function EvidenceQueue(props: { groupId: string; groupName: string; initi
   const [filter, setFilter] = useState<"pending" | "all">("pending");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [message, setMessage] = useState("Decisions are append-only and require a reason.");
-  const visible = useMemo(() => filter === "all" ? items : items.filter((item) => item.currentDecision === "provisional"), [filter, items]);
+  const visible = useMemo(() => filter === "all" ? items : items.filter((item) => item.currentDecision === "needs_review"), [filter, items]);
 
   async function review(event: FormEvent<HTMLFormElement>, measurementId: string) {
     event.preventDefault();
@@ -60,11 +60,11 @@ export function EvidenceQueue(props: { groupId: string; groupName: string; initi
   }
 
   return <main className="admin-shell">
-    <header className="admin-header"><div><p className="eyebrow">Evidence review</p><h1>{props.groupName}</h1></div><div className="filter-switch" role="group" aria-label="Queue filter"><button className={`button ${filter === "pending" ? "primary" : "ghost"}`} onClick={() => setFilter("pending")}>Pending</button><button className={`button ${filter === "all" ? "primary" : "ghost"}`} onClick={() => setFilter("all")}>All</button></div></header>
+    <header className="admin-header"><div><h1>{props.groupName}</h1><p className="meta">Evidence review</p></div><div className="filter-switch" role="group" aria-label="Queue filter"><button className={`button ${filter === "pending" ? "primary" : "ghost"}`} onClick={() => setFilter("pending")}>Flagged</button><button className={`button ${filter === "all" ? "primary" : "ghost"}`} onClick={() => setFilter("all")}>All</button></div></header>
     <p className="notice" aria-live="polite">{message}</p>
     <div className="review-list">
       {visible.map((item) => <article className="panel review-card" key={item.id}>
-        <div className="review-summary"><div><p className="eyebrow">{item.participantAlias}</p><h2>{item.marker.replaceAll("_", " ")}</h2><p><strong>Original:</strong> {item.originalPayload} {item.originalUnit}</p><p><strong>Canonical:</strong> {item.normalizedPayload}</p></div><span className={`status ${item.currentDecision}`}>{item.currentDecision.replaceAll("_", " ")}</span></div>
+        <div className="review-summary"><div><h2>{item.marker.replaceAll("_", " ")}</h2><p className="meta">{item.participantAlias}</p><p><strong>Original:</strong> {item.originalPayload} {item.originalUnit}</p><p><strong>Canonical:</strong> {item.normalizedPayload}</p></div><span className={`status ${item.currentDecision}`}>{item.currentDecision.replaceAll("_", " ")}</span></div>
         <dl className="review-meta"><div><dt>Captured</dt><dd>{new Date(item.capturedAt).toLocaleString()} ({item.sourceTimeZone ?? "zone unavailable"})</dd></div><div><dt>Source</dt><dd>{item.source} · {item.provenance.replaceAll("_", " ")}</dd></div><div><dt>Method</dt><dd>{item.method}{item.deviceModel ? ` · ${item.deviceModel}` : ""}</dd></div><div><dt>Intake flags</dt><dd>{item.intakeFlags.join(", ") || "None"}</dd></div></dl>
         {item.files.length > 0 && <div className="review-files"><strong>Linked private evidence</strong>{item.files.map((file) => <a href={`/api/evidence-files/${file.id}`} key={file.id}>{file.fileName} <small>({file.mediaType}, {Math.ceil(file.byteSize / 1024)} KB)</small></a>)}</div>}
         <form className="review-form" onSubmit={(event) => review(event, item.id)}>

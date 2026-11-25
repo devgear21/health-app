@@ -28,13 +28,13 @@ export function EvidenceFileForm(props: { maxBytes: number; measurements: Array<
     setComplete(true);
   }
 
-  if (complete) return <div className="success-panel" role="status"><h2>Evidence stored privately</h2><p>The integrity hash and upload event were recorded. A reviewer can access it only through an audited request.</p><button className="button primary" onClick={() => setComplete(false)} type="button">Upload another</button></div>;
+  if (complete) return <div className="success-panel" role="status"><h2>Report saved</h2><p>Only you and the group&apos;s reviewers can open it.</p><button className="button primary" onClick={() => setComplete(false)} type="button">Upload another</button></div>;
 
   return <form className="form-stack" onSubmit={submit}>
     <label>File<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,text/csv,.pdf,.jpg,.jpeg,.png,.csv" required /></label>
-    <label>Related measurement (optional)<select name="measurementId" defaultValue=""><option value="">General evidence</option>{props.measurements.map((row) => <option value={row.id} key={row.id}>{row.label}</option>)}</select></label>
+    <label>Related measurement (optional)<select name="measurementId" defaultValue=""><option value="">Not linked to a reading</option>{props.measurements.map((row) => <option value={row.id} key={row.id}>{row.label}</option>)}</select></label>
     <div className="submission-note"><strong>Accepted private formats</strong><span>PDF, JPEG, PNG, or UTF-8 CSV up to {Math.floor(props.maxBytes / 1024 / 1024)} MB. File signatures are checked; changing an extension does not change its type.</span></div>
-    <button className="button primary" disabled={pending} type="submit">{pending ? "Uploading…" : "Upload private evidence"}</button>
+    <button className="button primary" disabled={pending} type="submit">{pending ? "Uploading…" : "Upload report"}</button>
     <p className="form-message" aria-live="polite">{message}</p>
   </form>;
 }

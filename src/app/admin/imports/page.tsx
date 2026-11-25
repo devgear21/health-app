@@ -21,7 +21,7 @@ export default async function ImportAdminPage() {
     ))
     .where(and(eq(memberships.userId, session.user.id), eq(memberships.status, "active")))
     .limit(1);
-  if (!scope) return <main className="auth-shell"><section className="auth-card"><p className="eyebrow">Access restricted</p><h1>Import administrator role required</h1></section></main>;
+  if (!scope) return <main className="auth-shell"><section className="auth-card"><h1>Import administrator role required</h1><p className="meta">Access restricted</p></section></main>;
 
   const batches = await db.select({
     id: importBatches.id,

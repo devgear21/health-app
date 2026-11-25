@@ -17,8 +17,8 @@ describe("manual measurement normalization", () => {
       { marker: "hba1c", normalizedPayload: { value: "5.99416" }, normalizedUnit: "%", flags: [] },
     ],
     [
-      { marker: "blood_pressure", systolic: "121", diastolic: "79", unit: "mmHg" },
-      { marker: "blood_pressure", normalizedPayload: { systolic: "121", diastolic: "79" }, normalizedUnit: "mmHg", flags: [] },
+      { marker: "resting_heart_rate", value: "72", unit: "bpm" },
+      { marker: "resting_heart_rate", normalizedPayload: { value: "72" }, normalizedUnit: "bpm", flags: [] },
     ],
     [
       { marker: "body_fat", value: "24.5", unit: "%" },
@@ -32,20 +32,15 @@ describe("manual measurement normalization", () => {
     expect(normalizeManualMeasurement(input)).toEqual(expected);
   });
 
-  it("flags plausible-review exceptions without discarding the original value", () => {
-    expect(normalizeManualMeasurement({ marker: "blood_pressure", systolic: "320", diastolic: "210", unit: "mmHg" }))
-      .toEqual({
-        marker: "blood_pressure",
-        normalizedPayload: { systolic: "320", diastolic: "210" },
-        normalizedUnit: "mmHg",
-        flags: ["systolic_outside_plausible_range", "diastolic_outside_plausible_range"],
-      });
+  it.each([["34", ["value_outside_plausible_range"]], ["35", []], ["120", []], ["121", ["value_outside_plausible_range"]]] as const)("flags a %s bpm resting heart rate for review without discarding it", (value, flags) => {
+    expect(normalizeManualMeasurement({ marker: "resting_heart_rate", value, unit: "bpm" }))
+      .toEqual({ marker: "resting_heart_rate", normalizedPayload: { value }, normalizedUnit: "bpm", flags });
   });
 
   it.each([
     { marker: "vo2_max", value: "0", unit: "ml/kg/min" },
     { marker: "waist_circumference", value: "-1", unit: "cm" },
-    { marker: "blood_pressure", systolic: "70", diastolic: "90", unit: "mmHg" },
+    { marker: "resting_heart_rate", value: "0", unit: "bpm" },
     { marker: "sleep", duration: "1441", unit: "minutes" },
   ] as const)("rejects impossible input %#", (input) => {
     expect(() => normalizeManualMeasurement(input)).toThrow(RangeError);

@@ -1,5 +1,18 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { applyLocalTestEnv } from "./tests/helpers/local-env";
+
+const baseURL = "http://127.0.0.1:3000";
+
+// The test process and the web server share this environment. Auth URLs are forced to the
+// browser's origin, because Better Auth rejects sign-ins from any other origin.
+applyLocalTestEnv({
+  baseUrl: baseURL,
+  storageName: "health-app-e2e",
+  authSecret: "browser-testing-secret-not-for-production-use",
+  forced: { APP_BASE_URL: baseURL, BETTER_AUTH_URL: baseURL },
+});
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
@@ -7,7 +20,7 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL,
     trace: "retain-on-failure",
   },
   webServer: {

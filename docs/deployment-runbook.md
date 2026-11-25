@@ -1,6 +1,26 @@
 # Deployment and recovery runbook
 
-This runbook does not authorize real-person intake or official competition mode. Those remain blocked until the policy register, jurisdiction, privacy, security and operational approvals are recorded.
+For this private friends-only competition the owner self-attests the launch gates (docs/adr/0002); `docs/policy-register.md` lists the basis for each flag and when to set it.
+
+## First owner
+
+On a fresh real-data database, after migrations, create the group and the owner's account once:
+
+```
+GROUP_NAME="Friends" OWNER_NAME="Your name" OWNER_EMAIL=you@example.com OWNER_PASSWORD='at-least-12-chars' pnpm owner:bootstrap
+```
+
+The owner gets every role, signs in, completes the welcome steps like any participant, and invites friends from Admin → Members. The script refuses to run if a group already exists.
+
+## Running it on your own PC
+
+For a private group run from one PC: Docker Desktop running (`docker compose up -d` starts Postgres and Mailpit), a gitignored `.env.local` with the real-data settings (database `health_app_local`, kept apart from the test database), then:
+
+```
+pnpm local
+```
+
+It migrates, builds when the code has changed (`pnpm local --rebuild` forces it), and serves the app plus the job worker on `PORT` (3001). Emails, including invitations, land in Mailpit at http://localhost:8025; copy the link from there to the person you invited. To share outside this PC, point an ngrok tunnel at the port, set `APP_BASE_URL` and `BETTER_AUTH_URL` to the https ngrok address, and restart; everyone, including you, then uses that address.
 
 ## Launch-gate audit
 

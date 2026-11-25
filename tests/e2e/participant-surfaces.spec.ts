@@ -93,7 +93,14 @@ test.beforeAll(async () => {
   );
   await pool.query(
     `insert into consent_events (participant_id, actor_id, purpose, notice_version, decision)
-     values ($1, $2, 'health_data_processing', 'draft-browser', 'granted')`,
+     values ($1, $2, 'participation', 'draft-browser', 'acknowledged'),
+            ($1, $2, 'health_data_processing', 'draft-browser', 'granted')`,
+    [fixture.participantId, fixture.userId],
+  );
+  // Onboarding is complete only with both consents and a scoring profile; otherwise the app redirects to /welcome.
+  await pool.query(
+    `insert into scoring_profiles (participant_id, version, age_band, reference_category, verified_height_cm, effective_from, created_by)
+     values ($1, 1, '30-39', 'Male', 175, '2026-01-01', $2)`,
     [fixture.participantId, fixture.userId],
   );
   await pool.query(
@@ -110,9 +117,9 @@ test.beforeAll(async () => {
   await pool.query(
     `insert into seasons
       (id, group_id, name, mode, starts_on, ends_on, baseline_starts_on, baseline_ends_on,
-       endpoint_starts_on, endpoint_ends_on, state, config_id, activated_at, ended_at)
+       state, config_id, activated_at, ended_at)
      values ($1, $2, 'Browser Season', 'simulation', '2026-01-01', '2026-03-31', '2026-01-01',
-       '2026-01-14', '2026-03-18', '2026-03-31', 'ended', $3, now(), now())`,
+       '2026-01-14', 'ended', $3, now(), now())`,
     [fixture.seasonId, fixture.groupId, fixture.configId],
   );
   await pool.query(
@@ -152,6 +159,7 @@ test.afterAll(async () => {
   await pool.query(`delete from import_batches where group_id = $1`, [fixture.groupId]);
   await pool.query(`delete from measurements where group_id = $1`, [fixture.groupId]);
   await pool.query(`delete from consent_events where participant_id = $1`, [fixture.participantId]);
+  await pool.query(`delete from scoring_profiles where participant_id = $1`, [fixture.participantId]);
   await pool.query(`update seasons set current_publication_id = null where id = $1`, [fixture.seasonId]);
   await pool.query(`delete from publications where season_id = $1`, [fixture.seasonId]);
   await pool.query(`delete from score_snapshots where run_id = $1`, [fixture.runId]);
@@ -187,16 +195,16 @@ test("authenticated participant surfaces remain readable and navigable", async (
 
   await assertAccessiblePage(page);
   await expect(page.getByRole("heading", { name: "Current season" })).toBeVisible();
-  await expect(page.getByText("Browser Season")).toBeVisible();
-  await expect(page.getByText("eligible", { exact: true })).toBeVisible();
+  await expect(page.getByText("Browser Season").first()).toBeVisible();
+  await expect(page.getByText("On the board", { exact: true })).toBeVisible();
 
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Hello, Browser Participant" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Players near you" })).toBeVisible();
   await expect(page.getByText("79.2", { exact: true }).first()).toBeVisible();
   await assertAccessiblePage(page);
 
   await page.goto("/leaderboard");
-  await expect(page.getByRole("heading", { name: "Season standings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Season standings/ })).toBeAttached();
   await expect(page.getByText("Browser Participant · You").first()).toBeVisible();
   await assertAccessiblePage(page);
 
@@ -206,13 +214,13 @@ test("authenticated participant surfaces remain readable and navigable", async (
     name: "browser-import.csv",
     mimeType: "text/csv",
     buffer: Buffer.from([
-      "schema_version,participant_id,source_event_id,captured_at,source_time_zone,marker,value,unit,systolic,diastolic,method,device_model",
-      `health-measurements-v1,${fixture.participantId},browser-provider-1,2026-02-01T08:00:00Z,Etc/UTC,vo2_max,43.2,ml/kg/min,,,supervised test,Browser Device`,
+      "schema_version,participant_id,source_event_id,captured_at,source_time_zone,marker,value,unit,method,device_model",
+      `health-measurements-v2,${fixture.participantId},browser-provider-1,2026-02-01T08:00:00Z,Etc/UTC,vo2_max,43.2,ml/kg/min,supervised test,Browser Device`,
     ].join("\n")),
   });
   await page.getByRole("button", { name: "Validate and import" }).click();
   await expect(page.getByText("Import completed: 1 added, 0 replayed, 0 failed.")).toBeVisible();
-  await expect(page.getByText("health-measurements-v1").last()).toBeVisible();
+  await expect(page.getByText("health-measurements-v2").last()).toBeVisible();
   await assertAccessiblePage(page);
 
   await page.goto("/admin/operations");

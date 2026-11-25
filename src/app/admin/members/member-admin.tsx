@@ -70,13 +70,13 @@ export function MemberAdmin(props: {
   return (
     <main className="admin-shell">
       <header className="admin-header">
-        <div><p className="eyebrow">Competition administration</p><h1>{props.groupName}</h1></div>
+        <div><h1>{props.groupName}</h1><p className="meta">Competition administration</p></div>
         <button className="button ghost" onClick={() => authClient.signOut({ fetchOptions: { onSuccess: () => { router.push("/sign-in"); router.refresh(); } } })}>Sign out</button>
       </header>
       <p className="notice" aria-live="polite">{message || "Changes are applied immediately and recorded in the audit trail."}</p>
       <div className="admin-grid">
         <section className="panel" aria-labelledby="invite-heading">
-          <div className="section-heading"><div><p className="eyebrow">Access</p><h2 id="invite-heading">Invitations</h2></div><span className="count">{invitations.length}</span></div>
+          <div className="section-heading"><div><h2 id="invite-heading">Invitations</h2><p className="meta">Access</p></div><span className="count">{invitations.length}</span></div>
           <form className="inline-form" onSubmit={issue}>
             <label>Email<input name="email" type="email" required /></label>
             <label>Expires<input name="expiresAt" type="datetime-local" required /></label>
@@ -88,7 +88,7 @@ export function MemberAdmin(props: {
           </tbody></table></div>
         </section>
         <section className="panel" aria-labelledby="member-heading">
-          <div className="section-heading"><div><p className="eyebrow">Current group</p><h2 id="member-heading">Members</h2></div><span className="count">{members.length}</span></div>
+          <div className="section-heading"><div><h2 id="member-heading">Members</h2><p className="meta">Current group</p></div><span className="count">{members.length}</span></div>
           <div className="member-list">
             {members.map((row) => <article className="member-row" key={row.userId}><div className="avatar" aria-hidden="true">{row.alias.slice(0, 2).toUpperCase()}</div><div className="member-copy"><strong>{row.alias}</strong><span className={`status ${row.status}`}>{row.status}</span></div>{row.status === "active" && <button className="text-button danger" onClick={() => remove(row.userId, row.alias)} type="button">Remove</button>}</article>)}
             {members.length === 0 && <p className="empty">No linked members yet.</p>}

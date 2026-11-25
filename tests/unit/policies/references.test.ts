@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveBodyFatAnchors, resolveVo2Target, type FrozenSeasonProfile } from "@/domain/policies/references";
+import { resolveBodyFatGoalposts, resolveVo2Target, type FrozenSeasonProfile } from "@/domain/policies/references";
 
 const profile: FrozenSeasonProfile = { profileVersion: "profile-v1", ageBand: "30-39", referenceCategory: "Female", verifiedHeightCm: "165", heightVersion: "height-v1", referenceVersion: "draft-reference-v1" };
 
@@ -9,6 +9,7 @@ describe("MKR-01 frozen VO2 references", () => {
 });
 
 describe("MKR-07 frozen body-fat references", () => {
-  it("resolves the configured grouped age band", () => expect(resolveBodyFatAnchors(profile)).toEqual({ status: "supported", lower: "21", upper: "33", outer: "39" }));
-  it("keeps unsupported context outside scope", () => expect(resolveBodyFatAnchors({ ...profile, ageBand: "80-89" })).toEqual({ status: "outside_scope", reason: "body_fat_reference_not_found" }));
+  it("puts the zero goalpost 12 points above the full-score goalpost for the grouped age band", () => expect(resolveBodyFatGoalposts(profile)).toEqual({ status: "supported", floor: "21", full: "33", zero: "45" }));
+  it("uses the PDF example's goalposts for a man in his fifties", () => expect(resolveBodyFatGoalposts({ ...profile, ageBand: "50-59", referenceCategory: "Male" })).toEqual({ status: "supported", floor: "11", full: "22", zero: "34" }));
+  it("keeps unsupported context outside scope", () => expect(resolveBodyFatGoalposts({ ...profile, ageBand: "80-89" })).toEqual({ status: "outside_scope", reason: "body_fat_reference_not_found" }));
 });

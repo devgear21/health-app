@@ -1,47 +1,131 @@
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { headers } from "next/headers";
 import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
+import type { CSSProperties } from "react";
 
-import { guidanceForReasons } from "@/domain/dashboard/guidance";
-import { displayScore } from "@/domain/leaderboard/projection";
+import { buildHomeMarkers, expiringSoon, improveNext, withUnit } from "@/domain/dashboard/home";
+import { weeklyStreak } from "@/domain/engagement/badges";
+import { awardsHeldBy } from "@/domain/engagement/category-awards";
+import { scoredMeasurementIds, verifiedMarkers } from "@/domain/evidence/verification";
+import { displayScore, lastUpdated, unrankedReason } from "@/domain/leaderboard/projection";
+import { latestConsentDecisions } from "@/domain/profiles/consent";
+import { onboardingStep } from "@/domain/profiles/scoring-attributes";
 import { auth } from "@/server/auth/auth";
+import { categoryAwardsForRun } from "@/server/services/category-awards";
+import { seasonStartFor } from "@/server/services/season-start";
+import { currentStandings } from "@/server/services/standings";
+import { streakSubmissionTimes } from "@/server/services/streak";
+import { verifiedMeasurementIds } from "@/server/services/verification";
 import { db } from "@/server/db";
-import { badgeAwards, calculationRuns, groups, measurements, memberships, participants, publications, scoreSnapshots, scoringConfigs, seasons } from "@/server/db/schema";
+import { badgeAwards, consentEvents, groups, memberships, participants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
+import { AppBar } from "@/ui/app-bar";
+import { Avatar } from "@/ui/avatar";
+import { InstallCard } from "@/ui/install-card";
+import { ExpiryNotices } from "@/ui/expiry-notices";
+import { openNotices } from "@/server/services/notices";
+import { ArrowDisc, Icon } from "@/ui/icons";
+import { MarkerArt } from "@/ui/marker-art";
+import { SeasonStarting } from "@/ui/season-start";
+import { isMarkerKey, logReadingHref, markerLabels, markerOrder } from "@/domain/policies/markers";
+import { DAY_MS, localDate, safeTimeZone } from "@/domain/dates";
 
-const markerKeys=["vo2","waist_height","hba1c","blood_pressure","body_fat","sleep"] as const;
-const markerLabels:Record<string,string>={vo2:"VO₂ max",waist_height:"Waist-to-height",hba1c:"HbA1c",blood_pressure:"Blood pressure",body_fat:"Body fat",sleep:"Sleep"};
-const units:Record<string,string>={vo2_max:"ml/kg/min",waist_circumference:"cm",hba1c:"%",blood_pressure:"mmHg",body_fat:"%",sleep:"hours"};
-type MarkerTrace={currentScore?:unknown;rawChange?:unknown;weightedHealth?:unknown;currentSelectedIds?:unknown};
-type Evidence={selectedIds?:unknown;score?:unknown;eligibility?:unknown;reasons?:unknown};
 
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 function strings(value:unknown):string[]{return Array.isArray(value)?value.filter((item):item is string=>typeof item==="string"):[];}
-function valueLabel(payload:unknown):string{const row=record(payload);if(typeof row.value==="string")return row.value;if(typeof row.durationHours==="string")return row.durationHours;if(typeof row.systolic==="string"&&typeof row.diastolic==="string")return `${row.systolic}/${row.diastolic}`;return "Unavailable";}
-function originalLabel(payload:unknown):string{const row=record(payload);if(typeof row.value==="string")return row.value;if(typeof row.duration==="string")return row.duration;if(typeof row.systolic==="string"&&typeof row.diastolic==="string")return `${row.systolic}/${row.diastolic}`;return "Unavailable";}
+function daysLeft(endsOn:string,now:Date):string{const days=Math.ceil((Date.parse(`${endsOn}T23:59:59Z`)-now.getTime())/DAY_MS);return days<0?"Season ended":days===0?"Last day":`${days} day${days===1?"":"s"} left`;}
+function streakText(weeks:number):string{return weeks===0?"No weekly streak yet: add a reading this week to start one.":`Weekly streak: ${weeks} week${weeks===1?"":"s"} in a row with a reading.`;}
+function longDay(day:string):string{return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"});}
+function shortDate(time:number):string{return new Date(time).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});}
+const gap=(above:string,below:string)=>displayScore(String(Math.max(0,Number(above)-Number(below))));
+/** A change such as "-0.010" or "+4.0" reads as good or bad depending on the marker's direction; the sign alone isn't enough. */
+const lowerIsBetter=new Set(["waist_height","hba1c","resting_heart_rate","body_fat"]);
+function changeTone(marker:string,change:string|null):string{if(!change)return "";const value=Number(change.replace("−","-").split(" ")[0]);if(!value)return "";return (value<0)===lowerIsBetter.has(marker)?"change-good":"change-bad";}
 
 export default async function DashboardPage(){
   const session=await auth.api.getSession({headers:await headers()});if(!session)redirect("/sign-in");
-  const [scope]=await db.select({participantId:participants.id,alias:participants.alias,hasPhoto:participants.photoStorageKey,groupId:groups.id,groupName:groups.name}).from(participants).innerJoin(groups,eq(groups.id,participants.groupId)).innerJoin(memberships,and(eq(memberships.groupId,participants.groupId),eq(memberships.userId,participants.userId))).where(and(eq(participants.userId,session.user.id),eq(memberships.status,"active"),eq(participants.participationStatus,"active"))).limit(1);
-  if(!scope)return <main className="auth-shell"><section className="auth-card"><p className="eyebrow">Profile unavailable</p><h1>Active participant profile required</h1></section></main>;
-  const [published]=await db.select({seasonId:seasons.id,seasonName:seasons.name,mode:seasons.mode,startsOn:seasons.startsOn,endsOn:seasons.endsOn,publicationId:publications.id,runId:publications.runId,sequence:publications.sequence,publishedAt:publications.publishedAt,rules:scoringConfigs.rules}).from(seasons).innerJoin(publications,eq(publications.id,seasons.currentPublicationId)).innerJoin(scoringConfigs,eq(scoringConfigs.id,seasons.configId)).where(and(eq(seasons.groupId,scope.groupId),eq(publications.state,"published"))).orderBy(desc(publications.publishedAt)).limit(1);
-  if(!published)return <main className="settings-shell dashboard-shell"><header className="settings-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><p className="eyebrow">{scope.groupName}</p><h1>Your score is not published yet</h1><p className="lede">You can continue submitting evidence while the competition administrator prepares the first simulation snapshot.</p></div></header><div className="actions"><Link className="button primary" href="/measurements/new">Add measurement</Link><Link className="button ghost" href="/profile/settings">Review evidence</Link></div></main>;
-  const [snapshot,previousPublication,measurementRows,historyRows,awards]=await Promise.all([
+  const [scope]=await db.select({participantId:participants.id,alias:participants.alias,timeZone:participants.timeZone,hasPhoto:participants.photoStorageKey,groupId:groups.id,groupName:groups.name}).from(participants).innerJoin(groups,eq(groups.id,participants.groupId)).innerJoin(memberships,and(eq(memberships.groupId,participants.groupId),eq(memberships.userId,participants.userId))).where(and(eq(participants.userId,session.user.id),eq(memberships.status,"active"),eq(participants.participationStatus,"active"))).limit(1);
+  if(scope){const [events,profiles]=await Promise.all([db.select({purpose:consentEvents.purpose,decision:consentEvents.decision,occurredAt:consentEvents.occurredAt}).from(consentEvents).where(eq(consentEvents.participantId,scope.participantId)),db.select({id:scoringProfiles.id}).from(scoringProfiles).where(eq(scoringProfiles.participantId,scope.participantId)).limit(1)]);if(onboardingStep({decisions:latestConsentDecisions(events),hasScoringProfile:profiles.length>0})!=="complete")redirect("/welcome");}
+  if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
+  const me=<Link href="/profile/settings" aria-label="You"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={40}/></Link>;
+  const now=new Date();
+  const [openNoticeList,submittedAt,published]=await Promise.all([openNotices(scope.participantId),streakSubmissionTimes(scope.participantId),currentStandings(scope.groupId)]);
+  const notices=<ExpiryNotices notices={openNoticeList}/>;
+  const streak=weeklyStreak({submittedAt,timeZone:scope.timeZone,asOf:now.toISOString()});
+  if(!published){const start=await seasonStartFor(scope.groupId,scope.participantId,now);return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<header className="page-header"><p className="lead">{scope.groupName}</p><h1>{start?`Hello, ${scope.alias}`:"No score yet"}</h1></header>{start?<SeasonStarting start={start}/>:<p className="lede">Keep adding readings. Your score appears here after the first update.</p>}<p className="home-note">{streakText(streak)}</p><div className="actions"><Link className="button primary" href="/measurements/new">Log a reading</Link><Link className="button outline" href="/history">Your readings</Link></div></main></>;}
+  const updates=published.history;
+  const previousPublication=published.previous;
+  const [snapshot,awards,previousSnapshot,categoryAwards,board]=await Promise.all([
     db.select().from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,published.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]),
-    db.select({runId:publications.runId}).from(publications).where(and(eq(publications.seasonId,published.seasonId),lt(publications.sequence,published.sequence))).orderBy(desc(publications.sequence)).limit(1).then(rows=>rows[0]),
-    db.select({id:measurements.id,marker:measurements.marker,normalizedPayload:measurements.normalizedPayload,originalPayload:measurements.originalPayload,originalUnit:measurements.originalUnit,capturedAt:measurements.capturedAt,method:measurements.method,deviceModel:measurements.deviceModel}).from(measurements).where(eq(measurements.participantId,scope.participantId)).orderBy(desc(measurements.capturedAt)),
-    db.select({publicationId:publications.id,sequence:publications.sequence,publishedAt:publications.publishedAt,configVersion:calculationRuns.configVersion,healthScore:scoreSnapshots.healthScore,improvementScore:scoreSnapshots.improvementScore,overallScore:scoreSnapshots.overallScore,overallRank:scoreSnapshots.overallRank,eligibility:scoreSnapshots.eligibility}).from(publications).innerJoin(calculationRuns,eq(calculationRuns.id,publications.runId)).innerJoin(scoreSnapshots,and(eq(scoreSnapshots.runId,publications.runId),eq(scoreSnapshots.participantId,scope.participantId))).where(eq(publications.seasonId,published.seasonId)).orderBy(desc(publications.sequence)),
-    db.select({id:badgeAwards.id,badgeKey:badgeAwards.badgeKey,marker:badgeAwards.marker,title:badgeAwards.title,explanation:badgeAwards.explanation,criteriaVersion:badgeAwards.criteriaVersion,awardedAt:badgeAwards.awardedAt}).from(badgeAwards).where(and(eq(badgeAwards.runId,published.runId),eq(badgeAwards.participantId,scope.participantId))).orderBy(badgeAwards.badgeKey,badgeAwards.marker),
+    db.select({id:badgeAwards.id,title:badgeAwards.title,explanation:badgeAwards.explanation,marker:badgeAwards.marker}).from(badgeAwards).where(and(eq(badgeAwards.runId,published.runId),eq(badgeAwards.participantId,scope.participantId))).orderBy(badgeAwards.badgeKey,badgeAwards.marker),
+    previousPublication?db.select({overallRank:scoreSnapshots.overallRank}).from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,previousPublication.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]):undefined,
+    categoryAwardsForRun(published.runId,published.rules),
+    // Score and rank are what every member may see of everyone, whatever their sharing choice.
+    db.select({participantId:scoreSnapshots.participantId,rank:scoreSnapshots.overallRank,score:scoreSnapshots.overallScore,alias:participants.alias,hasPhoto:participants.photoStorageKey}).from(scoreSnapshots).innerJoin(participants,eq(participants.id,scoreSnapshots.participantId)).where(and(eq(scoreSnapshots.runId,published.runId),isNotNull(scoreSnapshots.overallRank),eq(participants.participationStatus,"active"))).then(rows=>rows.sort((a,b)=>a.rank!-b.rank!)),
   ]);
-  if(!snapshot)return <main className="settings-shell dashboard-shell"><section className="panel empty-state"><h1>Snapshot unavailable</h1><p>The published set does not contain your participant record. Ask an administrator to review publication completeness.</p></section></main>;
-  const previousSnapshot=previousPublication?await db.select({overallRank:scoreSnapshots.overallRank}).from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,previousPublication.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]):undefined;
-  const trace=record(snapshot.trace);const traceMarkers=record(trace.markers);const evidence=record(record(trace.evidence).current);const globalReasons=strings(trace.reasons);const rules=record(published.rules);const activeMarkers=strings(rules.activeMarkers).filter(marker=>markerKeys.includes(marker as typeof markerKeys[number]));
-  const movement=snapshot.overallRank!==null&&previousSnapshot?.overallRank!==null&&previousSnapshot?.overallRank!==undefined?previousSnapshot.overallRank-snapshot.overallRank:null;
-  return <main className="settings-shell dashboard-shell"><header className="dashboard-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><div className="dashboard-identity">{scope.hasPhoto?<Image src={`/api/participants/${scope.participantId}/photo`} alt="" width={64} height={64} unoptimized/>:<span aria-hidden="true">{scope.alias.slice(0,2).toUpperCase()}</span>}<div><p className="eyebrow">{scope.groupName} · {published.seasonName}</p><h1>Hello, {scope.alias}</h1></div></div><p className="lede">{published.startsOn}–{published.endsOn} · {published.mode} snapshot published {published.publishedAt.toLocaleString()}</p></div><nav className="dashboard-nav"><Link className="button ghost" href="/leaderboard">Leaderboard</Link><Link className="button ghost" href="/profile/settings">Settings</Link></nav></header><aside className="safety-note"><strong>Research-informed game score</strong><span>This is not a diagnosis or clinical recommendation. Unusual or excluded evidence is reviewed separately from points.</span></aside>
-    <section className="score-summary"><article className="primary-score"><p className="eyebrow">Overall</p><strong>{snapshot.overallScore===null?"—":displayScore(snapshot.overallScore)}</strong><span>{snapshot.overallRank===null?"Provisional":`Rank ${snapshot.overallRank}${movement===null?"":movement===0?" · no change":` · ${movement>0?"↑":"↓"} ${Math.abs(movement)}`}`}</span></article><article><p>Current health</p><strong>{snapshot.healthScore===null?"—":displayScore(snapshot.healthScore)}</strong></article><article><p>Improvement</p><strong>{snapshot.improvementScore===null?"—":displayScore(snapshot.improvementScore)}</strong></article><article><p>Status</p><strong className={`status ${snapshot.eligibility}`}>{snapshot.eligibility}</strong></article></section>
-    {snapshot.eligibility!=="eligible"&&<section className="panel guidance-panel"><p className="eyebrow">Why you are not ranked</p><h2>{guidanceForReasons(globalReasons).title}</h2><p>{guidanceForReasons(globalReasons).action}</p></section>}
-    <section className="panel marker-panel"><div className="section-heading"><div><p className="eyebrow">Score explanation</p><h2>Active markers</h2></div><span className="count">{activeMarkers.length}</span></div><div className="marker-table">{activeMarkers.map(marker=>{const markerTrace=record(traceMarkers[marker]) as MarkerTrace;const markerEvidence=record(evidence[marker]) as Evidence;const selectedIds=strings(markerTrace.currentSelectedIds).length?strings(markerTrace.currentSelectedIds):strings(markerEvidence.selectedIds);const selected=measurementRows.filter(row=>selectedIds.includes(row.id));const latest=selected[0];const reasons=strings(markerEvidence.reasons).length?strings(markerEvidence.reasons):globalReasons.filter(reason=>reason.startsWith(`${marker}:`));const status=typeof markerEvidence.eligibility==="string"?markerEvidence.eligibility:snapshot.eligibility;return <article key={marker}><div><strong>{markerLabels[marker]??marker}</strong><span className={`status ${status}`}>{status}</span></div><dl><div><dt>Current evidence</dt><dd>{latest?`${valueLabel(latest.normalizedPayload)} ${units[latest.marker]??""}`:"—"}</dd></div><div><dt>Marker score</dt><dd>{typeof markerTrace.currentScore==="string"?displayScore(markerTrace.currentScore):typeof markerEvidence.score==="string"?displayScore(markerEvidence.score):"—"}</dd></div><div><dt>Season change</dt><dd>{typeof markerTrace.rawChange==="string"?displayScore(markerTrace.rawChange):"—"}</dd></div><div><dt>Weighted health</dt><dd>{typeof markerTrace.weightedHealth==="string"?displayScore(markerTrace.weightedHealth):"—"}</dd></div></dl><p>{guidanceForReasons(reasons).action}</p>{latest&&<small>Last evidence {latest.capturedAt.toLocaleString()} · {latest.method}{latest.deviceModel?` · ${latest.deviceModel}`:""} · originally {originalLabel(latest.originalPayload)} {latest.originalUnit}</small>}</article>})}</div></section>
-    {awards.length>0&&<section className="panel badge-panel"><div className="section-heading"><div><p className="eyebrow">Recognition, separate from points</p><h2>Badges in this snapshot</h2></div><span className="count">{awards.length}</span></div><div className="badge-grid">{awards.map(award=><article key={award.id}><span aria-hidden="true">✦</span><div><strong>{award.title}</strong><p>{award.explanation}</p><small>{award.criteriaVersion} · awarded {award.awardedAt.toLocaleDateString()}</small></div></article>)}</div></section>}
-    <div className="history-grid"><section className="panel"><div className="section-heading"><div><p className="eyebrow">Immutable history</p><h2>Published snapshots</h2></div></div><div className="table-wrap"><table><thead><tr><th>Published</th><th>Config</th><th>Overall</th><th>Rank</th><th>Status</th></tr></thead><tbody>{historyRows.map(row=><tr key={row.publicationId}><td>{row.publishedAt.toLocaleDateString()}</td><td>{row.configVersion}</td><td>{row.overallScore===null?"—":displayScore(row.overallScore)}</td><td>{row.overallRank??"—"}</td><td><span className={`status ${row.eligibility}`}>{row.eligibility}</span></td></tr>)}</tbody></table></div></section><section className="panel"><div className="section-heading"><div><p className="eyebrow">Source history</p><h2>Recent measurements</h2></div><Link className="text-button" href="/measurements/new">Add</Link></div><div className="measurement-history">{measurementRows.slice(0,8).map(row=><div key={row.id}><span><strong>{markerLabels[({vo2_max:"vo2",waist_circumference:"waist_height"} as Record<string,string>)[row.marker]??row.marker]??row.marker.replaceAll("_"," ")}</strong><small>{row.capturedAt.toLocaleString()}</small></span><span>{valueLabel(row.normalizedPayload)} {units[row.marker]??""}<small>Original {originalLabel(row.originalPayload)} {row.originalUnit}</small></span></div>)}{measurementRows.length===0&&<p className="empty-state">No measurements submitted.</p>}</div></section></div></main>;
+  if(!snapshot)return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/><section className="panel empty-state"><h1>You are not in the latest update</h1><p>You joined after it was published. Your score appears after the next update.</p><Link className="button outline" href="/leaderboard">See the standings</Link></section></main></>;
+  const verified=verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified;
+  const rules=record(published.rules);const healthShare=typeof rules.healthShare==="string"?rules.healthShare:"70";const improvementShare=typeof rules.improvementShare==="string"?rules.improvementShare:"30";
+  const activeMarkers=markerOrder.filter(marker=>strings(rules.activeMarkers).includes(marker));
+  const rows=buildHomeMarkers({trace:snapshot.trace,activeMarkers,healthShare,improvementShare});
+  const weights=record(record(snapshot.trace).markers);
+  const weightOf=(marker:string)=>{const weight=record(weights[marker]).weight;return typeof weight==="string"?displayScore(weight):null;};
+  const today=localDate(now,safeTimeZone(scope.timeZone));
+  const expiring=expiringSoon({trace:snapshot.trace,today,activeMarkers});
+  const next=improveNext({trace:snapshot.trace,healthShare});
+  const heldAwards=awardsHeldBy(categoryAwards,scope.participantId);
+  const awardsFinal=published.final;
+  const ranked=snapshot.overallRank!==null&&snapshot.overallScore!==null;
+  const movement=ranked&&typeof previousSnapshot?.overallRank==="number"?previousSnapshot.overallRank-snapshot.overallRank!:null;
+  // Neighbours are the nearest players with a strictly better or worse rank; a tied player is neither ahead nor behind.
+  const myRank=snapshot.overallRank;
+  const above=ranked?board.filter(row=>row.rank!<myRank!).at(-1):undefined;
+  const below=ranked?board.find(row=>row.rank!>myRank!):undefined;
+  const ordered=[...rows].sort((a,b)=>(a.marker===next?.marker?-1:b.marker===next?.marker?1:0));
+  const seasonStart=Date.parse(`${published.startsOn}T00:00:00Z`);const seasonEnd=Date.parse(`${published.endsOn}T23:59:59Z`);
+  const along=Math.min(1,Math.max(0,(now.getTime()-seasonStart)/(seasonEnd-seasonStart)));
+  const remaining=daysLeft(published.endsOn,now);
+  const seasonSummary=`${published.seasonName}: ${shortDate(seasonStart)} to ${shortDate(seasonEnd)}, ${remaining.toLowerCase()}, ${updates.length} score update${updates.length===1?"":"s"} so far`;
+  const headline=!ranked?`Hello, ${scope.alias}`:above?`${gap(above.score!,snapshot.overallScore!)} points behind ${(above.alias)}`:"You're leading";
+  const glow="#5b7cf0";
+  return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>
+    <header className="home-head"><p className="lead">{published.seasonName}, {remaining.toLowerCase()}</p><h1>{headline}</h1>{ranked&&<span className="sr-only">Hello, {scope.alias}</span>}</header>
+    <section className="neighbours" aria-label="Players near you" style={{"--glow":glow} as CSSProperties}>
+      <span className="glow" aria-hidden="true"/>
+      {above?<Link className="neighbour is-above" href={`/participants/${above.participantId}`} aria-label={`${above.alias}, rank ${above.rank}, ${displayScore(above.score!)}`}><Avatar participantId={above.participantId} alias={above.alias} hasPhoto={Boolean(above.hasPhoto)} size={88}/></Link>:<span/>}
+      <div className="neighbour-me"><span className="ring"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={128}/></span><span className="score-pill">{ranked?displayScore(snapshot.overallScore!):"—"}</span></div>
+      {below?<Link className="neighbour is-below" href={`/participants/${below.participantId}`} aria-label={`${below.alias}, rank ${below.rank}, ${displayScore(below.score!)}`}><Avatar participantId={below.participantId} alias={below.alias} hasPhoto={Boolean(below.hasPhoto)} size={88}/></Link>:<span/>}
+    </section>
+    <p className="home-rank">{ranked?<><strong>#{snapshot.overallRank} You</strong>{movement===null?null:movement===0?<span className="chip plain">No change</span>:<span className={`chip ${movement>0?"good":"bad"}`}><Icon name={movement>0?"arrow-up":"arrow-down"} size={13}/>{Math.abs(movement)} this week</span>}</>:<span className="chip plain">Not on the board yet</span>}</p>
+    <p className="meta">{below?`${(below.alias)} is ${gap(snapshot.overallScore!,below.score!)} behind you`:lastUpdated(published.publishedAt,now,scope.timeZone)}</p>
+    <div className="score-tiles">
+      <Link className="score-tile is-dark" href="/leaderboard?by=health"><span>Current health{snapshot.healthRank!==null&&<> #{snapshot.healthRank}</>}</span><span><span className="tile-value">{snapshot.healthScore===null?"—":displayScore(snapshot.healthScore)}</span><ArrowDisc dark={false}/></span></Link>
+      <Link className="score-tile" href="/leaderboard?by=improvement"><span>Improvement{snapshot.improvementRank!==null&&<> #{snapshot.improvementRank}</>}</span><span><span className="tile-value">{snapshot.improvementScore===null?"—":displayScore(snapshot.improvementScore)}</span><ArrowDisc/></span></Link>
+    </div>
+    <p className="quiet">Overall is {healthShare}% current health and {improvementShare}% improvement.</p>
+    <div style={{marginTop:"1rem"}}>{notices}</div>
+    <section className="season-card" aria-label={seasonSummary}>
+      <div className="season-card-ends"><span>{shortDate(seasonStart)}</span><strong>{published.seasonName}</strong><span>{shortDate(seasonEnd)}</span></div>
+      <div className="season-bar" aria-hidden="true"><div className="season-bar-fill" style={{width:`${(along*100).toFixed(1)}%`}}/>{!published.endedAt&&now.getTime()<=seasonEnd&&<span className="season-bar-now" style={{left:`${(along*100).toFixed(1)}%`}}/>}</div>
+      {record(rules.badgePolicy).weeklyStreak!==false&&<p className="season-card-note"><Icon name="clock" size={18}/><span>{streakText(streak)}</span></p>}
+    </section>
+    {expiring.length>0&&<div className="home-note expiring-soon" style={{marginTop:".75rem"}}><strong>Expiring soon</strong><ul>{expiring.map(item=><li key={item.marker}>{markerLabels[item.marker]} stops counting {item.expiresOn===today?"today":`on ${longDay(item.expiresOn)}`}. <Link href={logReadingHref(item.marker)}>Log a new reading</Link></li>)}</ul></div>}
+    {!ranked&&<p className="home-note" style={{marginTop:".75rem"}}>You are not on the board yet: {unrankedReason(snapshot.trace).toLowerCase()}. <Link href="/measurements/new">Log a reading</Link></p>}
+    <h2 className="section-title">Your markers</h2>
+    <ul className="marker-cards">{ordered.map(row=>{const isNext=next?.marker===row.marker;const weight=weightOf(row.marker);return <li key={row.marker}><Link className={`marker-card${isNext?" is-next":""}`} href={`/progress?marker=${row.marker}`}>
+      <span className="marker-card-body">
+        {isNext&&<span className="chip brand">{next.kind==="missing"?"Next play: add your readings":`Next play: up to +${displayScore(next.points)} overall`}</span>}
+        <span className="marker-card-name">{markerLabels[row.marker]}{row.counted&&verified.includes(row.marker)&&<Icon name="verified" size={17} label="Verified"/>}</span>
+        <span className="marker-card-reading">{row.reading===null?(row.counted?"—":"No reading yet"):withUnit(row.reading,row.unit)}{row.change&&row.change!=="0"&&<> <span className={changeTone(row.marker,row.change)}>{row.change}</span></>}{row.counted&&!verified.includes(row.marker)&&<> · self-reported</>}</span>
+        <span className="marker-card-foot"><ArrowDisc dark={!isNext}/>{row.contribution===null?<span>{row.counted?"No points yet":"Not counted yet"}</span>:<span><b>{displayScore(row.contribution)}</b>{weight?` of ${weight} pts`:" points"}</span>}</span>
+      </span>
+      <span className="marker-card-art"><MarkerArt name={row.marker} size={72}/></span>
+    </Link></li>;})}</ul>
+    <p className="meta" style={{marginTop:".75rem",textAlign:"center"}}><Link href="/history">All your readings</Link></p>
+    {heldAwards.length+awards.length>0&&<><h2 className="section-title">Awards and badges</h2><section aria-label="Your awards and badges">
+      {heldAwards.length>0&&<div className="award-list">{heldAwards.map(award=><article className="award-card is-mine" key={award.key}><span aria-hidden="true"><Icon name="award" size={18}/></span><div><strong>{award.title}</strong><p>{awardsFinal?"Final award for the season":"You hold this right now"}</p></div></article>)}</div>}
+      {awards.length>0&&<div className="badge-tiles">{awards.map(award=><div className="badge-tile" key={award.id} title={award.explanation}>{isMarkerKey(award.marker)?<span className="badge-art" aria-hidden="true"><MarkerArt name={award.marker} size={34}/></span>:<span aria-hidden="true"><Icon name="verified" size={18}/></span>}<strong>{award.title}</strong></div>)}</div>}
+    </section></>}
+    <p className="safety-line">A game score built from your readings. It isn&apos;t medical advice.</p>
+  </main></>;
 }

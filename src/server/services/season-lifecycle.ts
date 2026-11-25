@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, max } from "drizzle-orm";
 import { z } from "zod";
 
-import { activateSeasonInput, approveScoringConfigInput, createScoringConfigInput, createSeasonInput, endSeasonInput, freezeScoringConfigInput, scoringRulesInput } from "@/contracts/seasons";
+import { activateSeasonInput, approveScoringConfigInput, createScoringConfigInput, createSeasonInput, endSeasonInput, freezeScoringConfigInput, scoringRulesInput, seasonWindowsValid } from "@/contracts/seasons";
 import { validateConfig } from "@/domain/policies/config";
 import { requireActorGroupAction } from "@/server/auth/group-access";
 import { AccessError } from "@/server/auth/session-authorization";
@@ -40,6 +40,8 @@ function asDomainConfig(version: string, state: "draft" | "frozen", rules: z.inf
     approvalsComplete,
     weights: rules.weights,
     activeMarkers: rules.activeMarkers,
+    minimumMarkers: rules.minimumMarkers,
+    requiredMarkers: rules.requiredMarkers,
     healthShare: rules.healthShare,
     improvementShare: rules.improvementShare,
     progressMode: rules.progressMode,
@@ -111,13 +113,7 @@ export async function freezeScoringConfig(actorId: string, rawInput: z.input<typ
 }
 
 function validateWindows(input: z.infer<typeof createSeasonInput>) {
-  const starts = new Date(`${input.startsOn}T00:00:00Z`);
-  const ends = new Date(`${input.endsOn}T00:00:00Z`);
-  const baselineStarts = new Date(`${input.baselineStartsOn}T00:00:00Z`);
-  const baselineEnds = new Date(`${input.baselineEndsOn}T00:00:00Z`);
-  const endpointStarts = new Date(`${input.endpointStartsOn}T00:00:00Z`);
-  const endpointEnds = new Date(`${input.endpointEndsOn}T00:00:00Z`);
-  if (!(starts < ends && baselineStarts >= starts && baselineEnds >= baselineStarts && endpointStarts > baselineEnds && endpointEnds >= endpointStarts && endpointEnds <= ends)) throw new SeasonLifecycleError("invalid_windows");
+  if (!seasonWindowsValid(input)) throw new SeasonLifecycleError("invalid_windows");
 }
 
 export async function createSeason(actorId: string, rawInput: z.input<typeof createSeasonInput>) {
@@ -131,7 +127,7 @@ export async function createSeason(actorId: string, rawInput: z.input<typeof cre
     const rules = scoringRulesInput.parse(config.rules);
     const mode = rules.activation === "official" ? "official" : "simulation";
     if (mode === "official" && !env.OFFICIAL_ACTIVATION_ENABLED) throw new SeasonLifecycleError("official_activation_disabled");
-    const [created] = await tx.insert(seasons).values({ groupId: input.groupId, configId: config.id, name: input.name, mode, startsOn: input.startsOn, endsOn: input.endsOn, baselineStartsOn: input.baselineStartsOn, baselineEndsOn: input.baselineEndsOn, endpointStartsOn: input.endpointStartsOn, endpointEndsOn: input.endpointEndsOn }).returning({ id: seasons.id, createdAt: seasons.createdAt });
+    const [created] = await tx.insert(seasons).values({ groupId: input.groupId, configId: config.id, name: input.name, mode, startsOn: input.startsOn, endsOn: input.endsOn, baselineStartsOn: input.baselineStartsOn, baselineEndsOn: input.baselineEndsOn }).returning({ id: seasons.id, createdAt: seasons.createdAt });
     if (!created) throw new Error("Season insert returned no row");
     await tx.insert(auditEvents).values({ actorId, action: "season.created", entityType: "season", entityId: created.id, revision: 1, reason: "season_draft_created", correlationId: input.correlationId, metadata: { groupId: input.groupId, configId: config.id, configVersion: config.version, mode } });
     return { ...created, state: "draft" as const, mode };

@@ -14,6 +14,13 @@ run.sequential("data deletion requests", () => {
   const participantId = randomUUID();
   let requestId = "";
 
+  // Erasure runs only under a verified, versioned retention policy. The env is read when the services are first
+  // imported, so this file sets its own policy before any test imports them, whatever the shell has.
+  const RETENTION_POLICY_VERSION = "synthetic-test-v1";
+  const shellPolicy = { verified: process.env.RETENTION_POLICY_VERIFIED, version: process.env.RETENTION_POLICY_VERSION };
+  process.env.RETENTION_POLICY_VERIFIED = "true";
+  process.env.RETENTION_POLICY_VERSION = RETENTION_POLICY_VERSION;
+
   beforeAll(async () => {
     await pool.query(`insert into "user" (id, name, email, email_verified) values ($1,'Synthetic Participant',$2,true),($3,'Synthetic Administrator',$4,true),($5,'Synthetic Reviewer',$6,true)`, [participantUserId, `rights-${randomUUID()}@example.invalid`, administratorId, `rights-admin-${randomUUID()}@example.invalid`, reviewerId, `rights-reviewer-${randomUUID()}@example.invalid`]);
     await pool.query(`insert into groups (id,name,policy_version) values ($1,'Data Rights Test','draft-test')`, [groupId]);
@@ -41,6 +48,9 @@ run.sequential("data deletion requests", () => {
     await pool.query(`delete from groups where id=$1`, [groupId]);
     await pool.query(`delete from "user" where id in ($1,$2,$3)`, [participantUserId, administratorId, reviewerId]);
     await pool.end();
+    for (const [key, value] of [["RETENTION_POLICY_VERIFIED", shellPolicy.verified], ["RETENTION_POLICY_VERSION", shellPolicy.version]] as const) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
   });
 
   it("records one pending self-service request and audits it", async () => {
@@ -91,12 +101,12 @@ run.sequential("data deletion requests", () => {
     const request = await createOwnDeletionRequest(participantUserId, { reason: "Erase all eligible data", correlationId: randomUUID() });
     await resolveDeletionRequest(administratorId, { groupId, requestId: request.id, outcome: "approved_for_execution", rationale: "Synthetic policy approval test", correlationId: randomUUID() });
     const correlationId = randomUUID();
-    const execution = { groupId, requestId: request.id, policyVersion: "synthetic-test-v1", confirmation: "ERASE_APPROVED_PARTICIPANT_DATA" as const, correlationId };
+    const execution = { groupId, requestId: request.id, policyVersion: RETENTION_POLICY_VERSION, confirmation: "ERASE_APPROVED_PARTICIPANT_DATA" as const, correlationId };
     await expect(executeDeletionRequest(administratorId, execution)).rejects.toMatchObject({ code: "open_dispute_blocked" });
     await pool.query(`update disputes set state='resolved',resolved_at=now() where id=$1`, [disputeId]);
     const configId = randomUUID(); const seasonId = randomUUID(); const runId = randomUUID(); const snapshotId = randomUUID(); const publicationId = randomUUID();
     await pool.query(`insert into scoring_configs (id,group_id,version,state,rules,rationale,content_hash,approvals) values ($1,$2,'erasure-blocker-v1','draft','{}','Synthetic blocker',$3,'[]')`, [configId, groupId, "d".repeat(64)]);
-    await pool.query(`insert into seasons (id,group_id,name,mode,starts_on,ends_on,baseline_starts_on,baseline_ends_on,endpoint_starts_on,endpoint_ends_on,state,config_id) values ($1,$2,$3,'simulation','2026-01-01','2026-04-01','2026-01-01','2026-01-07','2026-03-25','2026-04-01','ended',$4)`, [seasonId, groupId, `Erasure blocker ${randomUUID()}`, configId]);
+    await pool.query(`insert into seasons (id,group_id,name,mode,starts_on,ends_on,baseline_starts_on,baseline_ends_on,state,config_id) values ($1,$2,$3,'simulation','2026-01-01','2026-04-01','2026-01-01','2026-01-07','ended',$4)`, [seasonId, groupId, `Erasure blocker ${randomUUID()}`, configId]);
     await pool.query(`insert into calculation_runs (id,season_id,input_manifest,input_hash,config_version,reference_version,engine_version,state,cutoff_at,idempotency_key,completed_at) values ($1,$2,'{}',$3,'v1','v1','v1','completed',now(),$4,now())`, [runId, seasonId, "e".repeat(64), randomUUID()]);
     await pool.query(`insert into score_snapshots (id,run_id,participant_id,trace,eligibility) values ($1,$2,$3,'{}','eligible')`, [snapshotId, runId, participantId]);
     await pool.query(`insert into publications (id,season_id,run_id,sequence,state,manifest,manifest_hash,reason,published_by,published_at) values ($1,$2,$3,1,'published','{}',$4,'Synthetic publication blocker',$5,now())`, [publicationId, seasonId, runId, "f".repeat(64), administratorId]);

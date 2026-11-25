@@ -1,0 +1,25 @@
+import "server-only";
+
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+
+import { noticeFromRow, type Notice } from "@/domain/scheduling/expiry-notices";
+import { db } from "@/server/db";
+import { participantNotices, participants, seasons } from "@/server/db/schema";
+
+/** A participant's undismissed expiry notices, oldest first, with the text the app shows. */
+export async function openNotices(participantId: string): Promise<Notice[]> {
+  const rows = await db.select({ id: participantNotices.id, kind: participantNotices.kind, marker: participantNotices.marker, expiresOn: participantNotices.expiresOn, mode: seasons.mode })
+    .from(participantNotices).innerJoin(seasons, eq(seasons.id, participantNotices.seasonId))
+    .where(and(eq(participantNotices.participantId, participantId), isNull(participantNotices.dismissedAt)))
+    .orderBy(asc(participantNotices.createdAt));
+  return rows.flatMap((row) => noticeFromRow({ ...row, expiresOn: String(row.expiresOn) }) ?? []);
+}
+
+/** Dismisses one of the signed-in user's own notices. Returns false if there is no such open notice of theirs. */
+export async function dismissOwnNotice(userId: string, noticeId: string, now = new Date()): Promise<boolean> {
+  const own = db.select({ id: participants.id }).from(participants).where(eq(participants.userId, userId));
+  const dismissed = await db.update(participantNotices).set({ dismissedAt: now })
+    .where(and(eq(participantNotices.id, noticeId), inArray(participantNotices.participantId, own), isNull(participantNotices.dismissedAt)))
+    .returning({ id: participantNotices.id });
+  return dismissed.length > 0;
+}

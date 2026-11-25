@@ -65,7 +65,7 @@ run.sequential("manual measurement submission", () => {
     };
     const created = await submitOwnMeasurement(userId, input);
     originalId = created.id;
-    expect(created).toMatchObject({ replay: false, status: "provisional", flags: [] });
+    expect(created).toMatchObject({ replay: false, status: "counted", flags: [] });
 
     const state = await pool.query(
       `select marker, source, source_event_id, original_payload, original_unit, normalized_payload,
@@ -94,7 +94,7 @@ run.sequential("manual measurement submission", () => {
     });
 
     const replay = await submitOwnMeasurement(userId, { ...input, correlationId: randomUUID() });
-    expect(replay).toEqual({ id: created.id, replay: true, status: "provisional" });
+    expect(replay).toEqual({ id: created.id, replay: true, status: "counted" });
     await expect(submitOwnMeasurement(userId, {
       ...input,
       capturedAt: "2026-10-22T09:00:00+05:00",
@@ -151,5 +151,18 @@ run.sequential("manual measurement submission", () => {
       [participantId],
     );
     expect(audit.rows[0].count).toBe("1");
+  });
+
+  it("flags a large jump from the previous reading, ignoring readings that were corrected", async () => {
+    const { submitOwnMeasurement } = await import("@/server/services/submit-measurement");
+    const vo2 = (value: string, capturedAt: string, supersedesId?: string) => submitOwnMeasurement(userId, {
+      measurement: { marker: "vo2_max" as const, value, unit: "ml/kg/min" as const }, capturedAt, sourceTimeZone: "Etc/UTC",
+      method: "Laboratory test", sourceEventId: randomUUID(), supersedesId, correlationId: randomUUID(),
+    });
+    expect(await vo2("38", "2026-10-01T08:00:00Z")).toMatchObject({ status: "counted", flags: [] });
+    const typo = await vo2("83", "2026-10-02T08:00:00Z");
+    expect(typo).toMatchObject({ status: "needs_review", flags: ["large_change_from_previous"] });
+    expect(await vo2("39", "2026-10-02T08:00:00Z", typo.id)).toMatchObject({ status: "counted", flags: [] });
+    expect(await vo2("40", "2026-10-03T08:00:00Z")).toMatchObject({ status: "counted", flags: [] });
   });
 });

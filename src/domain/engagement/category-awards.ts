@@ -1,16 +1,57 @@
 import type { MarkerKey } from "@/domain/policies/config";
 import { Decimal } from "@/domain/scoring/decimal";
 
-export type CategoryCandidate={participantId:string;alias:string;eligibility:string;trace:unknown};
-export type CategoryAward={marker:MarkerKey;title:string;score:string;winners:Array<{participantId:string;alias:string}>;eligibleCount:number};
+export type CategoryAwardKey = "vo2" | "body_composition" | "waist" | "metabolic" | "sleep" | "most_improved" | "highest_health";
+export type CategoryCandidate = { participantId: string; alias: string; healthRank: number | null; improvementRank: number | null; improvementScore: string | null; trace: unknown };
+export type CategoryAward = { key: CategoryAwardKey; title: string; winners: Array<{ participantId: string; alias: string }> };
+export type ProgressMode = "protected" | "capped" | "original";
 
-export function projectCategoryAwards(candidates:CategoryCandidate[],minimumEligible:number):CategoryAward[]{
-  if(!Number.isInteger(minimumEligible)||minimumEligible<2)throw new RangeError("category minimum must be at least two");
-  const output:CategoryAward[]=[];
-  for(const marker of ["vo2","waist_height","hba1c","blood_pressure","body_fat","sleep"] as const){
-    const eligible=candidates.flatMap(candidate=>{if(candidate.eligibility!=="eligible"||!candidate.trace||typeof candidate.trace!=="object")return[];const markers=(candidate.trace as {markers?:unknown}).markers;if(!markers||typeof markers!=="object"||Array.isArray(markers))return[];const entry=(markers as Record<string,unknown>)[marker];if(!entry||typeof entry!=="object"||Array.isArray(entry))return[];const score=(entry as {currentScore?:unknown}).currentScore;return typeof score==="string"?[{participantId:candidate.participantId,alias:candidate.alias,score}]:[];});
-    if(eligible.length<minimumEligible)continue;const best=eligible.reduce((value,row)=>Decimal.max(value,row.score),new Decimal(0));const winners=eligible.filter(row=>new Decimal(row.score).eq(best)).sort((a,b)=>a.participantId.localeCompare(b.participantId)).map(({participantId,alias})=>({participantId,alias}));output.push({marker,title:`${label(marker)} leader`,score:best.toString(),winners,eligibleCount:eligible.length});
-  }
-  return output;
+/** The brief's seven category awards (§9), in its order. Marker awards go to the biggest progress in that marker. */
+const awards: Array<{ key: CategoryAwardKey; title: string } & ({ marker: MarkerKey } | { board: "improvement" | "health" })> = [
+  { key: "vo2", title: "Biggest VO₂ Max Improvement", marker: "vo2" },
+  { key: "body_composition", title: "Biggest Body Composition Improvement", marker: "body_fat" },
+  { key: "waist", title: "Biggest Waist Improvement", marker: "waist_height" },
+  { key: "metabolic", title: "Biggest Metabolic Health Improvement", marker: "hba1c" },
+  { key: "sleep", title: "Best Sleep/Recovery Improvement", marker: "sleep" },
+  { key: "most_improved", title: "Most Improved Overall", board: "improvement" },
+  { key: "highest_health", title: "Highest Current Health Score", board: "health" },
+];
+const progressField = { protected: "protectedProgress", capped: "cappedProgress", original: "originalProgress" } as const;
+
+function markerProgress(trace: unknown, marker: MarkerKey, mode: ProgressMode): string | null {
+  const markers = trace && typeof trace === "object" ? (trace as { markers?: unknown }).markers : undefined;
+  const entry = markers && typeof markers === "object" && !Array.isArray(markers) ? (markers as Record<string, unknown>)[marker] : undefined;
+  const value = entry && typeof entry === "object" ? (entry as Record<string, unknown>)[progressField[mode]] : undefined;
+  return typeof value === "string" ? value : null;
 }
-function label(marker:MarkerKey):string{return ({vo2:"VO₂",waist_height:"Waist-to-height",hba1c:"HbA1c",blood_pressure:"Blood pressure",body_fat:"Body fat",sleep:"Sleep"})[marker];}
+
+/**
+ * Current holders of each category award. Only participants ranked on Most Improved can hold an improvement award and only
+ * those ranked on Current Health can hold Highest Current Health Score. Ties share an award; an award nobody has earned
+ * (for example, no progress at all in a marker) is left out.
+ */
+export function projectCategoryAwards(candidates: CategoryCandidate[], progressMode: ProgressMode = "protected"): CategoryAward[] {
+  const ordered = [...candidates].sort((left, right) => left.alias.localeCompare(right.alias) || left.participantId.localeCompare(right.participantId));
+  return awards.flatMap((award) => {
+    let winners: CategoryCandidate[];
+    if ("board" in award) {
+      // Most Improved Overall also needs an actual improvement: rank 1 on a board where nobody improved earns nothing.
+      winners = award.board === "improvement"
+        ? ordered.filter((candidate) => candidate.improvementRank === 1 && candidate.improvementScore !== null && new Decimal(candidate.improvementScore).gt(0))
+        : ordered.filter((candidate) => candidate.healthRank === 1);
+    } else {
+      const scored = ordered.flatMap((candidate) => {
+        const progress = candidate.improvementRank === null ? null : markerProgress(candidate.trace, award.marker, progressMode);
+        return progress === null ? [] : [{ candidate, progress: new Decimal(progress) }];
+      });
+      const best = scored.reduce<Decimal | null>((top, row) => (top === null || row.progress.gt(top) ? row.progress : top), null);
+      winners = best !== null && best.gt(0) ? scored.filter((row) => row.progress.eq(best)).map((row) => row.candidate) : [];
+    }
+    return winners.length ? [{ key: award.key, title: award.title, winners: winners.map(({ participantId, alias }) => ({ participantId, alias })) }] : [];
+  });
+}
+
+/** The awards one participant currently holds. */
+export function awardsHeldBy(categoryAwards: CategoryAward[], participantId: string): CategoryAward[] {
+  return categoryAwards.filter((award) => award.winners.some((winner) => winner.participantId === participantId));
+}

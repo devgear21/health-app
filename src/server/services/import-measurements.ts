@@ -2,13 +2,16 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { normalizeManualMeasurement } from "@/domain/evidence/manual-normalization";
 import { parseStructuredMeasurementCsv, StructuredImportError } from "@/domain/imports/structured-csv";
 import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
-import { auditEvents, consentEvents, importBatches, importRows, measurements, participants } from "@/server/db/schema";
+import { auditEvents, importBatches, importRows, measurements, participants } from "@/server/db/schema";
+
+import { currentConsentDecisions } from "./consent-state";
+import { largeChangeFlags } from "./previous-reading";
 
 type RowErrorCode = "participant_not_found" | "inactive_participant" | "consent_required" | "idempotency_conflict" | "persistence_error";
 
@@ -80,14 +83,12 @@ export async function importStructuredMeasurements(actorId: string, input: {
         )).limit(1);
         if (!participant) return { error: "participant_not_found" as RowErrorCode };
         if (participant.status !== "active") return { error: "inactive_participant" as RowErrorCode };
-        const [consent] = await tx.select({ decision: consentEvents.decision }).from(consentEvents).where(and(
-          eq(consentEvents.participantId, participant.id), eq(consentEvents.purpose, "health_data_processing"),
-        )).orderBy(desc(consentEvents.occurredAt), desc(consentEvents.createdAt)).limit(1);
-        if (consent?.decision !== "granted") return { error: "consent_required" as RowErrorCode };
+        if ((await currentConsentDecisions(participant.id, tx)).health_data_processing !== "granted") return { error: "consent_required" as RowErrorCode };
 
         const normalized = normalizeManualMeasurement(row.input.measurement);
         const hash = payloadHash({ participantId: participant.id, ...row.input });
         const idempotencyKey = `structured_csv:${participant.id}:${row.sourceEventId}`;
+        const flags = [...normalized.flags, ...await largeChangeFlags(tx, { participantId: participant.id, marker: normalized.marker, capturedAt: new Date(row.input.capturedAt), normalizedPayload: normalized.normalizedPayload })];
         const [measurement] = await tx.insert(measurements).values({
           groupId: input.groupId,
           participantId: participant.id,
@@ -99,7 +100,7 @@ export async function importStructuredMeasurements(actorId: string, input: {
           originalUnit: row.input.measurement.unit,
           normalizedPayload: normalized.normalizedPayload,
           normalizationVersion: "structured-csv-v1",
-          intakeFlags: normalized.flags,
+          intakeFlags: flags,
           capturedAt: new Date(row.input.capturedAt),
           sourceTimeZone: row.input.sourceTimeZone,
           method: row.input.method,
@@ -123,7 +124,7 @@ export async function importStructuredMeasurements(actorId: string, input: {
           revision: 1,
           reason: "structured_csv_v1",
           correlationId: input.correlationId,
-          metadata: { groupId: input.groupId, participantId: participant.id, batchId: createdBatch.id, line: row.line, source: "structured_csv", provenance: "verified_import", intakeFlags: normalized.flags },
+          metadata: { groupId: input.groupId, participantId: participant.id, batchId: createdBatch.id, line: row.line, source: "structured_csv", provenance: "verified_import", intakeFlags: flags },
         });
         return { id: measurement.id, replay: false as const };
       });

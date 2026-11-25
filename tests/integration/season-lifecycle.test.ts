@@ -8,8 +8,8 @@ const run = process.env.RUN_DB_TESTS === "1" ? describe : describe.skip;
 const baseRules = {
   activation: "simulation_only" as const,
   activationAllowed: false,
-  weights: { vo2: "25", waist_height: "20", hba1c: "15", blood_pressure: "15", body_fat: "15", sleep: "10" },
-  activeMarkers: ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"] as Array<"vo2" | "waist_height" | "hba1c" | "blood_pressure" | "body_fat" | "sleep">,
+  weights: { vo2: "25", waist_height: "20", hba1c: "15", resting_heart_rate: "15", body_fat: "15", sleep: "10" },
+  activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"] as Array<"vo2" | "waist_height" | "hba1c" | "resting_heart_rate" | "body_fat" | "sleep">,
   healthShare: "70",
   improvementShare: "30",
   progressMode: "protected" as const,
@@ -27,7 +27,7 @@ const baseRules = {
     vo2: { minimum: "80" },
     waist_height: { minimum: "80" },
     hba1c: { minimum: "80" },
-    blood_pressure: { minimum: "80" },
+    resting_heart_rate: { minimum: "80" },
     body_fat: { minimum: "80" },
     sleep: { minimum: "80" },
   },
@@ -98,12 +98,11 @@ run.sequential("season and configuration lifecycle", () => {
     })).rejects.toEqual(expect.objectContaining({ code: "not_draft" }));
   });
 
-  it("creates and activates one 90-day simulation season with fixed windows", async () => {
+  it("creates and activates one 90-day simulation season with a fixed baseline window", async () => {
     const { activateSeason, createSeason } = await import("@/server/services/season-lifecycle");
     const created = await createSeason(adminId, {
       groupId, configId, name: "Synthetic Q1 2027", startsOn: "2027-01-01", endsOn: "2027-03-31",
-      baselineStartsOn: "2027-01-01", baselineEndsOn: "2027-01-07",
-      endpointStartsOn: "2027-03-25", endpointEndsOn: "2027-03-31", correlationId: randomUUID(),
+      baselineStartsOn: "2027-01-01", baselineEndsOn: "2027-01-07", correlationId: randomUUID(),
     });
     seasonId = created.id;
     expect(created).toMatchObject({ state: "draft", mode: "simulation" });
@@ -114,8 +113,7 @@ run.sequential("season and configuration lifecycle", () => {
 
     const second = await createSeason(adminId, {
       groupId, configId, name: "Second Active Simulation", startsOn: "2027-04-01", endsOn: "2027-06-29",
-      baselineStartsOn: "2027-04-01", baselineEndsOn: "2027-04-07",
-      endpointStartsOn: "2027-06-23", endpointEndsOn: "2027-06-29", correlationId: randomUUID(),
+      baselineStartsOn: "2027-04-01", baselineEndsOn: "2027-04-07", correlationId: randomUUID(),
     });
     await expect(activateSeason(adminId, {
       groupId, seasonId: second.id, reason: "Must not overlap active lifecycle", correlationId: randomUUID(),
@@ -133,7 +131,7 @@ run.sequential("season and configuration lifecycle", () => {
     expect(repeated).toMatchObject({ id: first.id, inputHash: first.inputHash, idempotent: true });
     const persisted = await pool.query(`select input_manifest, input_hash from calculation_runs where id = $1`, [first.id]);
     expect(persisted.rows[0].input_manifest).toMatchObject({
-      seasonId, groupId, configVersion: "simulation-v1", referenceVersion: "synthetic-ref-v1", engineVersion: "m5-v1",
+      seasonId, groupId, configVersion: "simulation-v1", referenceVersion: "synthetic-ref-v1", engineVersion: "m6-goalposts",
     });
     expect(persisted.rows[0].input_hash).toBe(first.inputHash);
     const queued = await pool.query(`select type, payload from jobs where payload->>'runId' = $1`, [first.id]);
@@ -194,11 +192,11 @@ run.sequential("season and configuration lifecycle", () => {
     });
     await expect(createSeason(adminId, {
       groupId, configId: draft.id, name: "Draft Config Season", startsOn: "2028-01-01", endsOn: "2028-03-31",
-      baselineStartsOn: "2028-01-01", baselineEndsOn: "2028-01-07", endpointStartsOn: "2028-03-25", endpointEndsOn: "2028-03-31", correlationId: randomUUID(),
+      baselineStartsOn: "2028-01-01", baselineEndsOn: "2028-01-07", correlationId: randomUUID(),
     })).rejects.toEqual(expect.objectContaining({ code: "not_frozen" }));
     await expect(createSeason(adminId, {
       groupId, configId, name: "Invalid Windows", startsOn: "2028-01-01", endsOn: "2028-03-31",
-      baselineStartsOn: "2028-01-01", baselineEndsOn: "2028-02-01", endpointStartsOn: "2028-01-20", endpointEndsOn: "2028-03-31", correlationId: randomUUID(),
+      baselineStartsOn: "2028-01-01", baselineEndsOn: "2028-03-31", correlationId: randomUUID(),
     })).rejects.toEqual(expect.objectContaining({ code: "invalid_windows" }));
   });
 });

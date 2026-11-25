@@ -18,7 +18,7 @@ export default async function DataRightsPage() {
       eq(roleGrants.groupId, memberships.groupId), eq(roleGrants.userId, memberships.userId),
       inArray(roleGrants.role, ["competition_admin", "product_owner"]), isNull(roleGrants.revokedAt),
     )).where(and(eq(memberships.userId, session.user.id), eq(memberships.status, "active"))).limit(1);
-  if (!scope) return <main className="auth-shell"><section className="auth-card"><p className="eyebrow">Access restricted</p><h1>Data-rights role required</h1></section></main>;
+  if (!scope) return <main className="auth-shell"><section className="auth-card"><h1>Data-rights role required</h1><p className="meta">Access restricted</p></section></main>;
   const requests = await db.select({
     id: deletionRequests.id,
     participantId: deletionRequests.participantId,
@@ -34,5 +34,5 @@ export default async function DataRightsPage() {
     executedAt: deletionRequests.executedAt,
   }).from(deletionRequests).innerJoin(participants, eq(participants.id, deletionRequests.participantId))
     .where(eq(deletionRequests.groupId, scope.groupId)).orderBy(desc(deletionRequests.createdAt)).limit(100);
-  return <main className="admin-shell"><header className="admin-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><p className="eyebrow">{scope.groupName}</p><h1>Data-rights requests</h1><p className="lede">Record deletion outcomes without concealing lawful retention exceptions or rewriting audit history.</p></div><Link className="button ghost" href="/admin/operations">Operations</Link></header><DataRightsAdmin groupId={scope.groupId} initialRequests={requests.map((row) => ({ ...row, createdAt: row.createdAt.toISOString(), resolvedAt: row.resolvedAt?.toISOString() ?? null, executedAt: row.executedAt?.toISOString() ?? null }))} /></main>;
+  return <main className="admin-shell"><header className="admin-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><h1>Data-rights requests</h1><p className="meta">{scope.groupName}</p><p className="lede">Record deletion outcomes without concealing lawful retention exceptions or rewriting audit history.</p></div><Link className="button ghost" href="/admin/operations">Operations</Link></header><DataRightsAdmin groupId={scope.groupId} initialRequests={requests.map((row) => ({ ...row, createdAt: row.createdAt.toISOString(), resolvedAt: row.resolvedAt?.toISOString() ?? null, executedAt: row.executedAt?.toISOString() ?? null }))} /></main>;
 }

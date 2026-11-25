@@ -75,7 +75,7 @@ export const deletionRequests = pgTable("deletion_requests", {
 ]);
 
 export const scoringProfiles = pgTable("scoring_profiles", {
-  id: uuid("id").primaryKey().defaultRandom(), participantId: uuid("participant_id").notNull().references(() => participants.id), version: integer("version").notNull(), ageBand: text("age_band").notNull(), referenceCategory: text("reference_category").notNull(), verifiedHeightCm: numeric("verified_height_cm", { precision: 8, scale: 3 }).notNull(), effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull(), effectiveTo: timestamp("effective_to", { withTimezone: true }), correctionOfId: uuid("correction_of_id"), createdBy: uuid("created_by").notNull().references(() => user.id), createdAt: createdAt(),
+  id: uuid("id").primaryKey().defaultRandom(), participantId: uuid("participant_id").notNull().references(() => participants.id), version: integer("version").notNull(), ageBand: text("age_band").notNull(), dateOfBirth: date("date_of_birth"), referenceCategory: text("reference_category").notNull(), verifiedHeightCm: numeric("verified_height_cm", { precision: 8, scale: 3 }).notNull(), effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull(), effectiveTo: timestamp("effective_to", { withTimezone: true }), correctionOfId: uuid("correction_of_id"), createdBy: uuid("created_by").notNull().references(() => user.id), createdAt: createdAt(),
 }, (t) => [
   unique("scoring_profile_participant_version").on(t.participantId, t.version),
   foreignKey({ columns: [t.correctionOfId], foreignColumns: [t.id], name: "scoring_profile_correction_fk" }),
@@ -93,10 +93,10 @@ export const scoringConfigs = pgTable("scoring_configs", {
 ]);
 
 export const seasons = pgTable("seasons", {
-  id: uuid("id").primaryKey().defaultRandom(), groupId: uuid("group_id").notNull().references(() => groups.id), name: text("name").notNull(), mode: seasonMode("mode").notNull().default("simulation"), startsOn: date("starts_on").notNull(), endsOn: date("ends_on").notNull(), baselineStartsOn: date("baseline_starts_on").notNull(), baselineEndsOn: date("baseline_ends_on").notNull(), endpointStartsOn: date("endpoint_starts_on").notNull(), endpointEndsOn: date("endpoint_ends_on").notNull(), state: lifecycleState("state").notNull().default("draft"), configId: uuid("config_id").notNull().references(() => scoringConfigs.id), currentPublicationId: uuid("current_publication_id").references((): AnyPgColumn => publications.id), createdAt: createdAt(), activatedAt: timestamp("activated_at", { withTimezone: true }), endedAt: timestamp("ended_at", { withTimezone: true }),
+  id: uuid("id").primaryKey().defaultRandom(), groupId: uuid("group_id").notNull().references(() => groups.id), name: text("name").notNull(), mode: seasonMode("mode").notNull().default("simulation"), startsOn: date("starts_on").notNull(), endsOn: date("ends_on").notNull(), baselineStartsOn: date("baseline_starts_on").notNull(), baselineEndsOn: date("baseline_ends_on").notNull(), state: lifecycleState("state").notNull().default("draft"), configId: uuid("config_id").notNull().references(() => scoringConfigs.id), currentPublicationId: uuid("current_publication_id").references((): AnyPgColumn => publications.id), createdAt: createdAt(), activatedAt: timestamp("activated_at", { withTimezone: true }), endedAt: timestamp("ended_at", { withTimezone: true }),
 }, (t) => [
   check("season_dates", sql`${t.endsOn} > ${t.startsOn}`),
-  check("season_windows", sql`${t.baselineStartsOn} >= ${t.startsOn} and ${t.baselineEndsOn} >= ${t.baselineStartsOn} and ${t.endpointStartsOn} > ${t.baselineEndsOn} and ${t.endpointEndsOn} >= ${t.endpointStartsOn} and ${t.endpointEndsOn} <= ${t.endsOn}`),
+  check("season_windows", sql`${t.baselineStartsOn} >= ${t.startsOn} and ${t.baselineEndsOn} >= ${t.baselineStartsOn} and ${t.baselineEndsOn} < ${t.endsOn}`),
   unique("season_group_name").on(t.groupId, t.name),
 ]);
 
@@ -216,7 +216,9 @@ export const publications = pgTable("publications", {
   manifest: jsonb("manifest").notNull(),
   manifestHash: text("manifest_hash").notNull(),
   reason: text("reason").notNull(),
-  publishedBy: uuid("published_by").notNull().references(() => user.id),
+  publishedBy: uuid("published_by").references(() => user.id),
+  // Scheduled daily-update publications have no person behind them; they name the service instead.
+  publishedByService: text("published_by_service"),
   publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
   supersedesId: uuid("supersedes_id"),
   unpublishedBy: uuid("unpublished_by").references(() => user.id),
@@ -227,6 +229,7 @@ export const publications = pgTable("publications", {
   unique("publication_season_sequence").on(t.seasonId, t.sequence),
   unique("publication_run_once").on(t.runId),
   foreignKey({ columns: [t.supersedesId], foreignColumns: [t.id], name: "publication_supersedes_fk" }),
+  check("publication_publisher", sql`(${t.publishedBy} is not null)::int + (${t.publishedByService} is not null)::int = 1`),
   check("publication_unpublish_state", sql`(${t.state} = 'unpublished' and ${t.unpublishedAt} is not null and ${t.unpublishedBy} is not null and ${t.unpublishReason} is not null) or (${t.state} <> 'unpublished' and ${t.unpublishedAt} is null and ${t.unpublishedBy} is null and ${t.unpublishReason} is null)`),
 ]);
 
@@ -244,7 +247,7 @@ export const badgeAwards = pgTable("badge_awards", {
 }, (t) => [
   unique("badge_award_run_participant_key_marker").on(t.runId, t.participantId, t.badgeKey, t.marker),
   index("badge_award_participant_idx").on(t.participantId, t.awardedAt),
-  check("badge_award_key", sql`${t.badgeKey} in ('verified_completion','healthy_maintenance','personal_best','marker_achievement')`),
+  check("badge_award_key", sql`${t.badgeKey} in ('verified_completion','healthy_maintenance','personal_best','marker_achievement','weekly_streak')`),
 ]);
 
 export const auditEvents = pgTable("audit_events", {
@@ -274,3 +277,8 @@ export const outbox = pgTable("outbox", {
 export const rateLimitBuckets = pgTable("rate_limit_buckets", {
   key: text("key").primaryKey(), count: integer("count").notNull(), windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull(), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 }, (t) => [index("rate_limit_expiry_idx").on(t.expiresAt)]);
+
+/** In-app expiry notices: one per participant, marker, expiry date and kind; shown until the participant dismisses it. */
+export const participantNotices = pgTable("participant_notices", {
+  id: uuid("id").primaryKey().defaultRandom(), participantId: uuid("participant_id").notNull().references(() => participants.id), seasonId: uuid("season_id").notNull().references(() => seasons.id), kind: text("kind").notNull(), marker: text("marker").notNull(), expiresOn: date("expires_on").notNull(), deduplicationKey: text("deduplication_key").notNull().unique(), createdAt: createdAt(), dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+}, (t) => [index("participant_notice_open_idx").on(t.participantId, t.dismissedAt), check("participant_notice_kind", sql`${t.kind} in ('warning','expired')`)]);

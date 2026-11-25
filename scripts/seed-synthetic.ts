@@ -1,68 +1,179 @@
-import { createHash } from "node:crypto";
+// Builds the local synthetic fixture through the real services: participants enter readings, then the daily update is
+// replayed over the past days (the real trigger queues each run, the worker scores and auto-publishes it), so the dev
+// leaderboard shows what the engine actually produces, with a week and more of history for arrows and graphs.
+// It is dated relative to today: the season is live and its baseline window has closed; the tester has a weekly streak
+// and an HbA1c test expiring within the week. Only the readings' entry times and the replayed jobs' availability are
+// backdated by SQL. A fixture that already exists is kept; set SYNTHETIC_RESEED=1 to rebuild it.
+import { randomUUID } from "node:crypto";
+
 import { hashPassword } from "better-auth/crypto";
 import pg from "pg";
+import type { z } from "zod";
+
+import type { scoringRulesInput } from "@/contracts/seasons";
+import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
+
+import { fixture, participantId, peerEmail, peerUserId, resetSyntheticFixture } from "./synthetic-fixture";
+import { dailyUpdateTimes, demoReadings, demoSeason, demoTester } from "./synthetic-demo";
+import { randomPersona, rng, type MarkerValues, type Persona } from "./synthetic-population";
 
 if (process.env.APP_DATA_MODE !== "synthetic") throw new Error("Synthetic seeding requires APP_DATA_MODE=synthetic");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
 
-const ids = {
-  group: "00000000-0000-4000-8000-000000000001", draftConfig: "00000000-0000-4000-8000-000000000002",
-  user: "00000000-0000-4000-8000-000000000010", account: "00000000-0000-4000-8000-000000000011",
-  config: "00000000-0000-4000-8000-000000000020", season: "00000000-0000-4000-8000-000000000021",
-  run: "00000000-0000-4000-8000-000000000022", publication: "00000000-0000-4000-8000-000000000023",
-  measurement: "00000000-0000-4000-8000-000000000024",
-};
+const SEED_VERSION = "synthetic-seed-v3";
+const PARTICIPANTS = 30;
 const email = process.env.SYNTHETIC_TEST_EMAIL ?? "tester@example.invalid";
 const password = process.env.SYNTHETIC_TEST_PASSWORD ?? "SyntheticTest123!";
 if (password.length < 12) throw new Error("SYNTHETIC_TEST_PASSWORD must be at least 12 characters");
-const participantId = (n: number) => `10000000-0000-4000-8000-${n.toString().padStart(12, "0")}`;
-const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+const startedAt = new Date();
+const today = startedAt.toISOString().slice(0, 10);
+const day = (offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+const at = (offset: number) => new Date(`${day(offset)}T00:00:00Z`);
+// Live, with its baseline window closed; everyone has logged daily for the last few weeks (see synthetic-demo.ts).
+const season = demoSeason(today);
+
+const healthy: MarkerValues = { vo2: 50, waistCm: 85, hba1c: 5.2, restingHr: 58, bodyFat: 15, sleepHours: 7.5 };
+/** Friends whose readings leave a marker out, so the board shows an Incomplete and an unranked participant. */
+const omitted: Record<number, string> = { 5: "hba1c", 9: "vo2_max" };
+
+function personas(): Persona[] {
+  const next = rng(2026);
+  return Array.from({ length: PARTICIPANTS }, (_, index) => {
+    const n = index + 1;
+    if (n === 1) return demoTester;
+    if (n === 12) return { key: "maintainer", scenario: "maintainer", ageBand: "30-39", category: "Male", heightCm: 180, baseline: healthy, recent: healthy };
+    return randomPersona(`friend-${n}`, next);
+  });
+}
+
+const rules: z.input<typeof scoringRulesInput> = {
+  activation: "simulation_only", activationAllowed: false,
+  weights: { vo2: "25", waist_height: "20", hba1c: "15", resting_heart_rate: "15", body_fat: "15", sleep: "10" },
+  activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"], minimumMarkers: 5, requiredMarkers: ["vo2"],
+  healthShare: "70", improvementShare: "30", progressMode: "protected", progressGap: "20", maintenanceCredit: "25",
+  referenceVersion: "synthetic-ref-v1", lateEntryRule: "unranked",
+  evidencePolicy: { sleepMode: "combined" },
+  evidenceRules: defaultEvidenceRules(),
+  healthyBands: { vo2: { minimum: "80" }, waist_height: { minimum: "80" }, hba1c: { minimum: "80" }, resting_heart_rate: { minimum: "80" }, body_fat: { minimum: "80" }, sleep: { minimum: "80" } },
+};
+
+async function createIdentities(pool: pg.Pool, people: Persona[]) {
+  const db = await pool.connect();
+  try {
+    await db.query("begin");
+    await resetSyntheticFixture(db);
+    await db.query(`insert into groups (id,name,policy_version) values ($1,'Synthetic Friends Group','draft-v0.1')`, [fixture.group]);
+    await db.query(`insert into "user" (id,name,email,email_verified) values ($1,'Synthetic Tester',$2,true)`, [fixture.tester, email]);
+    await db.query(`insert into account (id,account_id,provider_id,user_id,password,updated_at) values ($1,$2::text,'credential',$2::uuid,$3,now())`, [fixture.testerAccount, fixture.tester, await hashPassword(password)]);
+    for (const [index] of people.entries()) {
+      const n = index + 1;
+      const userId = n === 1 ? fixture.tester : peerUserId(n);
+      if (n > 1) await db.query(`insert into "user" (id,name,email,email_verified) values ($1,$2,$3,true)`, [userId, `Synthetic ${String(n).padStart(2, "0")}`, peerEmail(n)]);
+      await db.query(`insert into memberships (group_id,user_id) values ($1,$2)`, [fixture.group, userId]);
+      await db.query(`insert into role_grants (group_id,user_id,role,granted_by) values ($1,$2,'participant',$3)`, [fixture.group, userId, fixture.tester]);
+      await db.query(`insert into participants (id,group_id,user_id,alias,time_zone,privacy_preset,participation_status) values ($1,$2,$3,$4,'Etc/UTC',$5,'active')`,
+        [participantId(n), fixture.group, userId, n === 1 ? "Synthetic Tester" : `Synthetic ${String(n).padStart(2, "0")}`, ["score_rank", "marker_scores", "approved_measurements"][n % 3]]);
+    }
+    for (const role of ["reviewer", "competition_admin", "product_owner"]) {
+      await db.query(`insert into role_grants (group_id,user_id,role,granted_by) values ($1,$2,$3::group_role,$2)`, [fixture.group, fixture.tester, role]);
+    }
+    await db.query("commit");
+  } catch (error) { await db.query("rollback"); throw error; }
+  finally { db.release(); }
+}
+
+async function enterReadings(pool: pg.Pool, people: Persona[]) {
+  const { createScoringProfile } = await import("@/server/services/scoring-profiles");
+  const { recordOwnConsent } = await import("@/server/services/profile-settings");
+  const { submitOwnMeasurement } = await import("@/server/services/submit-measurement");
+  const { recordEvidenceReview } = await import("@/server/services/review-evidence");
+  const { storeOwnEvidenceFile } = await import("@/server/services/evidence-files");
+  const testerHba1c: string[] = [];
+  for (const [index, persona] of people.entries()) {
+    const n = index + 1;
+    const userId = n === 1 ? fixture.tester : peerUserId(n);
+    await recordOwnConsent(userId, { purpose: "participation", decision: "acknowledged" }, at(-90));
+    await recordOwnConsent(userId, { purpose: "health_data_processing", decision: "granted" }, at(-90));
+    if (n === 1) await recordOwnConsent(userId, { purpose: "evidence_files", decision: "granted" }, at(-90));
+    await createScoringProfile(fixture.tester, {
+      groupId: fixture.group, participantId: participantId(n), ageBand: persona.ageBand, referenceCategory: persona.category,
+      verifiedHeightCm: persona.heightCm.toFixed(1), reason: "Synthetic profile", correlationId: randomUUID(),
+    }, at(-90));
+    // The tester's only HbA1c is their baseline test, so it expires within the week and the home screen warns about it.
+    for (const [readingIndex, spec] of demoReadings(persona, season, today, n === 1 ? { letExpire: "hba1c" } : {}).entries()) {
+      if (spec.measurement.marker === omitted[n] || Date.parse(spec.submittedAt) > startedAt.getTime()) continue;
+      const created = await submitOwnMeasurement(userId, {
+        measurement: spec.measurement as never, capturedAt: spec.capturedAt, sourceTimeZone: "UTC",
+        method: spec.method, deviceModel: spec.deviceModel, sourceEventId: `${persona.key}-${readingIndex}`, correlationId: randomUUID(),
+      });
+      // Entered shortly after it was taken, not all today: daily runs only see readings entered by their cutoff, and the weekly streak counts entry weeks.
+      await pool.query(`update measurements set created_at=$2 where id=$1 and group_id=$3`, [created.id, spec.submittedAt, fixture.group]);
+      if (n === 1 && spec.measurement.marker === "hba1c") testerHba1c.push(created.id);
+    }
+  }
+  // Review by exception: only readings flagged at entry wait for a reviewer, as in real use.
+  const flagged = await pool.query<{ id: string }>(`select id from measurements where group_id=$1 and intake_flags <> '[]'::jsonb`, [fixture.group]);
+  for (const row of flagged.rows) {
+    await recordEvidenceReview(fixture.tester, { groupId: fixture.group, measurementId: row.id, decision: "eligible", reason: "Synthetic review of a flagged reading", correlationId: randomUUID() });
+  }
+  // The tester's lab reports make their HbA1c readings Verified.
+  const report = new TextEncoder().encode("%PDF-1.4\nSynthetic lab report\n%%EOF");
+  for (const measurementId of testerHba1c) {
+    await storeOwnEvidenceFile(fixture.tester, { file: new File([report], "lab-report.pdf", { type: "application/pdf" }), measurementId, correlationId: randomUUID() });
+  }
+  return flagged.rows.length;
+}
+
+/**
+ * Replays the daily update over the past days through the real trigger and worker: each day "what's due" queues that
+ * day's run, the worker scores it and publishes it as the daily-update service, and expiry notices are stored. This
+ * gives a week and more of publications, so movement arrows and graphs have history. Returns how many were published.
+ */
+async function replayDailyUpdates(pool: pg.Pool) {
+  const { activateSeason, createScoringConfig, createSeason, freezeScoringConfig } = await import("@/server/services/season-lifecycle");
+  const { runDailyUpdateOnce } = await import("@/server/jobs/daily-update");
+  const { runCalculationOnce } = await import("@/server/jobs/calculation-worker");
+  const groupId = fixture.group;
+  const config = await createScoringConfig(fixture.tester, { groupId, version: SEED_VERSION, rules, rationale: "Synthetic season scored by the real engine", correlationId: randomUUID() });
+  await freezeScoringConfig(fixture.tester, { groupId, configId: config.id, effectiveFrom: at(-88), reason: "Synthetic season", correlationId: randomUUID() }, at(-88));
+  const created = await createSeason(fixture.tester, {
+    groupId, configId: config.id, name: "Synthetic Season", startsOn: season.startsOn, endsOn: season.endsOn,
+    baselineStartsOn: season.baseline.startsOn, baselineEndsOn: season.baseline.endsOn, correlationId: randomUUID(),
+  });
+  await activateSeason(fixture.tester, { groupId, seasonId: created.id, reason: "Synthetic season", correlationId: randomUUID() }, new Date(`${season.startsOn}T00:00:00Z`));
+  for (const time of dailyUpdateTimes(today, startedAt)) {
+    const { queued, failed } = await runDailyUpdateOnce(time);
+    if (failed) throw new Error(`daily update at ${time.toISOString()} failed for ${failed} item(s)`);
+    if (!queued) continue;
+    // Jobs become available when they are inserted (now); make this one available at the replayed time so the worker
+    // completes and publishes it then, and "this week" compares against the publication from seven days earlier.
+    await pool.query(`update jobs set available_at=$1 where type='season_calculation' and state='pending' and payload->>'runId' in (select id::text from calculation_runs where season_id=$2)`, [time, created.id]);
+    const workerTime = new Date(time.getTime() + 5 * 60_000);
+    let outcome = "idle";
+    for (let attempt = 0; attempt < 5 && outcome !== "completed" && outcome !== "failed"; attempt += 1) outcome = await runCalculationOnce({ now: workerTime });
+    if (outcome !== "completed") throw new Error(`synthetic daily calculation at ${time.toISOString()} did not complete: ${outcome}`);
+  }
+  const published = await pool.query(`select count(*)::int as count from publications where season_id=$1`, [created.id]);
+  return published.rows[0].count as number;
+}
 
 async function main() {
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-  const db = await pool.connect();
-  const draftRules = { status: "draft", formula: { selected: "protected", denominator: "20", cappedGain: "20" }, maintenance: { credit: "25", approvedHealthyBands: false }, activationAllowed: false };
-  const rules = {
-    activation: "simulation_only", activationAllowed: false,
-    activeMarkers: ["vo2", "waist_height", "hba1c", "blood_pressure", "body_fat", "sleep"],
-    weights: { vo2: "25", waist_height: "20", hba1c: "15", blood_pressure: "15", body_fat: "15", sleep: "10" },
-    healthShare: "70", improvementShare: "30", progressMode: "protected", progressGap: "20", maintenanceCredit: "25",
-    referenceVersion: "synthetic-reference-v1", lateEntryRule: "unranked", badgePolicy: { categoryMinimumEligible: 2 },
-    evidencePolicy: { sleepMode: "duration-only", waistMaximumDifferenceCm: "1", bodyFatMinimumCount: 3, hba1cTimingToleranceDays: 2 },
-  };
   try {
-    await db.query("begin");
-    await db.query(`insert into groups (id,name,policy_version) values ($1,'Synthetic Friends Group','draft-v0.1') on conflict (id) do update set name=excluded.name,policy_version=excluded.policy_version`, [ids.group]);
-    await db.query(`insert into "user" (id,name,email,email_verified) values ($1,'Synthetic Tester',$2,true) on conflict (id) do update set name=excluded.name,email=excluded.email,email_verified=true,updated_at=now()`, [ids.user, email]);
-    await db.query(`insert into account (id,account_id,provider_id,user_id,password,updated_at) values ($1,$2::text,'credential',$2::uuid,$3,now()) on conflict (id) do update set password=excluded.password,updated_at=now()`, [ids.account, ids.user, await hashPassword(password)]);
-    await db.query(`insert into memberships (group_id,user_id) values ($1,$2) on conflict (group_id,user_id) do update set status='active',removed_at=null`, [ids.group, ids.user]);
-    for (const role of ["participant", "reviewer", "competition_admin", "product_owner"]) {
-      await db.query(`insert into role_grants (group_id,user_id,role,granted_by) select $1,$2,$3::group_role,$2 where not exists (select 1 from role_grants where group_id=$1 and user_id=$2 and role=$3::group_role and revoked_at is null)`, [ids.group, ids.user, role]);
+    const existing = await pool.query(`select 1 from scoring_configs where group_id=$1 and version=$2`, [fixture.group, SEED_VERSION]);
+    if (existing.rowCount && process.env.SYNTHETIC_RESEED !== "1") {
+      console.log(`Synthetic fixture already present. Sign in as ${email}. Set SYNTHETIC_RESEED=1 to rebuild it with today's dates.`);
+      return;
     }
-    await db.query(`insert into scoring_configs (id,group_id,version,state,rules,rationale,content_hash,approvals) values ($1,$2,'draft-synthetic-v0.1','draft',$3::jsonb,'Synthetic development default; not approved for official use',$4,'[]') on conflict (id) do nothing`, [ids.draftConfig, ids.group, JSON.stringify(draftRules), digest(draftRules)]);
-    await db.query(`insert into scoring_configs (id,group_id,version,state,rules,rationale,content_hash,approvals,frozen_at,effective_from) values ($1,$2,'simulation-v1','frozen',$3::jsonb,'Synthetic simulation fixture; never valid for official activation',$4,'[]',now(),now()) on conflict (id) do nothing`, [ids.config, ids.group, JSON.stringify(rules), digest(rules)]);
-    for (let n = 1; n <= 30; n += 1) {
-      await db.query(`insert into participants (id,group_id,user_id,alias,time_zone,privacy_preset,participation_status) values ($1,$2,$3,$4,'Etc/UTC',$5,'active') on conflict (id) do update set user_id=excluded.user_id,alias=excluded.alias`, [participantId(n), ids.group, n === 1 ? ids.user : null, n === 1 ? "Synthetic Tester" : `Synthetic ${n.toString().padStart(2, "0")}`, ["score_rank", "marker_scores", "approved_measurements"][n % 3]]);
-    }
-    for (const [purpose, decision] of [["participation", "acknowledged"], ["health_data_processing", "granted"], ["evidence_files", "granted"]]) {
-      await db.query(`insert into consent_events (participant_id,actor_id,purpose,notice_version,decision) select $1,$2,$3::consent_purpose,'draft-v0.1',$4::consent_decision where not exists (select 1 from consent_events where participant_id=$1 and purpose=$3::consent_purpose and decision=$4::consent_decision)`, [participantId(1), ids.user, purpose, decision]);
-    }
-    await db.query(`insert into scoring_profiles (participant_id,version,age_band,reference_category,verified_height_cm,effective_from,created_by) values ($1,1,'30-39','synthetic',175,'2026-01-01',$2) on conflict (participant_id,version) do nothing`, [participantId(1), ids.user]);
-    const payload = JSON.stringify({ value: "43.2" });
-    await db.query(`insert into measurements (id,group_id,participant_id,marker,source,source_event_id,payload_hash,original_payload,original_unit,normalized_payload,normalization_version,intake_flags,captured_at,source_time_zone,method,provenance,created_by,idempotency_key) values ($1,$2,$3,'vo2_max','manual','synthetic-vo2-1',$4,$5::jsonb,'ml/kg/min',$5::jsonb,'synthetic-v1','[]','2026-03-20T08:00:00Z','Etc/UTC','supervised test','report_supported',$6,'synthetic-vo2-1') on conflict (id) do nothing`, [ids.measurement, ids.group, participantId(1), digest(payload), payload, ids.user]);
-    await db.query(`insert into seasons (id,group_id,name,mode,starts_on,ends_on,baseline_starts_on,baseline_ends_on,endpoint_starts_on,endpoint_ends_on,state,config_id,activated_at,ended_at) values ($1,$2,'Synthetic Test Season','simulation','2026-01-01','2026-03-31','2026-01-01','2026-01-14','2026-03-18','2026-03-31','ended',$3,now(),now()) on conflict (id) do nothing`, [ids.season, ids.group, ids.config]);
-    await db.query(`insert into calculation_runs (id,season_id,input_manifest,input_hash,config_version,reference_version,engine_version,state,cutoff_at,idempotency_key,completed_at) values ($1,$2,'{}',$3,'simulation-v1','synthetic-reference-v1','synthetic-engine-v1','completed',now(),$4,now()) on conflict (id) do nothing`, [ids.run, ids.season, digest(ids.run), `synthetic-run-${ids.run}`]);
-    for (let n = 1; n <= 30; n += 1) {
-      const health = (94 - n).toFixed(1), improvement = (88 - n * 1.2).toFixed(1), overall = (92 - n * 1.1).toFixed(1);
-      const trace = { markers: { vo2: { currentScore: health, rawChange: "4", weightedHealth: health, currentSelectedIds: n === 1 ? [ids.measurement] : [] } }, evidence: { current: { vo2: { score: health, eligibility: "eligible", reasons: [] } } }, reasons: [] };
-      await db.query(`insert into score_snapshots (run_id,participant_id,trace,health_score,improvement_score,overall_score,health_rank,improvement_rank,overall_rank,eligibility) values ($1,$2,$3,$4,$5,$6,$7,$7,$7,'eligible') on conflict (run_id,participant_id) do update set trace=excluded.trace,health_score=excluded.health_score,improvement_score=excluded.improvement_score,overall_score=excluded.overall_score,health_rank=excluded.health_rank,improvement_rank=excluded.improvement_rank,overall_rank=excluded.overall_rank`, [ids.run, participantId(n), JSON.stringify(trace), health, improvement, overall, n]);
-    }
-    await db.query(`insert into publications (id,season_id,run_id,sequence,state,manifest,manifest_hash,reason,published_by,published_at) values ($1,$2,$3,1,'published','{}',$4,'Synthetic test publication',$5,now()) on conflict (id) do nothing`, [ids.publication, ids.season, ids.run, digest(ids.publication), ids.user]);
-    await db.query(`update seasons set current_publication_id=$1 where id=$2`, [ids.publication, ids.season]);
-    await db.query("commit");
-    console.log(`Synthetic fixture ready. Sign in as ${email}; use SYNTHETIC_TEST_PASSWORD or the documented local default.`);
-  } catch (error) { await db.query("rollback"); throw error; }
-  finally { db.release(); await pool.end(); }
+    const people = personas();
+    await createIdentities(pool, people);
+    const reviewed = await enterReadings(pool, people);
+    const published = await replayDailyUpdates(pool);
+    console.log(`Synthetic fixture ready: ${people.length} participants scored by the engine (${reviewed} flagged readings reviewed), ${published} daily publications. Sign in as ${email}; use SYNTHETIC_TEST_PASSWORD or the documented local default.`);
+  } finally { await pool.end(); }
+  // The services keep their own database pool open.
+  process.exit(process.exitCode ?? 0);
 }
 
-main().catch((error) => { console.error(error); process.exitCode = 1; });
+main().catch((error) => { console.error(error); process.exit(1); });

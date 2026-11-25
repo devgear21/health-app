@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertHba1cMmolMolToPercent, scoreBloodPressure, scoreBodyFat, scoreHba1c, scoreVo2, scoreWaistHeight } from "@/domain/scoring/markers";
+import { convertHba1cMmolMolToPercent, scoreBodyFat, scoreHba1c, scoreRestingHeartRate, scoreVo2, scoreWaistHeight } from "@/domain/scoring/markers";
 
 describe("MKR-01 VO2 max", () => {
   it("scores against a frozen target and caps at 100", () => {
@@ -13,7 +13,7 @@ describe("MKR-01 VO2 max", () => {
 });
 
 describe("MKR-02 waist-to-height", () => {
-  it.each([["0.40", "100"], ["0.49", "100"], ["0.545", "75"], ["0.60", "50"], ["0.65", "25"], ["0.70", "0"]])("scores ratio %s", (ratio, score) => {
+  it.each([["0.40", "100"], ["0.49", "100"], ["0.595", "50"], ["0.6475", "25"], ["0.70", "0"], ["0.75", "0"]])("scores ratio %s on the straight 0.49-0.70 goalpost line", (ratio, score) => {
     expect(scoreWaistHeight(ratio, "1")).toEqual({ status: "eligible", score, flags: [] });
   });
   it("withholds below 0.40 for review", () => {
@@ -37,18 +37,17 @@ describe("MKR-03 and MKR-04 HbA1c", () => {
   });
 });
 
-describe("MKR-05 and MKR-06 blood pressure", () => {
-  it("uses the lower component score", () => expect(scoreBloodPressure("135", "85")).toEqual({ status: "eligible", score: "62.5", flags: [] }));
-  it("withholds low components for context", () => {
-    expect(scoreBloodPressure("89", "75")).toEqual({ status: "withheld", score: null, reasons: ["blood_pressure_low_context_required"] });
-    expect(scoreBloodPressure("115", "59")).toEqual({ status: "withheld", score: null, reasons: ["blood_pressure_low_context_required"] });
+describe("resting heart rate", () => {
+  it.each([["40", "100"], ["60", "100"], ["72", "70"], ["80", "50"], ["100", "0"], ["130", "0"]])("scores %s bpm on the straight 60-100 goalpost line", (bpm, score) => {
+    expect(scoreRestingHeartRate(bpm)).toEqual({ status: "eligible", score, flags: [] });
   });
+  it("rejects non-positive values", () => expect(() => scoreRestingHeartRate("0")).toThrow());
 });
 
 describe("MKR-07 body fat", () => {
-  const anchors = { lower: "8", upper: "20", outer: "25" };
-  it.each([["8", "100"], ["20", "100"], ["22.5", "75"], ["25", "50"], ["30", "25"], ["35", "0"]])("scores %s", (value, score) => {
-    expect(scoreBodyFat(value, anchors)).toEqual({ status: "eligible", score, flags: [] });
+  const goalposts = { floor: "11", full: "22", zero: "34" };
+  it.each([["11", "100"], ["22", "100"], ["28", "50"], ["29", "41.666666666667"], ["34", "0"], ["40", "0"]])("scores %s on the straight full-to-zero goalpost line", (value, score) => {
+    expect(scoreBodyFat(value, goalposts)).toEqual({ status: "eligible", score, flags: [] });
   });
-  it("withholds below the configured lower anchor", () => expect(scoreBodyFat("7.9", anchors).status).toBe("withheld"));
+  it("holds the score below the floor", () => expect(scoreBodyFat("10.9", goalposts)).toEqual({ status: "withheld", score: null, reasons: ["body_fat_below_review_floor"] }));
 });

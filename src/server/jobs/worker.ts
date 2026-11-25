@@ -2,15 +2,25 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { runOutboxOnce } from "./outbox-worker";
 import { runCalculationOnce } from "./calculation-worker";
+import { DAILY_UPDATE_CHECK_MS, runDailyUpdateOnce } from "./daily-update";
+import { keepRunning } from "./keep-running";
 import { deliverSmtpMessage } from "../notifications/smtp";
 
 const pollMs = 1_000;
 
 async function main() {
+  let lastDailyCheck = 0;
   for (;;) {
-    const calculationResult = await runCalculationOnce();
-    const outboxResult = await runOutboxOnce({ deliver: deliverSmtpMessage });
-    if (calculationResult === "idle" && outboxResult === "idle") await delay(pollMs);
+    if (Date.now() - lastDailyCheck >= DAILY_UPDATE_CHECK_MS) {
+      lastDailyCheck = Date.now();
+      // A failed check is retried at the next interval; deduplication keys make the retry safe.
+      await keepRunning("daily_update", () => runDailyUpdateOnce(), "crashed");
+    }
+    const calculationResult = await keepRunning("calculation", () => runCalculationOnce(), "crashed" as const);
+    const outboxResult = await keepRunning("outbox", () => runOutboxOnce({ deliver: deliverSmtpMessage }), "crashed" as const);
+    // Back off when idle and after a crash, so a database outage does not spin the loop.
+    const resting = (result: string) => result === "idle" || result === "crashed";
+    if (resting(calculationResult) && resting(outboxResult)) await delay(pollMs);
   }
 }
 

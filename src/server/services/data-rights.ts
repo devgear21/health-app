@@ -7,7 +7,7 @@ import { createDeletionRequestInput, executeDeletionRequestInput, resolveDeletio
 import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
 import { account, session, user } from "@/server/db/auth-schema";
-import { auditEvents, badgeAwards, consentEvents, deletionRequests, disputeEvents, disputes, evidenceFiles, evidenceReviews, importRows, invitations, measurements, memberships, outbox, participants, publications, roleGrants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
+import { auditEvents, badgeAwards, consentEvents, deletionRequests, disputeEvents, disputes, evidenceFiles, evidenceReviews, importRows, invitations, measurements, memberships, outbox, participantNotices, participants, publications, roleGrants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
 import { env } from "@/server/env";
 import { finalizePrivateDeletionOperation, rollbackStagedPrivateDeletion, stagePrivateFilesForDeletion, type StagedPrivateDeletion } from "@/server/storage/private-files";
 
@@ -130,6 +130,7 @@ export async function executeDeletionRequest(actorId: string, rawInput: z.input<
       await tx.delete(evidenceFiles).where(eq(evidenceFiles.participantId, request.participantId));
       if (measurementIds.length) await tx.delete(importRows).where(inArray(importRows.measurementId, measurementIds));
       await tx.delete(badgeAwards).where(eq(badgeAwards.participantId, request.participantId));
+      await tx.delete(participantNotices).where(eq(participantNotices.participantId, request.participantId));
       await tx.delete(scoreSnapshots).where(eq(scoreSnapshots.participantId, request.participantId));
       await tx.delete(measurements).where(eq(measurements.participantId, request.participantId));
       await tx.delete(scoringProfiles).where(eq(scoringProfiles.participantId, request.participantId));

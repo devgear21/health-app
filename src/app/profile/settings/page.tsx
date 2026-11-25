@@ -1,15 +1,31 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, notExists } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { latestConsentDecisions } from "@/domain/profiles/consent";
+import { canSelfDeclareScoringProfile } from "@/domain/profiles/scoring-attributes";
+import { reviewState } from "@/domain/evidence/review-policy";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
-import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups, measurements, memberships, participants, publications, scoreSnapshots, scoringProfiles, seasons } from "@/server/db/schema";
+import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups, measurements, memberships, participants, publications, roleGrants, scoreSnapshots, scoringProfiles, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
 
 import { ProfileSettings } from "./profile-settings";
+
+const successor = alias(measurements, "successor");
+
+/** Admin pages and the roles each one accepts, matching the checks on the pages themselves. */
+const adminPages = [
+  { href: "/admin/members", label: "Members & invitations", roles: ["competition_admin"] },
+  { href: "/admin/seasons", label: "Seasons", roles: ["competition_admin", "product_owner"] },
+  { href: "/review/evidence", label: "Review readings", roles: ["reviewer"] },
+  { href: "/admin/disputes", label: "Disputes", roles: ["reviewer", "competition_admin"] },
+  { href: "/admin/imports", label: "Imports", roles: ["competition_admin"] },
+  { href: "/admin/operations", label: "Operations", roles: ["competition_admin"] },
+  { href: "/admin/data-rights", label: "Data rights", roles: ["competition_admin", "product_owner"] },
+] as const;
 
 export default async function ProfileSettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -37,8 +53,8 @@ export default async function ProfileSettingsPage() {
     return (
       <main className="auth-shell">
         <section className="auth-card">
-          <p className="eyebrow">Profile unavailable</p>
           <h1>No active membership</h1>
+          <p className="meta">Profile unavailable</p>
           <p>Your profile settings are available only while your group membership is active.</p>
           <Link className="button ghost" href="/">Return home</Link>
         </section>
@@ -46,7 +62,10 @@ export default async function ProfileSettingsPage() {
     );
   }
 
-  const [events, currentScoringProfile, measurementRows, reviewRows, correctionRows, fileRows, seasonRows, deletionRows] = await Promise.all([
+  const [latestWeight] = await db.select({ originalPayload: measurements.originalPayload, originalUnit: measurements.originalUnit, capturedAt: measurements.capturedAt })
+    .from(measurements).where(and(eq(measurements.participantId, profile.id), eq(measurements.marker, "body_weight"), notExists(db.select({ id: successor.id }).from(successor).where(eq(successor.supersedesId, measurements.id)))))
+    .orderBy(desc(measurements.capturedAt)).limit(1);
+  const [events, currentScoringProfile, measurementRows, reviewRows, correctionRows, fileRows, seasonRows, deletionRows, roleRows] = await Promise.all([
     db.select({
       purpose: consentEvents.purpose,
       decision: consentEvents.decision,
@@ -55,6 +74,7 @@ export default async function ProfileSettingsPage() {
     db.select({
       version: scoringProfiles.version,
       ageBand: scoringProfiles.ageBand,
+      dateOfBirth: scoringProfiles.dateOfBirth,
       referenceCategory: scoringProfiles.referenceCategory,
       verifiedHeightCm: scoringProfiles.verifiedHeightCm,
       effectiveFrom: scoringProfiles.effectiveFrom,
@@ -69,6 +89,7 @@ export default async function ProfileSettingsPage() {
       originalUnit: measurements.originalUnit,
       capturedAt: measurements.capturedAt,
       source: measurements.source,
+      intakeFlags: measurements.intakeFlags,
     }).from(measurements).where(eq(measurements.participantId, profile.id))
       .orderBy(desc(measurements.capturedAt)).limit(8),
     db.select({ measurementId: evidenceReviews.measurementId, decision: evidenceReviews.decision })
@@ -85,33 +106,40 @@ export default async function ProfileSettingsPage() {
     }).from(evidenceFiles).where(and(
       eq(evidenceFiles.participantId, profile.id), eq(evidenceFiles.state, "available"),
     )).orderBy(desc(evidenceFiles.createdAt)).limit(10),
-    db.select({ name: seasons.name, mode: seasons.mode, state: seasons.state, startsOn: seasons.startsOn, endsOn: seasons.endsOn, publicationId: publications.id, publishedAt: publications.publishedAt, eligibility: scoreSnapshots.eligibility })
+    db.select({ name: seasons.name, mode: seasons.mode, state: seasons.state, startsOn: seasons.startsOn, endsOn: seasons.endsOn, publicationId: publications.id, publishedAt: publications.publishedAt, eligibility: scoreSnapshots.eligibility, overallRank: scoreSnapshots.overallRank, overallScore: scoreSnapshots.overallScore, healthScore: scoreSnapshots.healthScore, improvementScore: scoreSnapshots.improvementScore })
       .from(seasons).leftJoin(publications, eq(publications.id, seasons.currentPublicationId)).leftJoin(scoreSnapshots, and(eq(scoreSnapshots.runId, publications.runId), eq(scoreSnapshots.participantId, profile.id)))
       .where(eq(seasons.groupId, profile.groupId)).orderBy(desc(seasons.createdAt)).limit(1),
     db.select({ id: deletionRequests.id, state: deletionRequests.state, outcome: deletionRequests.outcome, createdAt: deletionRequests.createdAt, resolvedAt: deletionRequests.resolvedAt })
       .from(deletionRequests).where(eq(deletionRequests.participantId, profile.id)).orderBy(desc(deletionRequests.createdAt)).limit(1),
+    db.select({ role: roleGrants.role }).from(roleGrants)
+      .where(and(eq(roleGrants.groupId, profile.groupId), eq(roleGrants.userId, session.user.id), isNull(roleGrants.revokedAt))),
   ]);
+  const roles = new Set<string>(roleRows.map(({ role }) => role));
+  const adminLinks = adminPages.filter((page) => page.roles.some((role) => roles.has(role))).map(({ href, label }) => ({ href, label }));
 
   const decisions = latestConsentDecisions(events);
   const scoring = currentScoringProfile[0];
+  const canEditScoring = canSelfDeclareScoringProfile({ hasProfile: Boolean(scoring), seasonActive: seasonRows[0]?.state === "active" });
   const latestReviews = new Map<string, string>();
   for (const review of reviewRows) if (!latestReviews.has(review.measurementId)) latestReviews.set(review.measurementId, review.decision);
   const superseded = new Set(correctionRows.flatMap(({ supersedesId }) => supersedesId ? [supersedesId] : []));
   const displayValue = (payload: unknown, unit: string) => {
     if (!payload || typeof payload !== "object") return unit;
     const values = payload as Record<string, unknown>;
-    if (typeof values.systolic === "string" && typeof values.diastolic === "string") return `${values.systolic}/${values.diastolic} ${unit}`;
     const value = values.value ?? values.duration;
     return typeof value === "string" ? `${value} ${unit}` : unit;
   };
   return <ProfileSettings
     groupName={profile.groupName}
+    adminLinks={adminLinks}
     email={session.user.email}
     participantId={profile.id}
     initialHasPhoto={Boolean(profile.hasPhoto)}
     initialProfile={{ alias: profile.alias, timeZone: profile.timeZone, privacyPreset: profile.privacyPreset }}
     initialDecisions={decisions}
     noticeVersion={env.PRIVACY_NOTICE_VERSION}
+    canEditScoring={canEditScoring}
+    currentWeight={latestWeight ? { value: displayValue(latestWeight.originalPayload, latestWeight.originalUnit), capturedAt: latestWeight.capturedAt.toISOString() } : null}
     scoringProfile={scoring ? {
       ...scoring,
       effectiveFrom: scoring.effectiveFrom.toISOString(),
@@ -123,7 +151,7 @@ export default async function ProfileSettingsPage() {
       value: displayValue(row.originalPayload, row.originalUnit),
       source: row.source,
       capturedAt: row.capturedAt.toISOString(),
-      status: superseded.has(row.id) ? "superseded" : latestReviews.get(row.id) ?? "provisional",
+      status: superseded.has(row.id) ? "superseded" : reviewState({ latestDecision: latestReviews.get(row.id) ?? null, flags: Array.isArray(row.intakeFlags) ? row.intakeFlags.map(String) : [] }).replaceAll("_", " "),
     }))}
     evidenceFiles={fileRows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }))}
     deletionRequest={deletionRows[0] ? { ...deletionRows[0], createdAt: deletionRows[0].createdAt.toISOString(), resolvedAt: deletionRows[0].resolvedAt?.toISOString() ?? null } : null}

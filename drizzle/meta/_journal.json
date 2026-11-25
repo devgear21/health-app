@@ -183,6 +183,41 @@
       "when": 1792744391726,
       "tag": "0025_fuzzy_enchantress",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794554209180,
+      "tag": "0026_ancient_metal_master",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795092715918,
+      "tag": "0027_weekly_streak_badge",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795276149431,
+      "tag": "0028_seasons_without_endpoint_window",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795276732145,
+      "tag": "0029_daily_update_service_publications",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795277253351,
+      "tag": "0030_expiry_notices",
+      "breakpoints": true
     }
   ]
 }

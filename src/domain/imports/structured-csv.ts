@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { structuredImportColumns, structuredImportRow, type StructuredImportRow } from "@/contracts/imports";
 import { submitMeasurementInput, type SubmitMeasurementInput } from "@/contracts/measurements";
+import { acceptedMethods } from "@/domain/evidence/methods";
 
 export type ImportRowFailure = {
   line: number;
@@ -18,7 +19,7 @@ export type ParsedImportRow = {
 };
 
 export type StructuredImportResult = {
-  schemaVersion: "health-measurements-v1";
+  schemaVersion: "health-measurements-v2";
   fileHash: string;
   rows: ParsedImportRow[];
   failures: ImportRowFailure[];
@@ -75,18 +76,20 @@ function parseCsv(content: string): string[][] {
 
 function measurementFor(row: StructuredImportRow): z.input<typeof submitMeasurementInput>["measurement"] {
   switch (row.marker) {
-    case "blood_pressure":
-      return { marker: row.marker, systolic: row.systolic, diastolic: row.diastolic, unit: "mmHg" };
+    case "resting_heart_rate":
+      return { marker: row.marker, value: row.value, unit: row.unit as "bpm" };
     case "waist_circumference":
       return { marker: row.marker, value: row.value, unit: row.unit as "cm" | "in" };
     case "sleep":
       return { marker: row.marker, duration: row.value, unit: row.unit as "minutes" | "hours" };
     case "vo2_max":
-      return { marker: row.marker, value: row.value, unit: "ml/kg/min" };
+      return { marker: row.marker, value: row.value, unit: row.unit as "ml/kg/min" };
     case "hba1c":
       return { marker: row.marker, value: row.value, unit: row.unit as "%" | "mmol/mol" };
     case "body_fat":
-      return { marker: row.marker, value: row.value, unit: "%" };
+      return { marker: row.marker, value: row.value, unit: row.unit as "%" };
+    case "body_weight":
+      return { marker: row.marker, value: row.value, unit: row.unit as "kg" | "lb" };
   }
 }
 
@@ -124,8 +127,9 @@ export function parseStructuredMeasurementCsv(content: string, maximumRows = 5_0
       deviceModel: row.device_model || undefined,
       sourceEventId: row.source_event_id,
     });
-    if (!inputResult.success || (row.marker === "blood_pressure" && (row.value || row.unit !== "mmHg")) ||
-      (row.marker !== "blood_pressure" && (row.systolic || row.diastolic))) {
+    // Resting heart rate scoring depends on the method name (a wearable 30-day figure counts alone), so free text is not allowed.
+    const unknownRestingHeartRateMethod = row.marker === "resting_heart_rate" && !(acceptedMethods.resting_heart_rate as readonly string[]).includes(row.method);
+    if (!inputResult.success || unknownRestingHeartRateMethod) {
       failures.push({ line, code: "invalid_measurement" });
       return;
     }
@@ -138,7 +142,7 @@ export function parseStructuredMeasurementCsv(content: string, maximumRows = 5_0
   });
 
   return {
-    schemaVersion: "health-measurements-v1",
+    schemaVersion: "health-measurements-v2",
     fileHash: createHash("sha256").update(normalizedContent).digest("hex"),
     rows,
     failures,

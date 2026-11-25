@@ -14,13 +14,14 @@ run.sequential("SMTP outbox worker", () => {
     await pool.end();
   });
 
+  // The worker leases oldest-first; backdating created_at keeps these rows ahead of any pending backlog in a shared local database.
   it("leases and delivers a message to local Mailpit exactly once", async () => {
     const id = randomUUID();
     const recipient = `mailpit-${randomUUID()}@example.invalid`;
     createdIds.push(id);
     await pool.query(
-      `insert into outbox (id, type, recipient_email, subject, text_body, deduplication_key, available_at)
-       values ($1, 'verification', $2, 'Synthetic SMTP verification', 'Synthetic body with no health values', $3, '2000-01-01')`,
+      `insert into outbox (id, type, recipient_email, subject, text_body, deduplication_key, available_at, created_at)
+       values ($1, 'verification', $2, 'Synthetic SMTP verification', 'Synthetic body with no health values', $3, '2000-01-01', '2000-01-01')`,
       [id, recipient, `smtp-test:${randomUUID()}`],
     );
 
@@ -49,8 +50,8 @@ run.sequential("SMTP outbox worker", () => {
     const now = new Date("2026-10-23T12:00:00.000Z");
     createdIds.push(id);
     await pool.query(
-      `insert into outbox (id, type, recipient_email, subject, text_body, deduplication_key, available_at)
-       values ($1, 'password_reset', 'retry@example.invalid', 'Synthetic retry', 'No health values', $2, '2000-01-01')`,
+      `insert into outbox (id, type, recipient_email, subject, text_body, deduplication_key, available_at, created_at)
+       values ($1, 'password_reset', 'retry@example.invalid', 'Synthetic retry', 'No health values', $2, '2000-01-01', '2000-01-01')`,
       [id, `retry-test:${randomUUID()}`],
     );
     const { runOutboxOnce } = await import("@/server/jobs/outbox-worker");
