@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
-import { consentEvents, measurements, memberships, participants } from "@/server/db/schema";
+import { measurements, memberships, participants } from "@/server/db/schema";
+import { currentConsentDecisions } from "@/server/services/consent-state";
 import { AppBar } from "@/ui/app-bar";
 import { Icon } from "@/ui/icons";
 import { MarkerArt, type ArtName } from "@/ui/marker-art";
@@ -48,16 +49,14 @@ export default async function NewMeasurementPage(props: { searchParams: Promise<
   if (!profile || profile.status !== "active") redirect("/profile/settings");
   const requested = (await props.searchParams).marker;
   const chosen = isMarker(requested) ? requested : null;
-  const [[consent], recent] = await Promise.all([
-    db.select({ decision: consentEvents.decision }).from(consentEvents).where(and(
-      eq(consentEvents.participantId, profile.id), eq(consentEvents.purpose, "health_data_processing"),
-    )).orderBy(desc(consentEvents.occurredAt), desc(consentEvents.createdAt)).limit(1),
+  const [decisions, recent] = await Promise.all([
+    currentConsentDecisions(profile.id),
     // The latest current reading of each marker, however many readings of other markers came after it.
     chosen ? Promise.resolve([]) : db.selectDistinctOn([measurements.marker], { marker: measurements.marker, originalPayload: measurements.originalPayload, originalUnit: measurements.originalUnit })
       .from(measurements).where(and(eq(measurements.participantId, profile.id), notExists(db.select({ id: successor.id }).from(successor).where(eq(successor.supersedesId, measurements.id)))))
       .orderBy(measurements.marker, desc(measurements.capturedAt), desc(measurements.createdAt)),
   ]);
-  const consented = consent?.decision === "granted";
+  const consented = decisions.health_data_processing === "granted";
   const last = new Map<string, string>();
   for (const row of recent) { const shown = lastValue(row.originalPayload, row.originalUnit); if (shown) last.set(row.marker, shown); }
   const label = (marker: Marker) => marker === "body_weight" ? "Weight" : markerOptions.find(([key]) => key === marker)![1];

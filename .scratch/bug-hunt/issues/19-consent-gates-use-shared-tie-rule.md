@@ -65,4 +65,4 @@ The maintainer has uncommitted work in the new-measurement page, so that page is
 
 Upload, measurement submission, CSV import, evidence-file download and the new evidence-file page now all read consent through `currentConsentDecisions` (a server helper over `latestConsentDecisions`). Covered by `tests/integration/consent-ties.test.ts`.
 
-**Left for a human:** the new-measurement page still picks the newest `health_data_processing` row with `ORDER BY occurred_at DESC, created_at DESC`. Replace that query with `currentConsentDecisions(profile.id)` and check `.health_data_processing === "granted"` when committing the UI work in that file.
+The new-measurement page, left out above because of uncommitted UI work, now uses `currentConsentDecisions(profile.id)` too (after the live-standings UI was committed). No consent gate resolves the latest decision by ordering rows any more.
