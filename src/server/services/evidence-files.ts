@@ -125,8 +125,7 @@ export async function loadEvidenceFile(actorId: string, fileId: string, correlat
     if (decision.basis !== "self") {
       // Anyone other than the owner needs the owner's evidence-file consent to be currently granted.
       const events = await tx.select({ purpose: consentEvents.purpose, decision: consentEvents.decision, occurredAt: consentEvents.occurredAt })
-        .from(consentEvents).where(eq(consentEvents.participantId, file.participantId))
-        .orderBy(desc(consentEvents.createdAt)); // on an occurredAt tie the most recently recorded decision wins, as on upload
+        .from(consentEvents).where(eq(consentEvents.participantId, file.participantId));
       if (latestConsentDecisions(events).evidence_files !== "granted") throw new AccessError("forbidden");
     }
     const bytes = await readPrivateFile(file.storageKey).catch(() => { throw new EvidenceFileError("not_found"); });

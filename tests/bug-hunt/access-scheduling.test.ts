@@ -6,9 +6,8 @@ import { canonicalJson, sanitizeCalculationTrace } from "@/domain/exports/review
 import { healthDataWithdrawnAt, latestConsentDecisions } from "@/domain/profiles/consent";
 
 describe("bug hunt: access, profiles, scheduling, dashboard", () => {
-  // BUG ACC-1: latestConsentDecisions keeps whichever event came first on a timestamp tie, so a withdrawal and a
-  // grant recorded in the same millisecond resolve by row order (the queries have no ORDER BY).
-  it.fails("ACC-1 consent state does not depend on event order when timestamps tie", () => {
+  // ACC-1 (fixed, issue 06): consent state does not depend on row order; on a timestamp tie, withdrawn wins.
+  it("ACC-1 consent state does not depend on event order when timestamps tie", () => {
     const at = new Date("2027-03-01T10:00:00.000Z");
     const granted = { purpose: "health_data_processing", decision: "granted", occurredAt: at } as const;
     const withdrawn = { purpose: "health_data_processing", decision: "withdrawn", occurredAt: at } as const;
