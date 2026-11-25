@@ -15,7 +15,7 @@ For the normal environment-driven workflow, copy `.env.example` to `.env.local`,
 
 Quality gates: `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`.
 
-`pnpm install` points git at `.githooks/`, whose pre-commit hook runs `pnpm typecheck` and `pnpm lint` and refuses the commit if either fails. Tests are left to the full check run.
+`pnpm install` points git at `.githooks/`, whose pre-commit hook runs the typecheck and lint gates and refuses the commit if either fails. It checks the working tree, not just the staged changes, so an unstaged broken file also blocks a commit. The other gates are not run by the hook.
 
 The seed command refuses to run unless `APP_DATA_MODE=synthetic`. The seeded account has all application roles so every test surface is reachable, but all records remain synthetic and the included season is simulation-only.
 
