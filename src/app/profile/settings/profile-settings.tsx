@@ -7,7 +7,11 @@ import { useState, type FormEvent } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import { AppBar } from "@/ui/app-bar";
+import { displayScore } from "@/domain/leaderboard/projection";
+import { Avatar } from "@/ui/avatar";
 import { Icon } from "@/ui/icons";
+
+const dayMonth = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 type PrivacyPreset = "score_rank" | "marker_scores" | "approved_measurements";
 type ConsentPurpose = "participation" | "health_data_processing" | "evidence_files";
@@ -56,6 +60,10 @@ export function ProfileSettings(props: {
     publicationId: string | null;
     publishedAt: string | null;
     eligibility: string | null;
+    overallRank: number | null;
+    overallScore: string | null;
+    healthScore: string | null;
+    improvementScore: string | null;
   };
   recentEvidence: Array<{ id: string; marker: string; value: string; source: string; capturedAt: string; status: string }>;
   evidenceFiles: Array<{ id: string; fileName: string; mediaType: string; byteSize: number; createdAt: string }>;
@@ -70,20 +78,27 @@ export function ProfileSettings(props: {
   const [deletionRequest, setDeletionRequest] = useState(props.deletionRequest);
   const router = useRouter();
 
-  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+  // Two forms edit `profile`. Each saves only its own fields on top of the last saved values, so one form never
+  // saves (or fails on) the other form's unsaved edits.
+  const [savedProfile, setSavedProfile] = useState(props.initialProfile);
+  async function saveProfile(event: FormEvent<HTMLFormElement>, part: "privacy" | "identity") {
     event.preventDefault();
-    setPending("profile");
+    const next = part === "privacy"
+      ? { ...savedProfile, privacyPreset: profile.privacyPreset }
+      : { ...savedProfile, alias: profile.alias, timeZone: profile.timeZone };
+    setPending(part);
     const response = await fetch("/api/profile", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(profile),
+      body: JSON.stringify(next),
     });
     setPending(null);
     if (!response.ok) {
       setMessage(response.status === 401 ? "Your session expired. Sign in again." : "Your profile could not be saved. Check the values and try again.");
       return;
     }
-    setMessage("Profile settings saved and recorded in the audit trail.");
+    setSavedProfile(next);
+    setMessage(part === "privacy" ? "Saved. Friends now see what you chose." : "Profile settings saved and recorded in the audit trail.");
   }
 
   async function saveScoringProfile(event: FormEvent<HTMLFormElement>) {
@@ -141,60 +156,78 @@ export function ProfileSettings(props: {
     form.reset();
   }
 
+  const season = props.seasonStatus;
+  const signOut = () => authClient.signOut({ fetchOptions: { onSuccess: () => { router.push("/sign-in"); router.refresh(); } } });
   return (
-    <><AppBar active="you" /><main className="settings-shell">
-      <header className="settings-header">
-        <div>
-          <h1>Privacy & profile</h1>
-          <p className="meta">{props.groupName}</p>
-          <p className="lede">Manage how you appear to peers and review your private scoring attributes.</p>
-        </div>
-        <button className="button ghost" onClick={() => authClient.signOut({ fetchOptions: { onSuccess: () => { router.push("/sign-in"); router.refresh(); } } })}>Sign out</button>
+    <><AppBar active="you" title="You" /><main className="settings-shell">
+      <header className="you-head">
+        <span className="glow" aria-hidden="true" />
+        <span className="you-photo"><Avatar participantId={props.participantId} alias={profile.alias} hasPhoto={hasPhoto} size={128} revision={photoRevision} /><a className="edit-dot" href="#photo" aria-label="Change photo"><Icon name="pencil" size={18} /></a></span>
+        <h1>{profile.alias}</h1>
+        <p className="meta">{props.groupName}{season ? `, ${season.name}` : ""}</p>
       </header>
 
-      <p className="notice" aria-live="polite">{message}</p>
+      {season?.overallRank != null && season.overallScore !== null && <div className="stat-strip" style={{ marginTop: "1.25rem" }} aria-label="Your standing">
+        <div><strong>#{season.overallRank}</strong><span>Rank</span></div>
+        <div><strong>{displayScore(season.overallScore)}</strong><span>Overall</span></div>
+        <div><strong>{season.healthScore === null ? "—" : displayScore(season.healthScore)}</strong><span>Health</span></div>
+        <div><strong>{season.improvementScore === null ? "—" : displayScore(season.improvementScore)}</strong><span>Improvement</span></div>
+      </div>}
 
-      <div className="data-actions"><div><strong>Your data</strong><span>Download your history or request a correction without rewriting prior records.</span></div><div className="evidence-actions"><Link className="button ghost" href="/disputes">Correction requests</Link><a className="button ghost" href="/api/profile/export">Download my data</a></div></div>
+      <p className="notice" aria-live="polite" style={{ marginTop: "1.25rem" }}>{message}</p>
 
-      {props.adminLinks.length > 0 && <nav className="data-actions" aria-label="Group admin"><div><strong>Group admin</strong><span>Run the group: invite friends, set up seasons and review readings.</span></div><div className="evidence-actions">{props.adminLinks.map((link) => <Link key={link.href} className="button ghost" href={link.href}>{link.label}</Link>)}</div></nav>}
-
-      <section className="panel" aria-labelledby="deletion-heading">
-        <h2 id="deletion-heading">Request deletion</h2>
-        <p>A request starts an authorized review against the approved retention policy. Audit, dispute, published-result, or legally required records may need to be retained with a documented rationale.</p>
-        {deletionRequest?.state === "pending" ? <p className="notice"><strong>Pending since {new Date(deletionRequest.createdAt).toLocaleDateString()}.</strong> An authorized operator must record an outcome.</p> : <>
-          {deletionRequest?.state === "resolved" && <p className="quiet">Most recent outcome: {deletionRequest.outcome?.replaceAll("_", " ")} · {deletionRequest.resolvedAt ? new Date(deletionRequest.resolvedAt).toLocaleDateString() : "date unavailable"}</p>}
-          <form className="form-stack" onSubmit={requestDeletion}><label>Why are you requesting deletion?<textarea name="reason" minLength={1} maxLength={1000} required /></label><button className="button ghost danger" disabled={pending === "deletion"} type="submit">{pending === "deletion" ? "Submitting…" : "Submit deletion request"}</button></form>
-        </>}
+      <section className="you-section" aria-labelledby="season-status-heading">
+        <p className="section-lead">This season</p>
+        <h2 id="season-status-heading">Current season</h2>
+        {season ? <div className="panel season-status-panel">
+          <dl className="detail-list">
+            <div><dt>Season</dt><dd>{season.name}</dd></div>
+            {season.mode === "simulation" && <div><dt>Type</dt><dd>Practice season: results don&apos;t count</dd></div>}
+            <div><dt>Dates</dt><dd>{dayMonth(season.startsOn)} – {dayMonth(season.endsOn)}{season.state === "ended" ? " (ended)" : ""}</dd></div>
+            <div><dt>You</dt><dd>{season.eligibility === "eligible" ? "On the board" : season.eligibility ? "Not on the board yet" : "No update yet"}</dd></div>
+          </dl>
+          <div className="evidence-actions"><Link className="button primary" href="/dashboard">My score</Link><Link className="button outline" href={`/participants/${props.participantId}`}>How friends see me</Link></div>
+        </div> : <div className="empty-state"><strong>No season yet</strong><p>Your profile and readings stay saved while the group sets up its next season.</p></div>}
       </section>
 
-      <div className="settings-grid">
-        <section className="panel" aria-labelledby="profile-heading">
-          <h2 id="profile-heading">Your profile</h2>
-          <p className="quiet">Signed in as {props.email}</p>
-          <p className="quiet">Current weight: {props.currentWeight ? <><strong>{props.currentWeight.value}</strong> · {new Date(props.currentWeight.capturedAt).toLocaleDateString()}</> : <Link href="/measurements/new">not recorded yet</Link>} <small>(not part of your score)</small></p>
-          <div className="photo-setting"><div className="profile-photo">{hasPhoto?<Image key={photoRevision} src={`/api/participants/${props.participantId}/photo?v=${photoRevision}`} alt={`${profile.alias}'s profile`} width={88} height={88} unoptimized/>:<span aria-hidden="true">{profile.alias.slice(0,2).toUpperCase()}</span>}</div><form onSubmit={uploadPhoto}><label>Optional profile photo<input name="file" type="file" accept="image/jpeg,image/png" required/></label><div className="evidence-actions"><button className="button ghost" disabled={pending==="photo"} type="submit">{pending==="photo"?"Saving…":"Upload photo"}</button>{hasPhoto&&<button className="text-button danger" disabled={pending==="photo"} onClick={removePhoto} type="button">Remove</button>}</div><small>JPEG or PNG, up to 2 MB. Visible only to active members of this group.</small></form></div>
-          <form className="form-stack" onSubmit={saveProfile}>
-            <label>Display alias<input value={profile.alias} maxLength={80} required onChange={(event) => setProfile({ ...profile, alias: event.target.value })} /></label>
-            <label>IANA time zone<input value={profile.timeZone} required placeholder="Asia/Karachi" onChange={(event) => setProfile({ ...profile, timeZone: event.target.value })} /></label>
-            <fieldset className="choice-group">
-              <legend>What peers may see</legend>
-              {([
-                ["score_rank", "Score and rank", "The minimum view: alias, overall score, and rank."],
-                ["marker_scores", "Marker scores", "Also share individual marker scores, without source measurements."],
-                ["approved_measurements", "Approved measurements", "Also share the readings behind your score (never body weight)."],
-              ] as const).map(([value, title, description]) => (
-                <label className="choice-card" key={value}>
-                  <input type="radio" name="privacyPreset" value={value} checked={profile.privacyPreset === value} onChange={() => setProfile({ ...profile, privacyPreset: value })} />
-                  <span><strong>{title}</strong><small>{description}</small></span>
-                </label>
-              ))}
-            </fieldset>
-            <button className="button primary" disabled={pending === "profile"} type="submit">{pending === "profile" ? "Saving…" : "Save profile"}</button>
-          </form>
-        </section>
+      <section className="you-section" aria-labelledby="privacy-heading">
+        <p className="section-lead">Privacy</p>
+        <h2 id="privacy-heading">What friends see</h2>
+        <form className="form-stack" style={{ marginTop: 0 }} onSubmit={(event) => saveProfile(event, "privacy")}>
+          <fieldset className="choice-group">
+            <legend className="sr-only">What peers may see</legend>
+            {([
+              ["score_rank", "Score and rank only", "Friends see where you stand, nothing else."],
+              ["marker_scores", "Score and marker scores", "Friends also see the score each marker earns you, without your readings."],
+              ["approved_measurements", "Everything", "Friends also see the readings behind your score. Never your weight."],
+            ] as const).map(([value, title, description]) => (
+              <label className="choice-card" key={value}>
+                <input type="radio" name="privacyPreset" value={value} checked={profile.privacyPreset === value} onChange={() => setProfile({ ...profile, privacyPreset: value })} />
+                <span><strong>{title}</strong><small>{description}</small></span>
+              </label>
+            ))}
+          </fieldset>
+          <button className="button primary" disabled={pending === "privacy"} type="submit">{pending === "privacy" ? "Saving…" : "Save what friends see"}</button>
+        </form>
+      </section>
 
-        <section className="panel" aria-labelledby="scoring-heading">
-          <h2 id="scoring-heading">Scoring profile</h2>
+      <section className="you-section" aria-labelledby="profile-heading">
+        <p className="section-lead">Account</p>
+        <h2 id="profile-heading">Your profile</h2>
+        <div className="panel" id="photo">
+          <p className="quiet" style={{ marginTop: 0 }}>Signed in as {props.email}</p>
+          <div className="photo-setting"><div className="profile-photo">{hasPhoto ? <Image key={photoRevision} src={`/api/participants/${props.participantId}/photo?v=${photoRevision}`} alt={`${profile.alias}'s profile`} width={80} height={80} unoptimized /> : <span aria-hidden="true">{profile.alias.slice(0, 2).toUpperCase()}</span>}</div><form onSubmit={uploadPhoto}><label>Profile photo<input name="file" type="file" accept="image/jpeg,image/png" required /></label><div className="evidence-actions"><button className="button outline" disabled={pending === "photo"} type="submit">{pending === "photo" ? "Saving…" : "Save photo"}</button>{hasPhoto && <button className="text-button danger" disabled={pending === "photo"} onClick={removePhoto} type="button">Remove</button>}</div><small>JPEG or PNG, up to 2 MB. Only people in your group can see it.</small></form></div>
+          <form className="form-stack" onSubmit={(event) => saveProfile(event, "identity")}>
+            <label>Display name<input value={profile.alias} maxLength={80} required onChange={(event) => setProfile({ ...profile, alias: event.target.value })} /></label>
+            <label>Time zone<input value={profile.timeZone} required placeholder="Europe/London" onChange={(event) => setProfile({ ...profile, timeZone: event.target.value })} /></label>
+            <button className="button primary" disabled={pending === "identity"} type="submit">{pending === "identity" ? "Saving…" : "Save profile"}</button>
+          </form>
+          <p className="privacy-note">Current weight: {props.currentWeight ? <><strong>{props.currentWeight.value}</strong> · {new Date(props.currentWeight.capturedAt).toLocaleDateString()}</> : <Link href="/measurements/new?marker=body_weight">not recorded yet</Link>}. Shown on your profile, never part of your score.</p>
+        </div>
+
+        <details className="panel" style={{ marginTop: ".75rem" }}>
+          <summary><span id="scoring-heading">Profile details</span></summary>
+          <p className="quiet">Date of birth, sex and height set fair targets for you.</p>
           {props.scoringProfile ? <dl className="detail-list">
             <div><dt>Date of birth</dt><dd>{props.scoringProfile.dateOfBirth ?? `Age band ${props.scoringProfile.ageBand}`}</dd></div>
             <div><dt>Sex</dt><dd>{props.scoringProfile.referenceCategory}</dd></div>
@@ -205,30 +238,14 @@ export function ProfileSettings(props: {
             <label>Date of birth<input name="dateOfBirth" type="date" required defaultValue={props.scoringProfile?.dateOfBirth ?? ""} /></label>
             <label>Sex<select name="referenceCategory" required defaultValue={props.scoringProfile?.referenceCategory ?? ""}><option value="" disabled>Choose…</option><option value="Female">Female</option><option value="Male">Male</option></select></label>
             <label>Height (cm)<input name="heightCm" inputMode="decimal" required defaultValue={props.scoringProfile ? String(Number(props.scoringProfile.verifiedHeightCm)) : ""} /></label>
-            <button className="button ghost" disabled={pending === "scoring"} type="submit">{pending === "scoring" ? "Saving…" : "Save details"}</button>
-          </form> : <p className="quiet">Locked while the season is running. <Link href="/disputes">Request a correction</Link> if something is wrong.</p>}
-          <p className="privacy-note">These attributes are never included in the peer-facing profile, regardless of your sharing preset.</p>
-        </section>
+            <button className="button outline" disabled={pending === "scoring"} type="submit">{pending === "scoring" ? "Saving…" : "Save details"}</button>
+          </form> : <p className="quiet"><Icon name="lock" size={14} /> Locked while the season is running. <Link href="/disputes">Request a correction</Link> if something is wrong.</p>}
+          <p className="privacy-note">These details are never shown to friends, whatever you choose above.</p>
+        </details>
 
-        <section className="panel season-status-panel" aria-labelledby="season-status-heading">
-          <h2 id="season-status-heading">Current season</h2>
-          {props.seasonStatus ? <>
-            <dl className="detail-list">
-              <div><dt>Season</dt><dd>{props.seasonStatus.name}</dd></div>
-              {props.seasonStatus.mode === "simulation" && <div><dt>Type</dt><dd>Practice season: results don&apos;t count</dd></div>}
-              <div><dt>Dates</dt><dd>{props.seasonStatus.startsOn}–{props.seasonStatus.endsOn}{props.seasonStatus.state === "ended" ? " (ended)" : ""}</dd></div>
-              <div><dt>You</dt><dd>{props.seasonStatus.eligibility === "eligible" ? "On the board" : props.seasonStatus.eligibility ? "Not on the board yet" : "No update yet"}</dd></div>
-            </dl>
-            <div className="evidence-actions">
-              <Link className="button primary" href="/dashboard">My score</Link>
-              <Link className="button ghost" href="/leaderboard">Leaderboard</Link>
-            </div>
-          </> : <div className="empty-state"><strong>No season yet</strong><p>Your profile and readings stay saved while the group sets up its next season.</p></div>}
-        </section>
-
-        <section className="panel consent-panel" aria-labelledby="consent-heading">
-          <div className="section-heading"><div><h2 id="consent-heading">Consent choices</h2><p className="meta">Notice {props.noticeVersion}</p></div></div>
-          <p>Each choice creates a dated history event. Withdrawal is recorded immediately; related operational or retention steps may require administrator follow-up.</p>
+        <details className="panel" style={{ marginTop: ".75rem" }}>
+          <summary><span id="consent-heading">Consent choices</span></summary>
+          <p className="quiet">Notice {props.noticeVersion}. Each choice is saved with its date. Withdrawing takes effect straight away; some follow-up may need your group admin.</p>
           <div className="consent-list">
             {(Object.keys(consentCopy) as ConsentPurpose[]).map((purpose) => {
               const affirmative = purpose === "participation" ? "acknowledged" : "granted";
@@ -237,30 +254,52 @@ export function ProfileSettings(props: {
                 <div><h3>{consentCopy[purpose].title}</h3><p>{consentCopy[purpose].description}</p><span className={`status ${current === "withdrawn" ? "revoked" : current ? "active" : "expired"}`}>{current ?? "not recorded"}</span></div>
                 <div className="consent-actions">
                   <button className="button primary" disabled={pending === purpose || current === affirmative} onClick={() => recordDecision(purpose, affirmative)} type="button">{purpose === "participation" ? "Acknowledge" : "Grant"}</button>
-                  <button className="button ghost danger" disabled={pending === purpose || current === "withdrawn"} onClick={() => recordDecision(purpose, "withdrawn")} type="button">Withdraw</button>
+                  <button className="button outline danger" disabled={pending === purpose || current === "withdrawn"} onClick={() => recordDecision(purpose, "withdrawn")} type="button">Withdraw</button>
                 </div>
               </article>;
             })}
           </div>
-        </section>
+        </details>
+      </section>
 
-        <section className="panel evidence-panel" aria-labelledby="evidence-heading">
-          <div className="section-heading"><div><h2 id="evidence-heading">Your reports</h2></div><div className="evidence-actions"><Link className="button ghost" href="/evidence-files/new">Upload report</Link><Link className="button primary" href="/measurements/new">Add measurement</Link></div></div>
-          <p>Readings you enter show as Self-reported. Attach a lab or medical report to a reading to mark it Verified.</p>
+      <section className="you-section" aria-labelledby="data-heading">
+        <p className="section-lead">Readings and files</p>
+        <h2 id="data-heading">Profile and data</h2>
+        <nav className="list-card" aria-label="Your data">
+          <a className="list-row" href="/api/profile/export"><span><strong>Download my data</strong><small>All your readings and scores as a file</small></span><Icon name="chevron-right" size={18} /></a>
+          <Link className="list-row" href="/history"><span><strong>Your readings</strong><small>Every reading and its review status</small></span><Icon name="chevron-right" size={18} /></Link>
+          <Link className="list-row" href="/evidence-files/new"><span><strong>Attach a report</strong><small>Lab or medical reports mark a reading verified</small></span><Icon name="chevron-right" size={18} /></Link>
+          <Link className="list-row" href="/disputes"><span><strong>Correction requests</strong><small>Spotted a mistake? Ask your group admin</small></span><Icon name="chevron-right" size={18} /></Link>
+        </nav>
+        {props.adminLinks.length > 0 && <><p className="section-lead" style={{ marginTop: "1.75rem" }}>You run this group</p><nav className="list-card" aria-label="Group admin">{props.adminLinks.map((link) => <Link key={link.href} className="list-row" href={link.href}><span><strong>{link.label}</strong></span><Icon name="chevron-right" size={18} /></Link>)}</nav></>}
+
+        <details className="panel evidence-panel" style={{ marginTop: ".75rem" }}>
+          <summary><span id="evidence-heading">Recent readings and reports</span></summary>
           <div className="evidence-list">
             {props.recentEvidence.map((row) => <article className="evidence-row" key={row.id}>
               <div><strong>{row.marker.replaceAll("_", " ")}</strong><span>{row.value}</span></div>
               <div><span className={`status ${row.status}`}>{row.status.replaceAll("_", " ")}</span><small>{new Date(row.capturedAt).toLocaleString()} · {row.source}</small></div>
             </article>)}
-            {props.recentEvidence.length === 0 && <div className="empty-state"><strong>No measurements yet</strong><p>Add a manual measurement after granting health-data processing consent.</p></div>}
+            {props.recentEvidence.length === 0 && <div className="empty-state"><strong>No readings yet</strong><p>Log a reading after granting health-data consent.</p></div>}
           </div>
           <h3>Private files</h3>
           <div className="file-list">
             {props.evidenceFiles.map((file) => <a className="file-row" href={`/api/evidence-files/${file.id}`} key={file.id}><span><strong>{file.fileName}</strong><small>{file.mediaType} · {Math.ceil(file.byteSize / 1024)} KB · {new Date(file.createdAt).toLocaleDateString()}</small></span><span aria-hidden="true">Download <Icon name="arrow-down" size={14} /></span></a>)}
             {props.evidenceFiles.length === 0 && <p className="quiet">No reports uploaded yet.</p>}
           </div>
-        </section>
-      </div>
+        </details>
+      </section>
+
+      <button className="button outline sign-out" onClick={signOut} type="button">Sign out</button>
+
+      <details className="panel" style={{ marginTop: "1rem" }}>
+        <summary><span id="deletion-heading" className="danger">Delete my account</span></summary>
+        <p className="quiet">A request starts a review by your group admin against the retention policy. Audit, dispute, published-result, or legally required records may need to be kept, with the reason written down.</p>
+        {deletionRequest?.state === "pending" ? <p className="notice"><strong>Pending since {new Date(deletionRequest.createdAt).toLocaleDateString()}.</strong> Your group admin must record an outcome.</p> : <>
+          {deletionRequest?.state === "resolved" && <p className="quiet">Most recent outcome: {deletionRequest.outcome?.replaceAll("_", " ")} · {deletionRequest.resolvedAt ? new Date(deletionRequest.resolvedAt).toLocaleDateString() : "date unavailable"}</p>}
+          <form className="form-stack" onSubmit={requestDeletion}><label>Why are you requesting deletion?<textarea name="reason" minLength={1} maxLength={1000} required /></label><button className="button outline danger" disabled={pending === "deletion"} type="submit">{pending === "deletion" ? "Submitting…" : "Submit deletion request"}</button></form>
+        </>}
+      </details>
     </main></>
   );
 }

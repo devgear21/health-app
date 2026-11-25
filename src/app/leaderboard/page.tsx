@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
 
 import { scoredMeasurementIds } from "@/domain/evidence/verification";
@@ -14,23 +13,24 @@ import { verifiedMeasurementIds } from "@/server/services/verification";
 import { db } from "@/server/db";
 import { groups, memberships, participants, scoreSnapshots } from "@/server/db/schema";
 import { AppBar } from "@/ui/app-bar";
+import { Avatar } from "@/ui/avatar";
 import { Icon } from "@/ui/icons";
 import { SeasonStarting } from "@/ui/season-start";
 import { isMarkerKey, markerLabels } from "@/domain/policies/markers";
 
-const boardColumns:Array<{board:BoardKey;title:string}>=[{board:"health",title:"Health"},{board:"improvement",title:"Improvement"},{board:"overall",title:"Overall"}];
 const boardNames:Record<BoardKey,string>={overall:"Overall",health:"Current health",improvement:"Most improved"};
 const sortOrder:BoardKey[]=["overall","health","improvement"];
 const boardHref=(board:BoardKey)=>board==="overall"?"/leaderboard":`/leaderboard?by=${board}`;
+const otherScores=(row:LeaderboardRow,orderBy:BoardKey)=>([["health","Health"],["improvement","Improvement"],["overall","Overall"]] as const).filter(([board])=>board!==orderBy).map(([board,label])=>`${label}\u00a0${displayScore(row.scores[board])}`).join(" · ");
 
 function Movement({movement}:{movement:LeaderboardRow["rankMovement"]}){
   if(movement===null)return <small className="movement">New</small>;
-  if(movement===0)return <small className="movement" aria-label="No change this week">—</small>;
-  return <small className={`movement ${movement>0?"movement-up":"movement-down"}`} aria-label={`${movement>0?"Up":"Down"} ${Math.abs(movement)} this week`}><Icon name={movement>0?"arrow-up":"arrow-down"} size={12}/>{Math.abs(movement)}</small>;
+  if(movement===0)return <small className="movement" aria-label="No change this week">same</small>;
+  return <small className={`movement chip ${movement>0?"movement-up":"movement-down"}`} aria-label={`${movement>0?"Up":"Down"} ${Math.abs(movement)} this week`}><Icon name={movement>0?"arrow-up":"arrow-down"} size={12}/>{Math.abs(movement)}</small>;
 }
 
-function Identity({participantId,alias,hasPhoto,isViewer}:{participantId:string;alias:string;hasPhoto:boolean;isViewer:boolean}){
-  return <span className="board-identity">{hasPhoto?<Image src={`/api/participants/${participantId}/photo`} alt="" width={36} height={36} unoptimized/>:<span className="mini-avatar" aria-hidden="true">{alias.slice(0,2).toUpperCase()}</span>}<Link className="board-name" href={`/participants/${participantId}`}><strong>{alias}{isViewer?" · You":""}</strong></Link></span>;
+function Name({alias,isViewer,verified}:{alias:string;isViewer:boolean;verified:boolean}){
+  return <strong>{isViewer?`${alias} · You`:alias}{verified&&<Icon name="verified" size={17} label="All scored markers verified"/>}</strong>;
 }
 
 export default async function LeaderboardPage(props:{searchParams:Promise<{by?:string}>}){
@@ -39,7 +39,7 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
   const [scope]=await db.select({groupId:groups.id,groupName:groups.name,viewerParticipantId:participants.id,viewerTimeZone:participants.timeZone}).from(memberships).innerJoin(groups,eq(groups.id,memberships.groupId)).leftJoin(participants,and(eq(participants.groupId,memberships.groupId),eq(participants.userId,memberships.userId))).where(and(eq(memberships.userId,session.user.id),eq(memberships.status,"active"))).limit(1);
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active membership required</h1><p className="meta">Access restricted</p></section></main>;
   const published=await currentStandings(scope.groupId);
-  if(!published){const start=await seasonStartFor(scope.groupId,scope.viewerParticipantId);return <><AppBar active="board"/><main className="settings-shell leaderboard-shell"><header className="page-header"><h1>{start?"Season starting":"No scores yet"}</h1><p className="meta">{scope.groupName}</p></header>{start?<SeasonStarting start={start}/>:<section className="panel empty-state"><p>Scores appear here after the first update.</p></section>}</main></>;}
+  if(!published){const start=await seasonStartFor(scope.groupId,scope.viewerParticipantId);return <><AppBar active="board" title="Standings"/><main className="settings-shell leaderboard-shell"><header className="page-header"><p className="lead">{scope.groupName}</p><h1>{start?"Season starting":"No scores yet"}</h1></header>{start?<SeasonStarting start={start}/>:<section className="panel empty-state"><p>Scores appear here after the first update.</p></section>}</main></>;}
   const previous=published.previous;
   const [people,currentRows,previousRows]=await Promise.all([
     db.select({id:participants.id,alias:participants.alias,privacyPreset:participants.privacyPreset,hasPhoto:participants.photoStorageKey}).from(participants).where(and(eq(participants.groupId,scope.groupId),eq(participants.participationStatus,"active"))).orderBy(participants.alias).then(rows=>rows.map(row=>({...row,hasPhoto:Boolean(row.hasPhoto)}))),
@@ -50,10 +50,38 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
   const table=buildLeaderboardTable({participants:people,current:currentRows,previous:previousRows,verifiedMeasurementIds:verifiedIds},orderBy);
   const categoryAwards=await categoryAwardsForRun(published.runId,published.rules);
   const awardsFinal=published.final;
-  return <><AppBar active="board"/><main className="settings-shell leaderboard-shell">
-    <header className="page-header"><h1>Season standings</h1><p className="meta">{scope.groupName} · {published.seasonName} · {lastUpdated(published.publishedAt,new Date(),scope.viewerTimeZone??undefined)}</p></header>
-    <nav className="board-sort" aria-label="Order the standings by">{sortOrder.map(board=><Link key={board} href={boardHref(board)} aria-current={board===orderBy?"true":undefined}>{boardNames[board]}</Link>)}</nav>
-    <section className="panel board-table-panel"><table className="board-table"><caption>Ordered by {boardNames[orderBy]} · movement this week</caption><thead><tr><th scope="col">Rank</th><th scope="col">Participant</th>{boardColumns.map(({board,title})=><th scope="col" className={`score-column${board===orderBy?" is-active":""}`} key={board} aria-sort={board===orderBy?"descending":undefined}><Link href={boardHref(board)} className={board===orderBy?"is-active":""}>{title}</Link></th>)}</tr></thead><tbody>{table.ranked.map(row=><tr className={row.participantId===scope.viewerParticipantId?"is-viewer":""} key={row.participantId}><td><span className="rank">{row.rank}</span><Movement movement={row.rankMovement}/></td><td><span className="board-person"><Identity participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} isViewer={row.participantId===scope.viewerParticipantId}/>{row.verification.verified>0&&<span className="verified-chip" title="Markers backed by an imported reading or an attached report">{row.verification.verified}/{row.verification.scored} verified</span>}{row.coverage&&<span className="coverage-chip" title={`Scored on ${row.coverage.covered} of ${row.coverage.active} markers`}>{row.coverage.covered}/{row.coverage.active}</span>}{row.expired&&<small className="expired-note">{row.expired}</small>}{row.markerScores&&<span className="marker-chips">{Object.entries(row.markerScores).map(([marker,score])=><span key={marker}>{isMarkerKey(marker)?markerLabels[marker]:marker} {displayScore(score)}</span>)}</span>}</span></td>{boardColumns.map(({board})=><td className={`score-column${board===orderBy?" is-active":""}`} key={board}>{displayScore(row.scores[board])}</td>)}</tr>)}{table.unranked.map(row=><tr className={`is-unranked${row.participantId===scope.viewerParticipantId?" is-viewer":""}`} key={row.participantId}><td><span className="rank">–</span></td><td><span className="board-person"><Identity participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} isViewer={row.participantId===scope.viewerParticipantId}/><small>{row.reason}</small></span></td><td className="score-column" colSpan={3}>Not ranked yet</td></tr>)}</tbody></table>{table.ranked.length===0&&table.unranked.length===0&&<p className="empty-state">No one is on the board yet.</p>}</section>
-    {categoryAwards.length>0&&<section className="panel category-awards"><div className="section-heading"><div><h2>Awards</h2><p className="meta">{awardsFinal?"Final":"Current holders"}</p></div></div><div>{categoryAwards.map(award=><article key={award.key}><span aria-hidden="true"><Icon name="award"/></span><div><strong>{award.title}</strong><p>{award.winners.map((winner,index)=><span key={winner.participantId}>{index>0&&" · "}<Link href={`/participants/${winner.participantId}`}>{winner.alias}</Link></span>)}</p></div></article>)}</div></section>}
+  const viewer=scope.viewerParticipantId;
+  const activeMarkers=(published.rules as {activeMarkers?:unknown}|null)?.activeMarkers;
+  const activeCount=Array.isArray(activeMarkers)?activeMarkers.length:0;
+  const fullyVerified=(row:LeaderboardRow)=>row.verification.scored>0&&row.verification.verified===row.verification.scored;
+  const podium=table.ranked.length>=3?[table.ranked[1]!,table.ranked[0]!,table.ranked[2]!]:[];
+  const rest=podium.length?table.ranked.slice(3):table.ranked;
+  return <><AppBar active="board" title="Standings"/><main className="settings-shell leaderboard-shell">
+    <header className="page-header"><p className="lead">{published.seasonName} ends {new Date(`${published.endsOn}T00:00:00Z`).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})}</p><h1>{scope.groupName}</h1><p className="meta">{lastUpdated(published.publishedAt,new Date(),scope.viewerTimeZone??undefined)}</p></header>
+    <nav className="segmented board-sort" aria-label="Order the standings by">{sortOrder.map(board=><Link key={board} href={boardHref(board)} aria-current={board===orderBy?"true":undefined} scroll={false}>{boardNames[board]}</Link>)}</nav>
+    <h2 className="sr-only">Season standings, ordered by {boardNames[orderBy]}</h2>
+    {podium.length>0&&<div className="podium-zone"><span className="glow" aria-hidden="true"/><ol className="podium" aria-label="Top three">
+      {podium.map((row,index)=>{const size=index===1?120:92;return <li key={row.participantId}><Link className={`podium-place${row.rank===1?" is-first":""}${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
+        <span className="podium-photo"><Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={size}/><span className="podium-badge">{row.rank}</span></span>
+        <strong>{row.participantId===viewer?"You":row.alias}</strong><span>{displayScore(row.scores[orderBy])}</span>
+      </Link></li>;})}
+    </ol></div>}
+    <ol className="board-list" start={podium.length?4:1}>
+      {rest.map(row=><li key={row.participantId}><Link className={`board-row${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
+        <span className="rank">{row.rank}</span>
+        <Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={44}/>
+        <span className="board-person"><Name alias={row.alias} isViewer={row.participantId===viewer} verified={fullyVerified(row)}/><small>{row.coverage&&<>{row.coverage.covered}/{row.coverage.active} · </>}{row.verification.verified>0&&!fullyVerified(row)&&<>{row.verification.verified}/{row.verification.scored} verified · </>}{otherScores(row,orderBy)}</small>{row.markerScores&&<small className="marker-chips" aria-label="Marker scores">{Object.entries(row.markerScores).map(([marker,score])=><span key={marker}>{isMarkerKey(marker)?markerLabels[marker]:marker} {displayScore(score)}</span>)}</small>}{row.expired&&<small className="expired-note">{row.expired}</small>}</span>
+        <span className="board-end"><span className="board-score">{displayScore(row.scores[orderBy])}</span><Movement movement={row.rankMovement}/></span>
+      </Link></li>)}
+      {table.unranked.map(row=><li key={row.participantId}><Link className={`board-row is-unranked${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
+        <span className="rank">–</span>
+        <Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={44}/>
+        <span className="board-person"><Name alias={row.alias} isViewer={row.participantId===viewer} verified={false}/><small>{row.reason}</small></span>
+        <span className="board-end"><span className="board-score is-quiet">Not ranked yet</span></span>
+      </Link></li>)}
+    </ol>
+    {table.ranked.length===0&&table.unranked.length===0&&<p className="empty-state">No one is on the board yet.</p>}
+    <p className="board-foot"><span><Icon name="verified" size={16}/>Every scored marker backed by an import or a report</span>{activeCount>1&&<span>{activeCount-1}/{activeCount} means a marker is missing. Scores use the markers that are in.</span>}</p>
+    {categoryAwards.length>0&&<section className="category-awards" aria-labelledby="awards-heading"><p className="section-lead">{awardsFinal?"Final":"Current holders"}</p><h2 id="awards-heading">Awards</h2><div className="award-list">{categoryAwards.map(award=>{const mine=award.winners.some(winner=>winner.participantId===viewer);return <article className={`award-card${mine?" is-mine":""}`} key={award.key}><span aria-hidden="true"><Icon name="award" size={18}/></span><div><strong>{award.title}</strong><p>{award.winners.map((winner,index)=><span key={winner.participantId}>{index>0&&" · "}<Link href={`/participants/${winner.participantId}`}>{winner.participantId===viewer?"You":winner.alias}</Link></span>)}</p></div></article>;})}</div></section>}
   </main></>;
 }

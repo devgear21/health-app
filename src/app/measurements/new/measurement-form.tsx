@@ -1,20 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { acceptedMethods, bodyFatConditions } from "@/domain/evidence/methods";
 
-import { guidance, markerOptions, nowLocal, submissions, type Marker, type Submission } from "./form-entries";
+import { guidance, nowLocal, submissions, type Marker, type Submission } from "./form-entries";
 
-export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }) {
-  const [marker, setMarker] = useState<Marker>("vo2_max");
-  const [method, setMethod] = useState<string>(acceptedMethods.vo2_max[0]);
+/** The form for one marker. The page heading names the marker, so the form offers no way to switch it. */
+export function MeasurementForm({ initialTimeZone, marker }: { initialTimeZone: string; marker: Marker }) {
+  const [method, setMethod] = useState<string>(acceptedMethods[marker][0]);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
   const [flagged, setFlagged] = useState(false);
   const [message, setMessage] = useState("");
-
-  function chooseMarker(next: Marker) { setMarker(next); setMethod(acceptedMethods[next][0]); setMessage(""); }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,12 +42,11 @@ export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }
     setSaved(entries.length);
   }
 
-  if (saved !== null) return <div className="success-panel" role="status"><h2>{saved === 1 ? "Reading saved" : `${saved} readings saved`}</h2><p>{flagged ? "One or more values looked unusual, so a reviewer will check them before they count." : marker === "body_weight" ? "It's on your profile. Weight doesn't affect your score." : "It counts towards your score from the next update."}</p><button className="button primary" onClick={() => setSaved(null)} type="button">Add another</button></div>;
+  if (saved !== null) return <div className="success-panel" role="status"><h2>{saved === 1 ? "Reading saved" : `${saved} readings saved`}</h2><p>{flagged ? "One or more values looked unusual, so a reviewer will check them before they count." : marker === "body_weight" ? "It's on your profile. Weight doesn't affect your score." : "It counts towards your score from the next update."}</p><div className="actions"><button className="button primary" onClick={() => setSaved(null)} type="button">Add another</button><Link className="button outline" href="/measurements/new">Log something else</Link></div></div>;
 
   const methods: readonly string[] = acceptedMethods[marker];
   return (
-    <form className="form-stack" onSubmit={submit} key={marker}>
-      <label>What are you logging?<select name="marker" value={marker} onChange={(event) => chooseMarker(event.target.value as Marker)}>{markerOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+    <form className="form-stack" onSubmit={submit}>
       <p className="submission-note"><span>{guidance[marker]}</span></p>
       {methods.length > 1 && <label>How was it measured?<select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>{methods.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>}
       {methods.length === 1 && <input type="hidden" name="method" value={methods[0]} />}
@@ -115,7 +113,7 @@ export function MeasurementForm({ initialTimeZone }: { initialTimeZone: string }
 
       {(marker === "vo2_max" || marker === "body_fat" || marker === "resting_heart_rate" || marker === "sleep") && <label>Device (optional)<input name="deviceModel" maxLength={120} placeholder="e.g. Garmin Forerunner 265" /></label>}
 
-      <button className="button primary" disabled={pending} type="submit">{pending ? "Saving…" : "Save"}</button>
+      <button className="button primary large" disabled={pending} type="submit">{pending ? "Saving…" : "Save reading"}</button>
       <p className="form-message" aria-live="polite">{message}</p>
     </form>
   );

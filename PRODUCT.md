@@ -39,8 +39,8 @@ Scores reward both being healthy and getting healthier, so someone starting from
 ## Brand Commitments
 
 - Product name: Health Leaderboard.
-- Visual reference made binding by the owner (2026-11-15): the look of "Neka UI – Health Monitoring Mobile App Design" by RonDesignLab. The look is the reference; Neka's name, logo and photography are not used.
-- The home screen's hero is a drawn figure with readings pinned to it, not a photograph.
+- Visual reference made binding by the owner (2026-11-23): the owner's own prototype (`second-half-prototype (1).html`), replacing the earlier Neka reference. Its look is the reference; its "Second Half" name, device connections and theme toggle are not used.
+- The home screen's hero is the participant's own face between the friends just above and below them on the board, with the gap to the next place as the heading.
 
 ## Evidence on Hand
 

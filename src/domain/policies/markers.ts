@@ -15,4 +15,12 @@ export const markerNamesInText: Record<MarkerKey, string> = { vo2: "VO₂ max", 
 /** The stored measurement kind each scored marker is calculated from. */
 export const sourceMarkers: Record<MarkerKey, string> = { vo2: "vo2_max", waist_height: "waist_circumference", hba1c: "hba1c", resting_heart_rate: "resting_heart_rate", body_fat: "body_fat", sleep: "sleep" };
 
-export const isMarkerKey = (value: unknown): value is MarkerKey => typeof value === "string" && (markerOrder as readonly string[]).includes(value);
+/** The scored marker a stored measurement kind feeds, e.g. "vo2_max" → "vo2"; null for kinds that are shown but not scored. */
+export function scoredMarkerFor(source: string): MarkerKey | null {
+  return markerOrder.find((marker) => sourceMarkers[marker] === source) ?? null;
+}
+
+/** Where to log a new reading of a scored marker. */
+export const logReadingHref = (marker: MarkerKey) => `/measurements/new?marker=${sourceMarkers[marker]}`;
+
+export const isMarkerKey =(value: unknown): value is MarkerKey => typeof value === "string" && (markerOrder as readonly string[]).includes(value);

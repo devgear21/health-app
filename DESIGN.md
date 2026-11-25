@@ -1,350 +1,361 @@
 ---
 name: Health Leaderboard
-description: A private health competition among friends, drawn as coloured fields of readings pinned to a figure.
+description: A private health league for friends, drawn as faces on a soft glow over warm white, stone and charcoal cards.
 colors:
-  ground: "#f5f5f5"
+  ground: "#f6f6f3"
   surface: "#ffffff"
-  sunken: "#ededeb"
-  ink: "#1f2016"
-  muted: "#5f614d"
-  line: "#dfe0d5"
-  line-strong: "#c4c6b6"
-  lime: "#d8f20a"
-  lime-bright: "#e6fb3a"
-  lime-soft: "#f1f8c4"
-  green: "#4a6630"
-  mint: "#e4edd6"
-  red: "#9c3524"
-  red-soft: "#f6e3dd"
-  amber-ink: "#6f4d0c"
-  amber-soft: "#f8ecc8"
-  blue-ink: "#3a4a66"
-  blue-soft: "#e4e8f0"
-  field-sage-a: "#62803e"
-  field-sage-b: "#4a6630"
-  field-sage-bloom: "#b9d491"
-  field-amber-a: "#a06a2b"
-  field-amber-b: "#7c5a30"
-  field-amber-bloom: "#edc26a"
-  field-clay-a: "#a65f48"
-  field-clay-b: "#5c686e"
-  field-clay-bloom: "#f3ab8c"
-  field-olive-a: "#77713f"
-  field-olive-b: "#57602a"
-  field-olive-bloom: "#cfc98f"
-  field-taupe-a: "#7a6d5f"
-  field-taupe-b: "#5d554b"
-  field-taupe-bloom: "#d6c9b8"
-  field-dusk-a: "#5c6a78"
-  field-dusk-b: "#454f5c"
-  field-dusk-bloom: "#b4c1cf"
-  field-ink-a: "#2a2b1f"
-  field-ink-b: "#1f2016"
-  field-ink-bloom: "#6f7a4c"
+  sunken: "#ecece8"
+  ink: "#1d1d1f"
+  charcoal: "#2a2a2c"
+  muted: "#626268"
+  line: "#e3e3de"
+  line-strong: "#cfcfc8"
+  brand: "#5b7cf0"
+  brand-ink: "#3552c4"
+  brand-soft: "#e7ecfd"
+  good: "#1f8a57"
+  good-soft: "#e1f2e8"
+  bad: "#c43d3d"
+  bad-soft: "#f9e3e1"
+  warn-ink: "#8a5a12"
+  warn-soft: "#fbefd6"
+  marker-sun: "#f5a23d"
+  marker-lilac: "#9a6bf0"
+  marker-aqua: "#22afc0"
+  marker-coral: "#f2766b"
+  marker-mint: "#2fb37a"
+  marker-blue: "#5b7cf0"
 typography:
   display:
-    fontFamily: "Urbanist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
-    fontSize: "clamp(2.5rem, 9vw, 4.5rem)"
-    fontWeight: 300
+    fontFamily: "DM Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "clamp(2.25rem, 10.5vw, 2.875rem)"
+    fontWeight: 600
     lineHeight: 1
     letterSpacing: "-0.04em"
   headline:
-    fontFamily: "Urbanist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
-    fontSize: "clamp(2rem, 6vw, 3rem)"
-    fontWeight: 400
-    lineHeight: 1.05
-    letterSpacing: "-0.03em"
-  title:
-    fontFamily: "Urbanist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
-    fontSize: "1.5rem"
-    fontWeight: 400
-    lineHeight: 1.15
-    letterSpacing: "-0.02em"
-  subtitle:
-    fontFamily: "Urbanist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
-    fontSize: "1.0625rem"
+    fontFamily: "DM Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "clamp(1.875rem, 8vw, 2.375rem)"
     fontWeight: 600
-    lineHeight: 1.3
+    lineHeight: 1.08
+    letterSpacing: "-0.025em"
+  title:
+    fontFamily: "DM Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 600
+    lineHeight: 1.15
+    letterSpacing: "-0.025em"
+  numeral:
+    fontFamily: "DM Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2.125rem"
+    fontWeight: 600
+    lineHeight: 1
+    letterSpacing: "-0.03em"
+    fontFeature: "tnum"
+  lead:
+    fontFamily: "DM Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 400
+    lineHeight: 1.25
+    letterSpacing: "-0.015em"
   body:
-    fontFamily: "Urbanist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "DM Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.9375rem"
     fontWeight: 400
     lineHeight: 1.5
+    letterSpacing: "-0.005em"
   label:
-    fontFamily: "Urbanist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
-    fontSize: "0.875rem"
-    fontWeight: 500
-    lineHeight: 1.5
-  caption:
-    fontFamily: "Urbanist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "DM Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.8125rem"
-    fontWeight: 400
-    lineHeight: 1.45
-  numeral:
-    fontFamily: "Urbanist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
-    fontSize: "2.25rem"
-    fontWeight: 300
-    lineHeight: 1
-    letterSpacing: "-0.03em"
-    fontFeature: "tnum"
-  numeral-hero:
-    fontFamily: "Urbanist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
-    fontSize: "3.25rem"
-    fontWeight: 300
-    lineHeight: 1
-    letterSpacing: "-0.03em"
-    fontFeature: "tnum"
+    fontWeight: 500
+    lineHeight: 1.3
 rounded:
-  field: "1.75rem"
-  panel: "1.5rem"
-  control: "0.9rem"
-  chip: "0.45rem"
+  control: "1rem"
+  tile: "1.25rem"
+  card: "1.5rem"
   pill: "999px"
 spacing:
-  tile-gap: "0.6rem"
-  stack: "1rem"
-  field-pad: "1rem"
+  hairline: "0.25rem"
+  tight: "0.6rem"
+  gap: "0.75rem"
+  tile: "1rem"
   gutter: "1.25rem"
-  gutter-wide: "2rem"
+  block: "1.5rem"
+  section: "2.5rem"
 components:
-  button:
+  button-primary:
+    backgroundColor: "{colors.charcoal}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.pill}"
+    padding: "0.55rem 1.25rem"
+    height: "2.75rem"
+  button-primary-hover:
+    backgroundColor: "#3a3a3d"
+  button-primary-large:
+    backgroundColor: "{colors.charcoal}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.pill}"
+    height: "3.5rem"
+    width: "100%"
+  button-outline:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.pill}"
-    padding: "0.55rem 1.2rem"
+    padding: "0.55rem 1.25rem"
     height: "2.75rem"
-  button-primary:
-    backgroundColor: "{colors.lime}"
+  button-outline-hover:
+    backgroundColor: "{colors.sunken}"
+  button-ghost:
     textColor: "{colors.ink}"
     rounded: "{rounded.pill}"
-    padding: "0.55rem 1.2rem"
-    height: "2.75rem"
-  button-primary-hover:
-    backgroundColor: "{colors.lime-bright}"
-    textColor: "{colors.ink}"
-  button-disabled:
+    padding: "0.55rem 1.25rem"
+  tab-bar:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.pill}"
+    padding: "0.4rem"
+  tab-active:
+    backgroundColor: "{colors.charcoal}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.pill}"
+    height: "3.25rem"
+  chip-good:
+    backgroundColor: "{colors.good-soft}"
+    textColor: "{colors.good}"
+    rounded: "{rounded.pill}"
+    typography: "{typography.label}"
+    padding: "0.2rem 0.65rem"
+  chip-bad:
+    backgroundColor: "{colors.bad-soft}"
+    textColor: "{colors.bad}"
+    rounded: "{rounded.pill}"
+    typography: "{typography.label}"
+    padding: "0.2rem 0.65rem"
+  chip-plain:
     backgroundColor: "{colors.sunken}"
     textColor: "{colors.muted}"
+    rounded: "{rounded.pill}"
+    typography: "{typography.label}"
+    padding: "0.2rem 0.65rem"
+  chip-brand:
+    backgroundColor: "{colors.brand}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.pill}"
+    typography: "{typography.label}"
+    padding: "0.2rem 0.65rem"
+  card:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "1.25rem"
+  list-card:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "0.9rem 1.25rem"
+  tile-stone:
+    backgroundColor: "{colors.sunken}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.tile}"
+    padding: "1rem"
+  tile-charcoal:
+    backgroundColor: "{colors.charcoal}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.tile}"
+    padding: "1rem"
   input:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
-    padding: "0.6rem 0.8rem"
-    height: "2.9rem"
-  panel:
+    padding: "0.7rem 1rem"
+    height: "3.25rem"
+  segmented:
+    backgroundColor: "{colors.sunken}"
+    textColor: "{colors.muted}"
+    rounded: "{rounded.pill}"
+    padding: "0.3rem"
+  segmented-active:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.panel}"
-    padding: "1.25rem"
-  marker-field:
-    backgroundColor: "{colors.field-sage-b}"
-    textColor: "{colors.surface}"
-    rounded: "{rounded.field}"
-    padding: "{spacing.field-pad}"
-    height: "13.5rem"
-  status-chip:
-    backgroundColor: "{colors.mint}"
-    textColor: "{colors.green}"
-    rounded: "{rounded.chip}"
-    padding: "0.2rem 0.5rem"
-  tab-bar:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.surface}"
-    rounded: "1.6rem"
-    padding: "0.45rem"
-  tab-add:
-    backgroundColor: "{colors.lime}"
-    textColor: "{colors.ink}"
-    rounded: "1.15rem"
-    size: "3.25rem"
-  board-sort-active:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.surface}"
     rounded: "{rounded.pill}"
-    padding: "0.55rem 0.95rem"
+    height: "2.75rem"
 ---
 
 # Design System: Health Leaderboard
 
 ## Overview
 
-**Creative North Star: "The Pinned Scoreboard"**
+**Creative North Star: "Faces on a Glow"**
 
-Your body's readings are the scoreboard. The home screen pins the score and current health to a soft drawn head-and-shoulders figure with glowing lime pins and hairline leaders, then lays each of the six markers out as its own coloured field. Everything else in the app (board, progress, forms, admin) is the quiet half of the same world: white hairline-bordered panels on a near-white dotted ground, with colour arriving only where a marker, the season or a headline number does. (The North Star name is the documenter's summary of the build and has not been confirmed by the owner.)
+The board is about people, not dials. Home puts your own face, large, in the middle of a soft blurred periwinkle glow, with the friends just above and below you half off the screen on either side, and the page title is one sentence about the gap to the next place. Everything else in the app is the quiet frame around that: a warm off-white ground, white cards and pale stone tiles, and charcoal as the one strong surface, used for the primary action, the active tab and the headline tile. (The North Star name is the documenter's summary of the build and has not been confirmed by the owner.)
 
-The look is pinned by the owner to the Dribbble shot "Neka UI – Health Monitoring Mobile App Design" by RonDesignLab. That shot is the reference for the look only: its name, logo and photography are not used, and the hero is a drawn figure, never a photograph. The field gradients are deliberately pitched deeper than the reference so white type keeps its contrast.
+The world is soft and round. Cards are 20 to 24px rounded rectangles with a barely-there ambient shadow; buttons, chips, segmented controls and the tab bar are full pills. Colour arrives in three places only: the periwinkle brand (focus, verified ticks, the "Next play" chip, the glow), the status pairs (green, red, amber on their soft tints), and the six marker tones, each of which owns one small soft 3D illustration, one chart line and one header glow. DM Sans carries everything: semibold, tightly tracked headings and tabular numerals; nothing is uppercase.
 
-It is phone-first. Density is generous on the home screen (two columns of tall fields) and compact on working screens (tables, definition lists, stacked forms). Type is one light geometric sans throughout; large numerals are thin, labels are medium, nothing is uppercase.
+It is a phone-first PWA. Participant screens are a single column no wider than 30rem with a fixed floating pill tab bar at the bottom; admin screens widen to 64rem and use multi-column grids. Density is generous on home and standings, compact on working screens (forms, lists, definition grids). Motion is limited to the active tab pill growing, press-scale on tappable tiles, and a slow drift of the hero glow, all off under reduced motion. The world replaced the earlier lime/olive gradient-field look entirely.
 
 **Key Characteristics:**
-- Near-white ground with a faint 14px dot grid.
-- Grainy gradient fields, each lit by one soft bloom in the top-right corner, carrying white type and hairline white line drawings.
-- One lime accent, reserved for "now", the active tab and the primary action.
-- Warm olive-black ink instead of neutral black.
-- Thin large numerals, tabular figures, medium sentence-case labels.
-- Flat white panels with hairline borders; one shadow, used sparingly.
-- Readings pinned to a drawn figure as the signature move.
+- Warm off-white ground, white cards, pale stone tiles, one charcoal strong surface.
+- One periwinkle brand blue, used sparingly and as a blurred grain-textured glow behind faces and illustrations.
+- Six marker tones, each tied to one soft lit illustration, chart line and glow.
+- DM Sans throughout, semibold and tightly tracked, tabular numerals everywhere a number is read.
+- Full pills for every control; 16 / 20 / 24px radii for fields, tiles and cards.
+- A floating white pill tab bar whose active tab becomes a charcoal pill with its label.
 
 ## Colors
 
-A warm, slightly olive neutral set with one acid lime accent, and six muted earth-and-slate gradient fields that belong to the markers.
+A neutral, warm-white world with one cool accent and a small set of per-marker tones.
 
 ### Primary
-- **Signal Lime** (`lime`): the one accent. Fills the primary button, the add-a-reading tab, the season strip's "Now" tag, the active-tab dot, the pin dots on the figure, the dot on every line drawing, timeline dots, and the outer ring of the focus indicator. Always a fill with ink on top.
-- **Bright Lime** (`lime-bright`): hover state of lime fills. A literal in the stylesheet, not a custom property.
-- **Lime Wash** (`lime-soft`): "this is yours / this is next": the viewer's own row on the board, the improve-next note, a selected choice card, held category awards, count pills.
+- **Periwinkle** (brand): focus rings and field focus, verified ticks and icons inside cards, the "Next play" chip, the award disc, timeline dots, the viewer's ring on the podium and the viewer's row outline, and the blurred glow behind faces. It is an accent, never a large fill.
+- **Deep Periwinkle** (brand-ink): text on periwinkle tint (verified tags, count badges, text buttons, expiry notices, links inside notes).
+- **Periwinkle Mist** (brand-soft): tint behind brand-ink text, the improve-next note, expiry warnings, selection, and the 4px focus halo on fields.
 
 ### Secondary
-- **Field Green** (`green`): text links, verified marks, positive rank movement, avatar initials, checkbox and caret colour. Also the deep stop of the sage field.
-- **Mint** (`mint`): avatar discs, positive status chips, success and notice panels.
+- **Marker tones**: sun (VO2 max), lilac (waist-to-height), aqua (HbA1c), coral (resting heart rate), mint (body fat), blue (sleep, body weight). Each tone is a four-stop set in `src/ui/marker-art.tsx` (tint, a, b, ink); the frontmatter records the `a` stop, which is also the chart line colour and the progress-header glow. A marker keeps its tone everywhere it appears.
+- **Season gradient** (`#ff9a62` to `#ff5fa8` to `#8c7bff` to periwinkle): only the season progress bar fill. The brand mark uses a sibling pink-violet-sky gradient (`#ff5fa8`, `#8c7bff`, `#3fb8f0`). Initials avatars draw from an eight-pair gradient list keyed by participant id.
 
 ### Tertiary
-The marker fields. Each is a pair of gradient stops (`-a` to `-b` at 165deg) plus a bloom colour (radial, 78% opacity, centred top-right). They are fixed to markers; see The Marker Livery Rule.
-- **Sage** (`field-sage-*`): VO₂ max; also the default field and the peer profile's headline score.
-- **Amber** (`field-amber-*`): waist-to-height.
-- **Clay to Slate** (`field-clay-*`): HbA1c. The only field whose stops change hue.
-- **Olive** (`field-olive-*`): blood pressure.
-- **Taupe** (`field-taupe-*`): body fat.
-- **Dusk** (`field-dusk-*`): sleep.
-- **Ink Field** (`field-ink-*`): non-marker notices that need a field (the landing page's synthetic-data note).
+- **Status pairs**: good on good-soft (improved, eligible, rank up), bad on bad-soft (rank down, rejected, errors, destructive text), warn-ink on warn-soft (provisional, pending, mismatches). Text always sits on its own soft tint.
 
 ### Neutral
-- **Dotted Ground** (`ground`): page background, under a dot grid of ink at 7.5% opacity, 1px dots on a 14px pitch.
-- **Surface** (`surface`): panels, inputs, default buttons, white type on fields.
-- **Sunken** (`sunken`): inset areas: the brand tile, empty states, sub-forms, marker chips, the sort control's track, callout chips.
-- **Olive Ink** (`ink`): all primary text, the floating tab bar, the active sort pill, the settings data bar, operations summary tiles, hover borders.
-- **Muted Olive** (`muted`): secondary text, table headers, captions.
-- **Hairline** (`line`) and **Strong Hairline** (`line-strong`): panel borders and row dividers; input and default-button borders.
-- **Status pairs**: `red` on `red-soft` (removed, rejected, failed, errors, destructive text), `amber-ink` on `amber-soft` (provisional, pending, expired evidence, coverage), `blue-ink` on `blue-soft` (accepted), muted on sunken (superseded).
+- **Warm Paper** (ground): page background, theme colour and PWA background colour.
+- **White Card** (surface): cards, list cards, the tab bar, inputs, the active segment.
+- **Pale Stone** (sunken): tiles (score, marker, badge, award, board rows), checklist rows, segmented and range tracks, hover on white controls.
+- **Charcoal** (charcoal): primary buttons, the active tab, the headline tile in each tile pair, the "next" marker card, held award cards, stat strips, the install card.
+- **Ink** (ink): body text and headings.
+- **Slate Grey** (muted): secondary text, meta lines, table headers, inactive segments.
+- **Hairline** (line) and **Firm Hairline** (line-strong): row dividers inside list cards and tables; line-strong on input hover and chart baselines.
 
 ### Named Rules
-**The One Lime Rule.** Lime means now, active, or the one thing to do next. It is always a fill with ink text or an ink icon on it, never text on a light surface, and there is no second accent.
+**The One Strong Surface Rule.** Charcoal is the only dark surface. In any pair or list of tiles, at most one is charcoal, and it marks the headline or the next thing to do (current health, the next-play marker, an award you hold).
 
-**The Marker Livery Rule.** Each marker keeps one field and one line drawing everywhere it appears (`src/ui/marker-style.ts`): VO₂ max is sage with waves, waist-to-height is amber with a dome, HbA1c is clay with arcs, blood pressure is olive with an orbit, body fat is taupe with rings, sleep is dusk with a fan. A marker is recognisable before it is read; never restyle one, and never reuse a marker's field for something else.
+**The Glow Not Fill Rule.** Periwinkle appears as small marks (ticks, chips, focus) or as a blurred radial glow behind a face or illustration. It is never the fill of a card or a section.
 
-**The Deeper-Than-Reference Rule.** Fields carry white type, so they are pitched darker than the Neka reference. Keep type on the body of the gradient; the bloom is a top-right highlight, not a place for small text.
+**The Tone Follows the Marker Rule.** A marker's tone is used for its illustration, its chart line and its progress glow, and nowhere else.
 
 ## Typography
 
-**Display Font:** Urbanist (variable, via `next/font`, exposed as `--font-sans`; falls back to ui-sans-serif, system-ui)
-**Body Font:** Urbanist
-**Label/Mono Font:** Urbanist for labels. A system monospace stack appears only in admin configuration textareas and code blocks.
+**Display Font:** DM Sans (with ui-sans-serif, system-ui, -apple-system, Segoe UI)
+**Body Font:** DM Sans (same stack), loaded through `next/font/google` as `--font-sans`
 
-**Character:** One light geometric sans doing everything. Hierarchy comes from size and weight contrast (300 against 500 and 600), tight negative tracking on anything large, and tabular figures wherever numbers line up.
+**Character:** One friendly geometric grotesque in two weights that matter: 600 for headings and numbers, 400/500 for everything else. Headings are tight and balanced; numbers are tabular so scores line up.
 
 ### Hierarchy
-- **Display** (300, clamp(2.5rem, 9vw, 4.5rem), line-height 1, -0.04em): the landing headline only, with its second sentence at 500.
-- **Headline** (400, clamp(2rem, 6vw, 3rem), 1.05, -0.03em): page titles. The home greeting drops to 1.5rem so the figure leads.
-- **Title** (400, 1.5rem, 1.15, -0.02em): section headings; 1.375rem inside panels, 1.25rem on the home screen and progress blocks.
-- **Subtitle** (600, 1.0625rem, 1.3): item headings inside a section.
-- **Body** (400, 0.9375rem, 1.5): running text. Ledes are 1rem in muted, capped at 38rem; landing paragraphs cap at 60ch.
-- **Label** (500, 0.875rem): meta lines under titles, tab labels (0.6875rem on the phone bar), field names (1rem on fields). Form labels and buttons are 600.
-- **Caption** (400, 0.8125rem, muted): table headers, helper text, timestamps. Chips are 0.75rem at 600.
-- **Numeral** (300, -0.03em, line-height 1, tabular): 3.25rem for the score, 2.25rem for secondary headline numbers, 2rem on marker fields and operations tiles, 1.5rem for ranks and the active board column.
+- **Display** (600, clamp 2.25 to 2.875rem, line-height 1, -0.04em): the landing headline only.
+- **Headline** (600, clamp 1.875 to 2.375rem, 1.08): page h1, including the home gap sentence ("2.3 points behind Jess").
+- **Title** (600, 1.5rem, 1.15): h2; section titles on home and progress step up to 1.75rem; h2 inside cards drops to 1.25rem; h3 is 1.0625rem.
+- **Numeral** (600, 2.125rem, line-height 1, -0.03em, tabular): score tile values; the same treatment at 1.375 to 1.75rem for board scores, the score pill, stat tiles and podium scores.
+- **Lead** (400, 1.25rem, 1.25, muted): a single line of real context above a page h1 (season and days left, season end date, group name).
+- **Body** (400, 0.9375rem, 1.5, -0.005em): running text; ledes cap at 38rem.
+- **Label** (500, 0.8125rem): chips, small meta, field captions, table headers. Form labels are 0.875rem 500.
 
 ### Named Rules
-**The Light Numeral Rule.** Any number at 1.5rem or larger is weight 300 with negative tracking and tabular figures. Emphasis on small numbers (points earned, definition values) is 600 at body size, never a heavier large numeral.
+**The Tabular Score Rule.** Every score, rank, reading, date input and table cell uses tabular numerals.
 
-**The Sentence Case Rule.** Labels, tabs, buttons and chips are sentence case or lowercase. The stylesheet contains no uppercase transform and no letter-spaced caps; status chips are capitalised by `text-transform: capitalize` only.
+**The No Caps Rule.** Nothing is uppercase or letter-spaced open; hierarchy comes from size and weight only.
 
 ## Layout
 
-Phone-first, single column, centred in a 72rem container with a 1.25rem gutter and 7.5rem of bottom padding to clear the floating tab bar. There are two breakpoints.
+One phone-width column. Participant screens (home, standings, log, progress, you, sign-in, landing) sit in a centred column of max 30rem with 1.25rem side gutters and a bottom padding of 7.5rem plus the safe-area inset to clear the floating tab bar. Admin screens use the same shell widened to 64rem, with two- and three-column grids that collapse to one column below 56rem. Below 26rem, paired fields and small grids stack.
 
-- **From 56rem:** the gutter becomes 2rem; the tabs leave the bottom of the screen and sit inline in the top bar beside the brand; the home screen splits into a sticky lead column (up to 27rem: greeting, pinned figure, season strip, notes) and a content column; marker fields go from two columns to three; the landing hero becomes two columns; panel padding grows from 1.25rem to 1.5rem.
-- **Below 56rem:** every two-column working layout (settings, seasons, history, imports, operations) and every inline form collapses to one column; four-column definition lists become two; the board table becomes a two-column grid per row showing only the active score column, with marker chips flattened to plain inline text.
-- **Below 32.5rem:** paired fields, badge and award grids and photo settings stack; the auth card padding drops from 2rem to 1.5rem.
+The rhythm is 0.75rem between sibling tiles and cards, 1 to 1.25rem inside tiles and cards, 1.5rem under page headers, and 2.5rem before a new section title. Tiles run in two-column grids (score tiles, badge tiles, log cards) or three-column (stat tiles, score summary). Hero zones (neighbours, podium, progress header, landing faces) bleed to the screen edge with negative margins so the glow and side avatars can run off-screen; the shell clips horizontal overflow.
 
-Rhythm: tiles and chips sit 0.6rem apart, panels and form rows 1rem apart, sections 1.5rem to 2rem apart. Rows inside panels are separated by hairlines with 0.75rem to 1rem of vertical padding rather than by nested cards. Touch targets are at least 2.75rem tall (buttons, tabs, sort pills, inputs at 2.9rem).
-
-The pinned figure and its two callouts share one 390 by 400 box (max 30rem wide), positioned in percentages, so the leaders always meet their text at any width.
+The top app bar holds the brand mark and name, or the screen title, on the left and the viewer's avatar on the right. The tab bar is fixed 1rem above the bottom safe area, centred, max 26rem wide.
 
 ## Elevation & Depth
 
-Flat by default. Depth comes from three materials rather than a shadow scale: the dotted ground, white panels separated from it by a hairline, and sunken insets. Colour fields are the only raised-feeling surfaces, and they get that from gradient, bloom and grain, not from shadow.
+A soft, mostly flat world. White cards carry one ambient shadow so they lift a hair off the warm ground; stone tiles are flat and read by tone alone. The only stronger shadow is under the floating tab bar (and log cards on hover). Depth in hero zones comes from the blurred glow, a frosted score pill and white rings around avatars rather than from shadows.
 
 ### Shadow Vocabulary
-- **Float** (`box-shadow: 0 1.1rem 2.4rem -1.2rem rgba(31, 32, 22, .28)`): the single shadow token. On the floating tab bar on phones (removed when it docks into the top bar), the sign-in card, and a marker field while hovered (with a 3px lift).
-- **Bead** (`filter: drop-shadow(0 3px 4px rgba(31, 32, 22, .28))`): the glass beads of the two pins on the figure.
-- **Focus ring** (`outline: 2px solid ink; outline-offset: 2px; box-shadow: 0 0 0 5px lime`): every focusable element. On the dark tab bar the same ring is built from two box-shadows.
+- **Soft** (`box-shadow: 0 1px 2px rgb(20 20 30 / .04), 0 8px 24px -12px rgb(20 20 30 / .12)`): white cards, list cards, notices, the active segment, round buttons, podium badges.
+- **Float** (`box-shadow: 0 16px 36px -14px rgb(20 20 30 / .32)`): the floating tab bar; log cards on hover.
+- **Ring** (`box-shadow: 0 0 0 1.5px var(--brand)` and `0 0 0 3px var(--ground), 0 0 0 6px var(--brand)`): marks the viewer's own row or podium photo; `0 0 0 2px var(--brand)` marks a targeted progress block.
 
 ### Named Rules
-**The One Shadow Rule.** Panels, tables, chips and buttons carry no shadow. A shadow means the element is floating over content (tab bar, sign-in card) or answering the pointer (marker field hover).
+**The Stone Is Flat Rule.** Pale stone tiles never carry a shadow; only white surfaces do.
 
-**The Frost-On-Colour Rule.** The frosted white tile (16% white, 8px blur, 22% white hairline) exists only on a coloured field. The one other blurred surface is the ink tab bar (ink at 92%, 14px blur). Neither appears on the white ground.
+**The Glow Is Depth Rule.** Hero depth comes from a blurred radial glow (36px blur, 0.3 to 0.55 opacity, grain overlay) behind faces or marker art, not from stacked shadows.
 
 ## Shapes
 
-Soft and large. Fields and the sign-in card take the biggest corner (1.75rem, 28px); panels and dark tiles 1.5rem; controls, insets and notes 0.9rem; status chips are small boxes (0.45rem); buttons, sort pills, award pills and count pills are full pills; avatars and pin beads are circles. The tab bar is 1.6rem with 1.15rem tabs nested inside, and the season strip (1.3rem) nests inside its 1.75rem tray the same way: an inner radius is always smaller than the one that holds it.
+Everything is rounded. Cards and list cards use 24px (1.5rem); tiles, board rows, award and badge tiles use 20px (1.25rem); inputs, notices, checklist rows and inner definition cells use 16px (1rem). Every control that is pressed or toggled is a full pill: buttons, chips, status tags, segmented and range tracks and their segments, marker picker links, the tab bar and its tabs. Avatars, arrow discs, round buttons, badge and award icon discs are circles. Borders are rare: hairlines divide rows inside a list card or table, and white controls carry a 1px hairline; tiles and cards have no border.
 
-Borders are 1px hairlines; there are no thick rules or side stripes. Line drawings and icons share one hairline language: line art is 1px non-scaling white stroke at 78% opacity with one lime dot; icons are 1.5px round-capped strokes on a 24px grid; the brand mark is 1.4px.
-
-Every field is clipped and carries the same noise texture (`--grain`, soft-light, 55% opacity) over its gradient.
+Marker illustrations are small soft lit objects (lungs, tape, drop, heart, scale, moon) drawn in SVG with a three-stop body gradient, a darker shade, a blurred gloss highlight, a grain filter and a soft contact shadow.
 
 ## Components
 
 ### Buttons
-- **Shape:** full pill (999px), at least 2.75rem tall, 0.55rem by 1.2rem padding, 600 weight.
-- **Primary:** lime fill, lime border, ink text. Hover brightens the fill and turns the border ink.
-- **Default:** white fill with a strong hairline border; hover turns the border ink. **Ghost** is the same at 70% white so the dot grid shows through.
-- **On ink:** transparent with a 50% white border and white text (settings data bar).
-- **Press / Disabled:** press scales to 0.97; disabled is sunken fill, hairline border, muted text.
-- **Text button:** green, underlined, 600, 0.875rem; red when destructive.
-- **Transitions:** 0.2s on `cubic-bezier(.16, 1, .3, 1)` for transform, background and border.
+Calm pills; the charcoal one is the only loud one.
+- **Shape:** full pill (999px), minimum height 2.75rem; large variant 3.5rem tall, full width, 1.0625rem text.
+- **Primary:** charcoal fill, white 500 text, 0.55rem 1.25rem padding; hover lifts to `#3a3a3d`.
+- **Outline / default:** white fill, 1px hairline, ink text; hover fills with pale stone.
+- **Ghost:** no fill or border; hover pale stone. On charcoal cards ghost text turns white and the primary inverts to white with charcoal text.
+- **Text button:** brand-ink, 0.875rem, underline on hover. Destructive text uses bad.
+- **Press:** scale to 0.97 on active; disabled drops to 45% opacity.
+- **Arrow disc:** a 2.25rem charcoal circle with a white right arrow closes every tappable tile; it inverts to white on charcoal tiles.
 
 ### Chips
-- **Status chip:** small box (0.45rem radius), 0.75rem at 600, tinted background with matching dark text: mint for good, red-soft for removed or failed, amber-soft for pending, blue-soft for accepted, sunken for superseded.
-- **Marker chip:** sunken box with muted text; on phones in the board it flattens to plain inline text.
-- **Award pill:** white pill with hairline border and a leading icon; lime wash when it is a category award the viewer holds.
-- **Callout chip:** sunken box (0.35rem) under each pinned number.
+- **Style:** full pill, 0.8125rem 500, 0.2rem 0.65rem padding; text on its own soft tint (good, bad, plain stone).
+- **Brand chip:** periwinkle fill with white text, reserved for "Next play" on the next marker card.
+- **Status tags:** the same pill at 0.75rem, mapping every review and season state onto good, bad, warn, brand or plain.
 
 ### Cards / Containers
-- **Panel:** white, 1px hairline, 1.5rem radius, 1.25rem padding (1.5rem from 56rem), no shadow.
-- **Inset:** sunken fill, 0.9rem radius, no border, for empty states, sub-forms and notes.
-- **Dark tile:** ink fill, white text, 1.5rem radius, for operations numbers and the settings data bar.
-- **Progress block:** a white 1.75rem card whose header is the marker's field (5.25rem minimum, line art cropped at the right), followed by a four-column definition list. When targeted by a link it takes an ink border and a 3px lime ring.
+- **Corner Style:** 24px for white cards, 20px for tiles.
+- **Background:** white cards (panels, list cards, chart card, season card, log form) with the soft shadow; pale stone tiles flat; one charcoal tile per group.
+- **Border:** none; rows inside a list card are separated by a hairline.
+- **Internal Padding:** 1.25rem for cards, 1rem for tiles, 0.9rem 1.25rem for list rows (min height 4.5rem).
+
+### Score tiles
+Two side-by-side tiles at least 8.5rem tall: a muted label top-left, a 2.125rem tabular value bottom-left and an arrow disc bottom-right. Current health is charcoal, improvement is stone. Tiles press to 0.98.
+
+### Marker cards
+A stone tile per marker with the name (1.0625rem 600), reading and signed change (green or red by the marker's own direction), a foot line with arrow disc and points, and the marker's illustration on the right in a 6rem column. The next marker to work on becomes the charcoal card and carries the brand "Next play" chip.
+
+### Award cards and badge tiles
+Award cards are stone rows with a 2.5rem periwinkle disc holding the award icon; an award you hold turns charcoal. Badge tiles sit two to a row on stone, each with the marker's illustration at 34px (or a verified tick in a white disc) and a 0.875rem 500 title.
 
 ### Inputs / Fields
-- **Style:** white, strong hairline border, 0.9rem radius, 2.9rem minimum height; labels sit above at 0.875rem 600.
-- **Hover / Focus:** border darkens to muted on hover; focus uses the global ink-and-lime ring. Caret, checkboxes and radios are green.
-- **Error / Disabled:** messages in red at 0.875rem under the form; disabled fields are sunken with muted text.
-- **Choice card:** a bordered 0.9rem row with a radio and a two-line label; selected is lime wash with an ink border.
+- **Style:** white, 1px hairline, 16px radius, 3.25rem tall, 1rem text, 0.7rem 1rem padding; labels stack above at 0.875rem 500.
+- **Hover:** border firms to line-strong.
+- **Focus:** border turns periwinkle with a 4px periwinkle-mist halo; no outline.
+- **Error / Disabled:** messages in bad at 0.875rem; disabled fields fill with stone and muted text.
+- **Choice cards:** stone 20px tiles with a native radio; the checked card turns white with a near-ink border.
+
+### Segmented control
+A stone pill track (0.3rem padding) of equal pill segments in muted 500 text; the current segment becomes a white pill with the soft shadow and ink text. The smaller range selector on charts uses the same pattern at 2.25rem.
 
 ### Navigation
-- **Top bar:** brand tile (2.75rem sunken square, 0.9rem radius, hairline mark) and the product name at 1.0625rem 600.
-- **Tabs, phone:** a floating ink bar (92% opacity, 14px blur, 1.6rem radius, float shadow) centred 0.9rem above the bottom edge, at most 24rem wide. Five destinations as icon over 0.6875rem label; inactive at 72% white. The current tab gets a 12% white tile and a lime dot in its corner. The middle tab, add a reading, is a lime tile with an ink plus and no visible label.
-- **Tabs, from 56rem:** the same bar, static in the top bar, icon beside 0.875rem label, add tab showing its label.
-- **Sort control (board):** a sunken pill track holding pill links; the current one is ink with white text.
+- **Tab bar:** a fixed white pill with a hairline edge and the float shadow, five 3.25rem tabs (Home, Standings, Log, Progress, You) shown as 22px stroke icons.
+- **Active tab:** grows into a charcoal pill and reveals its label (0.9375rem 500); the grow animates flex-grow and colour on the shared ease.
+- **Hover / press:** stone fill on hover; scale to 0.96 on press.
+- **Marker picker:** a horizontally scrolling row of white outline pills; the current marker is a charcoal pill.
 
-### Marker Field
-The home screen's unit. A full-card link, at least 13.5rem tall, 1rem padding, in the marker's own field. Top: marker name (1rem, 500) with a small verified or self-reported line, and a frosted arrow tile. Middle: the marker's line drawing at 4.5rem. Bottom: the reading as a 2rem light numeral with its unit small beside it, the baseline-to-current change, then a foot row above a 28% white hairline with the marker score and the points it contributes. Hover lifts 3px and adds the float shadow over 0.35s; press scales to 0.985.
+### Neighbours hero (signature)
+The viewer's avatar at 128px inside a frosted white ring, centred on a 15rem periwinkle glow with grain, its score in a frosted pill (backdrop blur 12px) overlapping the avatar's bottom edge; the friends above and below sit at 88px, 60% opacity, pushed half off either edge. Rank and a movement chip follow, then the score tiles. The glow drifts slowly (6s) unless reduced motion is set.
 
-### Pinned Figure
-A blurred head-and-shoulders silhouette drawn in SVG as four layers over one path: a warm dark-to-stone vertical tone, a rim light falling from the right along the profile and near shoulder, a lighter neck, and a dark crown. A light dithering grain inside the shape keeps the long tonal ramp from banding, and a mask fades the figure out at the bottom and sides. Two pins (lime glow, glass bead with a white edge, lime dot) sit on the shoulder and chest; a 1px ink leader at 34% runs from each to a callout: a light numeral above the line, a medium lowercase label and a sunken chip below it. The right callout holds the score at the largest size. Used on the home screen with live values and on the landing page with an "Illustrative example" caption. On load the pin dots settle from 2.6x scale over 1.4s; this is skipped under reduced motion.
-
-### Season Strip
-A 4.5rem sage field (a lighter sage than the VO₂ field: `#7d9c58` to `#56723a`, bloom `#c3dc9c`) nested in a pale brushed tray. Four tick dates run along the bottom, white dots mark each score update, a lime tab marks the left edge, and a lime "Now" tag sits at today's position, wiping in over 0.9s on load. Date labels belong on the lower, deeper edge of the strip.
-
-### Board Table
-A plain table inside a panel: a light 1.5rem rank numeral with movement beneath, avatar and name with marker chips, and right-aligned score columns in muted text, with the active sort column promoted to a 1.5rem light numeral in ink. The viewer's row is lime wash with 0.9rem rounded ends. Unranked rows are muted.
+### Glow
+A blurred (36px) radial-gradient circle placed behind faces, the podium, the progress header and the log grid, overlaid with a fine fractal-noise grain at 55% through a radial mask. Its colour is periwinkle, or the marker's own tone on a marker's progress page; the landing adds one pink companion glow.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** give each marker its own field and drawing from `src/ui/marker-style.ts` wherever it appears, and nothing else that livery.
-- **Do** keep lime as a fill for now, active and the primary action, with ink on top.
-- **Do** set large numbers at weight 300 with negative tracking and tabular figures.
-- **Do** build working screens from flat white panels, hairline row dividers and sunken insets on the dotted ground.
-- **Do** keep white type on the deeper body of a field and let the bloom sit top-right behind the frosted tile.
-- **Do** keep every tap target at least 2.75rem tall and design the phone layout first; move the tabs into the top bar at 56rem.
-- **Do** use the single easing `cubic-bezier(.16, 1, .3, 1)`, 0.2s for state changes and 0.35s for a field lifting.
+- **Do** keep participant screens in a single column of max 30rem with 1.25rem gutters and room at the bottom for the floating tab bar.
+- **Do** use charcoal for exactly one strong surface per group: the primary button, the active tab, the headline tile or the next-play card.
+- **Do** make every control a full pill and every card a 20 to 24px rounded rectangle.
+- **Do** put text on its own soft tint for status (good on good-soft, bad on bad-soft, warn-ink on warn-soft, brand-ink on brand-soft).
+- **Do** give each marker its tone from `src/ui/marker-art.tsx` for its illustration, chart line and progress glow.
+- **Do** use tabular numerals for every score, rank and reading.
+- **Do** use the blurred glow for depth behind faces and illustrations instead of extra shadows.
+- **Do** use a lead line above an h1 only when it carries real context (season, days left, end date, group).
 
 ### Don't:
-- **Don't** use a photograph for the hero or anywhere a figure is needed; the figure is drawn.
-- **Don't** use Neka's name, logo or photography; the reference is for the look only.
-- **Don't** set lime as text or as a thin line on a light surface.
-- **Don't** add a second accent colour or recolour a marker.
-- **Don't** put shadows on panels, tables, chips or buttons.
-- **Don't** use frosted tiles on the white ground.
-- **Don't** uppercase or letter-space labels.
-- **Don't** animate on load beyond the pins settling and the Now tag arriving; everything else only answers hover and press.
+- **Don't** bring back the retired gradient-field look: no lime, no olive, no full-bleed coloured marker fields, no Urbanist.
+- **Don't** fill cards or sections with periwinkle; it is for marks and glows.
+- **Don't** put shadows on stone tiles or stack more than one shadow level on a screen besides the tab bar.
+- **Don't** set labels in uppercase or with open letter-spacing.
+- **Don't** use a marker's tone for anything other than that marker.
+- **Don't** add label-only lead lines ("Privacy", "Account") above section headings on new surfaces; the heading carries the section.
+- **Don't** set small muted text on pale stone or small white text on periwinkle without checking contrast; both pairs fall below 4.5:1.
+
+## Known gaps
+
+- The PWA raster icons in `public/` (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`) still show the retired lime sunrise and have not been redrawn for this world; the brand mark in the app bar is the current mark.
+- Lead lines sit above some headings. They come from the owner's prototype. Those that carry real context (home, standings, progress, landing) follow the Lead role above; the label-only ones above section headings on the You screen ("This season", "Privacy", "Account", "Readings and files", "You run this group") and above Awards on standings ("Current holders" / "Final") are carried as-is and are not a pattern for new surfaces.
+- Contrast fixed after documentation (2026-11-23): muted is now #626268 (about 4.9:1 on pale stone) and the "Next play" chip uses brand ink #3552c4 behind white text.
+- Several glow colours are written as the literal periwinkle hex rather than the brand token.

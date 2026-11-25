@@ -195,16 +195,16 @@ test("authenticated participant surfaces remain readable and navigable", async (
 
   await assertAccessiblePage(page);
   await expect(page.getByRole("heading", { name: "Current season" })).toBeVisible();
-  await expect(page.getByText("Browser Season")).toBeVisible();
+  await expect(page.getByText("Browser Season").first()).toBeVisible();
   await expect(page.getByText("On the board", { exact: true })).toBeVisible();
 
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Hello, Browser Participant" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Players near you" })).toBeVisible();
   await expect(page.getByText("79.2", { exact: true }).first()).toBeVisible();
   await assertAccessiblePage(page);
 
   await page.goto("/leaderboard");
-  await expect(page.getByRole("heading", { name: "Season standings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Season standings/ })).toBeAttached();
   await expect(page.getByText("Browser Participant · You").first()).toBeVisible();
   await assertAccessiblePage(page);
 

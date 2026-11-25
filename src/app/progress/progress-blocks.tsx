@@ -1,19 +1,19 @@
+import { withUnit } from "@/domain/dashboard/home";
 import type { ProgressBlock } from "@/domain/dashboard/progress";
 import { displayScore } from "@/domain/leaderboard/projection";
 import type { MarkerKey } from "@/domain/policies/config";
 import { Icon } from "@/ui/icons";
-import { LineArt } from "@/ui/line-art";
-import { markerStyle } from "@/ui/marker-style";
+import { MarkerArt } from "@/ui/marker-art";
 import { markerLabels } from "@/domain/policies/markers";
 
 
 function signedPoints(points:string):string{const shown=displayScore(points);return shown.startsWith("-")?`−${shown.slice(1)}`:shown==="0.0"?shown:`+${shown}`;}
-function withUnit(reading:string|null,unit:string):string{return reading===null?"—":`${reading}${unit?` ${unit}`:""}`;}
+
 
 /** One block per marker: baseline, current, change and the health points it earned. Shared by the Progress page and peer profiles. */
 export function ProgressBlocks({blocks,verified=[]}:{blocks:ProgressBlock[];verified?:MarkerKey[]}){
   return <div className="progress-blocks">{blocks.map(block=><article className={`progress-block${block.counted?"":" is-not-counted"}`} id={block.marker} key={block.marker}>
-    <header className={markerStyle[block.marker].field}><h2>{markerLabels[block.marker]}</h2>{block.counted&&<span className={`verified-tag${verified.includes(block.marker)?" is-verified":""}`}>{verified.includes(block.marker)?<><Icon name="verified" size={16}/>Verified</>:"Self-reported"}</span>}<LineArt kind={markerStyle[block.marker].art}/></header>
+    <header><div><h2>{markerLabels[block.marker]}</h2>{block.counted&&<span className={`verified-tag${verified.includes(block.marker)?" is-verified":""}`}>{verified.includes(block.marker)?<><Icon name="verified" size={15}/>Verified</>:"Self-reported"}</span>}</div><MarkerArt name={block.marker} size={56}/></header>
     <dl>
       <div><dt>Baseline</dt><dd>{withUnit(block.baselineReading,block.unit)}</dd></div>
       <div><dt>Current</dt><dd>{withUnit(block.currentReading,block.unit)}</dd></div>

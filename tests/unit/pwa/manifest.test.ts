@@ -19,8 +19,8 @@ describe("web app manifest", () => {
   });
 
   it("uses the off-white page ground for its colours and does not lock orientation", () => {
-    expect(appManifest.theme_color).toBe("#f5f5f5");
-    expect(appManifest.background_color).toBe("#f5f5f5");
+    expect(appManifest.theme_color).toBe("#f6f6f3");
+    expect(appManifest.background_color).toBe("#f6f6f3");
     expect(appManifest.orientation).toBeUndefined();
   });
 

@@ -25,6 +25,12 @@ function rounded(value: Decimal, places: number): string {
   return value.toDecimalPlaces(places, Decimal.ROUND_HALF_UP).toString();
 }
 
+/** A reading with its unit: "%" attaches directly ("24.1%"), other units follow a space ("62 bpm"), and a blank unit adds nothing. */
+export function withUnit(reading: string | null, unit: string): string {
+  if (reading === null) return "—";
+  return unit === "%" ? `${reading}%` : unit ? `${reading} ${unit}` : reading;
+}
+
 export function formatReading(marker: MarkerKey, reading: string | null): string | null {
   if (reading === null) return null;
   return rounded(new Decimal(reading), decimalPlaces[marker]);
@@ -87,11 +93,27 @@ export function improveNext(input: { trace: unknown; healthShare: string }): Imp
   const missing = Array.isArray(trace.missingMarkers) ? trace.missingMarkers.filter((marker): marker is MarkerKey => typeof marker === "string") : [];
   if (missing.length) return { kind: "missing", marker: missing[0]! };
   let best: { marker: MarkerKey; points: Decimal } | null = null;
-  for (const [marker, value] of Object.entries(markers)) {
-    const entry = record(value);
-    if (typeof entry.weight !== "string" || typeof entry.currentScore !== "string") continue;
-    const points = new Decimal(entry.weight).times(new Decimal(100).minus(entry.currentScore)).div(100).times(input.healthShare).div(100);
-    if (!best || points.gt(best.points)) best = { marker: marker as MarkerKey, points };
+  for (const marker of Object.keys(markers)) {
+    const points = pointsLeft(markers, marker, input.healthShare);
+    if (points && (!best || points.gt(best.points))) best = { marker: marker as MarkerKey, points };
   }
-  return best && best.points.gte("0.05") ? { kind: "opportunity", marker: best.marker, points: canonical(best.points) } : null;
+  return best && best.points.gte(WORTH_SHOWING) ? { kind: "opportunity", marker: best.marker, points: canonical(best.points) } : null;
+}
+
+/** Below this many overall points, a marker counts as having full points. */
+const WORTH_SHOWING = "0.05";
+
+function pointsLeft(markers: Record<string, unknown>, marker: string, healthShare: string): Decimal | null {
+  const entry = record(markers[marker]);
+  if (typeof entry.weight !== "string" || typeof entry.currentScore !== "string") return null;
+  return new Decimal(entry.weight).times(new Decimal(100).minus(entry.currentScore)).div(100).times(healthShare).div(100);
+}
+
+/**
+ * Overall points a counted marker could still add if its current-health score reached 100, or null when the marker is
+ * not counted or already has (nearly) full points. Uses the same maths as `improveNext`.
+ */
+export function pointsAvailable(input: { trace: unknown; marker: MarkerKey; healthShare: string }): string | null {
+  const points = pointsLeft(record(record(input.trace).markers), input.marker, input.healthShare);
+  return points && points.gte(WORTH_SHOWING) ? canonical(points) : null;
 }

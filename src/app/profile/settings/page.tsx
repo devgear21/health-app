@@ -106,7 +106,7 @@ export default async function ProfileSettingsPage() {
     }).from(evidenceFiles).where(and(
       eq(evidenceFiles.participantId, profile.id), eq(evidenceFiles.state, "available"),
     )).orderBy(desc(evidenceFiles.createdAt)).limit(10),
-    db.select({ name: seasons.name, mode: seasons.mode, state: seasons.state, startsOn: seasons.startsOn, endsOn: seasons.endsOn, publicationId: publications.id, publishedAt: publications.publishedAt, eligibility: scoreSnapshots.eligibility })
+    db.select({ name: seasons.name, mode: seasons.mode, state: seasons.state, startsOn: seasons.startsOn, endsOn: seasons.endsOn, publicationId: publications.id, publishedAt: publications.publishedAt, eligibility: scoreSnapshots.eligibility, overallRank: scoreSnapshots.overallRank, overallScore: scoreSnapshots.overallScore, healthScore: scoreSnapshots.healthScore, improvementScore: scoreSnapshots.improvementScore })
       .from(seasons).leftJoin(publications, eq(publications.id, seasons.currentPublicationId)).leftJoin(scoreSnapshots, and(eq(scoreSnapshots.runId, publications.runId), eq(scoreSnapshots.participantId, profile.id)))
       .where(eq(seasons.groupId, profile.groupId)).orderBy(desc(seasons.createdAt)).limit(1),
     db.select({ id: deletionRequests.id, state: deletionRequests.state, outcome: deletionRequests.outcome, createdAt: deletionRequests.createdAt, resolvedAt: deletionRequests.resolvedAt })

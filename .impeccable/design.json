@@ -1,905 +1,665 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-16T03:43:13.653Z",
+  "generatedAt": "2026-11-23T10:34:31.820Z",
   "title": "Design System: Health Leaderboard",
   "extensions": {
     "colorMeta": {
       "ground": {
         "role": "neutral",
-        "displayName": "Dotted Ground",
-        "canonical": "#f5f5f5",
-        "oklch": "oklch(97.0% 0.000 90)",
+        "displayName": "Warm Paper",
+        "canonical": "#f6f6f3",
+        "oklch": "oklch(97.2% 0.004 106)",
         "tonalRamp": [
-          "oklch(15% 0.000 90)",
-          "oklch(27% 0.000 90)",
-          "oklch(39% 0.000 90)",
-          "oklch(51% 0.000 90)",
-          "oklch(63% 0.000 90)",
-          "oklch(75% 0.000 90)",
-          "oklch(86% 0.000 90)",
-          "oklch(95% 0.000 90)"
+          "oklch(15.0% 0.001 106)",
+          "oklch(27.0% 0.002 106)",
+          "oklch(39.0% 0.003 106)",
+          "oklch(51.0% 0.004 106)",
+          "oklch(63.0% 0.004 106)",
+          "oklch(75.0% 0.002 106)",
+          "oklch(86.0% 0.001 106)",
+          "oklch(95.0% 0.001 106)"
         ]
       },
       "surface": {
         "role": "neutral",
-        "displayName": "Surface",
+        "displayName": "White Card",
         "canonical": "#ffffff",
         "oklch": "oklch(100.0% 0.000 90)",
         "tonalRamp": [
-          "oklch(15% 0.000 90)",
-          "oklch(27% 0.000 90)",
-          "oklch(39% 0.000 90)",
-          "oklch(51% 0.000 90)",
-          "oklch(63% 0.000 90)",
-          "oklch(75% 0.000 90)",
-          "oklch(86% 0.000 90)",
-          "oklch(95% 0.000 90)"
+          "oklch(15.0% 0.000 90)",
+          "oklch(27.0% 0.000 90)",
+          "oklch(39.0% 0.000 90)",
+          "oklch(51.0% 0.000 90)",
+          "oklch(63.0% 0.000 90)",
+          "oklch(75.0% 0.000 90)",
+          "oklch(86.0% 0.000 90)",
+          "oklch(95.0% 0.000 90)"
         ]
       },
       "sunken": {
         "role": "neutral",
-        "displayName": "Sunken",
-        "canonical": "#ededeb",
-        "oklch": "oklch(94.6% 0.003 106)",
+        "displayName": "Pale Stone",
+        "canonical": "#ecece8",
+        "oklch": "oklch(94.2% 0.005 107)",
         "tonalRamp": [
-          "oklch(15% 0.001 106)",
-          "oklch(27% 0.002 106)",
-          "oklch(39% 0.003 106)",
-          "oklch(51% 0.003 106)",
-          "oklch(63% 0.002 106)",
-          "oklch(75% 0.002 106)",
-          "oklch(86% 0.001 106)",
-          "oklch(95% 0.001 106)"
+          "oklch(15.0% 0.001 107)",
+          "oklch(27.0% 0.002 107)",
+          "oklch(39.0% 0.004 107)",
+          "oklch(51.0% 0.005 107)",
+          "oklch(63.0% 0.005 107)",
+          "oklch(75.0% 0.003 107)",
+          "oklch(86.0% 0.002 107)",
+          "oklch(95.0% 0.001 107)"
         ]
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Olive Ink",
-        "canonical": "#1f2016",
-        "oklch": "oklch(23.9% 0.018 112)",
+        "displayName": "Ink",
+        "canonical": "#1d1d1f",
+        "oklch": "oklch(23.2% 0.004 286)",
         "tonalRamp": [
-          "oklch(15% 0.010 112)",
-          "oklch(27% 0.015 112)",
-          "oklch(39% 0.018 112)",
-          "oklch(51% 0.018 112)",
-          "oklch(63% 0.016 112)",
-          "oklch(75% 0.013 112)",
-          "oklch(86% 0.008 112)",
-          "oklch(95% 0.005 112)"
+          "oklch(15.0% 0.001 286)",
+          "oklch(27.0% 0.002 286)",
+          "oklch(39.0% 0.003 286)",
+          "oklch(51.0% 0.004 286)",
+          "oklch(63.0% 0.004 286)",
+          "oklch(75.0% 0.002 286)",
+          "oklch(86.0% 0.001 286)",
+          "oklch(95.0% 0.001 286)"
+        ]
+      },
+      "charcoal": {
+        "role": "neutral",
+        "displayName": "Charcoal",
+        "canonical": "#2a2a2c",
+        "oklch": "oklch(28.6% 0.004 286)",
+        "tonalRamp": [
+          "oklch(15.0% 0.001 286)",
+          "oklch(27.0% 0.002 286)",
+          "oklch(39.0% 0.003 286)",
+          "oklch(51.0% 0.004 286)",
+          "oklch(63.0% 0.003 286)",
+          "oklch(75.0% 0.002 286)",
+          "oklch(86.0% 0.001 286)",
+          "oklch(95.0% 0.001 286)"
         ]
       },
       "muted": {
         "role": "neutral",
-        "displayName": "Muted Olive",
-        "canonical": "#5f614d",
-        "oklch": "oklch(48.5% 0.031 112)",
+        "displayName": "Slate Grey",
+        "canonical": "#626268",
+        "oklch": "oklch(54.0% 0.009 286)",
         "tonalRamp": [
-          "oklch(15% 0.017 112)",
-          "oklch(27% 0.025 112)",
-          "oklch(39% 0.031 112)",
-          "oklch(51% 0.031 112)",
-          "oklch(63% 0.028 112)",
-          "oklch(75% 0.022 112)",
-          "oklch(86% 0.014 112)",
-          "oklch(95% 0.008 112)"
+          "oklch(15.0% 0.001 286)",
+          "oklch(27.0% 0.004 286)",
+          "oklch(39.0% 0.007 286)",
+          "oklch(51.0% 0.009 286)",
+          "oklch(63.0% 0.009 286)",
+          "oklch(75.0% 0.006 286)",
+          "oklch(86.0% 0.003 286)",
+          "oklch(95.0% 0.001 286)"
         ]
       },
       "line": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "#dfe0d5",
-        "oklch": "oklch(90.3% 0.015 111)",
+        "canonical": "#e3e3de",
+        "oklch": "oklch(91.4% 0.007 107)",
         "tonalRamp": [
-          "oklch(15% 0.008 111)",
-          "oklch(27% 0.012 111)",
-          "oklch(39% 0.015 111)",
-          "oklch(51% 0.015 111)",
-          "oklch(63% 0.013 111)",
-          "oklch(75% 0.010 111)",
-          "oklch(86% 0.007 111)",
-          "oklch(95% 0.004 111)"
+          "oklch(15.0% 0.001 107)",
+          "oklch(27.0% 0.003 107)",
+          "oklch(39.0% 0.005 107)",
+          "oklch(51.0% 0.007 107)",
+          "oklch(63.0% 0.006 107)",
+          "oklch(75.0% 0.004 107)",
+          "oklch(86.0% 0.002 107)",
+          "oklch(95.0% 0.001 107)"
         ]
       },
       "line-strong": {
         "role": "neutral",
-        "displayName": "Strong Hairline",
-        "canonical": "#c4c6b6",
-        "oklch": "oklch(82.1% 0.022 113)",
+        "displayName": "Firm Hairline",
+        "canonical": "#cfcfc8",
+        "oklch": "oklch(85.3% 0.010 107)",
         "tonalRamp": [
-          "oklch(15% 0.012 113)",
-          "oklch(27% 0.018 113)",
-          "oklch(39% 0.022 113)",
-          "oklch(51% 0.022 113)",
-          "oklch(63% 0.020 113)",
-          "oklch(75% 0.015 113)",
-          "oklch(86% 0.010 113)",
-          "oklch(95% 0.006 113)"
+          "oklch(15.0% 0.001 107)",
+          "oklch(27.0% 0.004 107)",
+          "oklch(39.0% 0.007 107)",
+          "oklch(51.0% 0.010 107)",
+          "oklch(63.0% 0.009 107)",
+          "oklch(75.0% 0.006 107)",
+          "oklch(86.0% 0.003 107)",
+          "oklch(95.0% 0.001 107)"
         ]
       },
-      "lime": {
+      "brand": {
         "role": "primary",
-        "displayName": "Signal Lime",
-        "canonical": "#d8f20a",
-        "oklch": "oklch(91.0% 0.209 117)",
+        "displayName": "Periwinkle",
+        "canonical": "#5b7cf0",
+        "oklch": "oklch(62.1% 0.178 269)",
         "tonalRamp": [
-          "oklch(15% 0.115 117)",
-          "oklch(27% 0.168 117)",
-          "oklch(39% 0.209 117)",
-          "oklch(51% 0.209 117)",
-          "oklch(63% 0.189 117)",
-          "oklch(75% 0.147 117)",
-          "oklch(86% 0.094 117)",
-          "oklch(95% 0.052 117)"
+          "oklch(15.0% 0.027 269)",
+          "oklch(27.0% 0.075 269)",
+          "oklch(39.0% 0.129 269)",
+          "oklch(51.0% 0.178 269)",
+          "oklch(63.0% 0.164 269)",
+          "oklch(75.0% 0.111 269)",
+          "oklch(86.0% 0.062 269)",
+          "oklch(95.0% 0.027 269)"
         ]
       },
-      "lime-bright": {
+      "brand-ink": {
         "role": "primary",
-        "displayName": "Bright Lime",
-        "canonical": "#e6fb3a",
-        "oklch": "oklch(94.2% 0.200 116)",
+        "displayName": "Deep Periwinkle",
+        "canonical": "#3552c4",
+        "oklch": "oklch(48.7% 0.181 268)",
         "tonalRamp": [
-          "oklch(15% 0.110 116)",
-          "oklch(27% 0.160 116)",
-          "oklch(39% 0.200 116)",
-          "oklch(51% 0.200 116)",
-          "oklch(63% 0.180 116)",
-          "oklch(75% 0.140 116)",
-          "oklch(86% 0.090 116)",
-          "oklch(95% 0.050 116)"
+          "oklch(15.0% 0.027 268)",
+          "oklch(27.0% 0.077 268)",
+          "oklch(39.0% 0.131 268)",
+          "oklch(51.0% 0.181 268)",
+          "oklch(63.0% 0.167 268)",
+          "oklch(75.0% 0.113 268)",
+          "oklch(86.0% 0.063 268)",
+          "oklch(95.0% 0.027 268)"
         ]
       },
-      "lime-soft": {
+      "brand-soft": {
         "role": "primary",
-        "displayName": "Lime Wash",
-        "canonical": "#f1f8c4",
-        "oklch": "oklch(96.1% 0.068 114)",
+        "displayName": "Periwinkle Mist",
+        "canonical": "#e7ecfd",
+        "oklch": "oklch(94.4% 0.024 273)",
         "tonalRamp": [
-          "oklch(15% 0.037 114)",
-          "oklch(27% 0.054 114)",
-          "oklch(39% 0.068 114)",
-          "oklch(51% 0.068 114)",
-          "oklch(63% 0.061 114)",
-          "oklch(75% 0.047 114)",
-          "oklch(86% 0.030 114)",
-          "oklch(95% 0.017 114)"
+          "oklch(15.0% 0.004 273)",
+          "oklch(27.0% 0.010 273)",
+          "oklch(39.0% 0.017 273)",
+          "oklch(51.0% 0.024 273)",
+          "oklch(63.0% 0.022 273)",
+          "oklch(75.0% 0.015 273)",
+          "oklch(86.0% 0.008 273)",
+          "oklch(95.0% 0.004 273)"
         ]
       },
-      "green": {
+      "good": {
+        "role": "tertiary",
+        "displayName": "Good Green",
+        "canonical": "#1f8a57",
+        "oklch": "oklch(56.2% 0.123 157)",
+        "tonalRamp": [
+          "oklch(15.0% 0.018 157)",
+          "oklch(27.0% 0.052 157)",
+          "oklch(39.0% 0.089 157)",
+          "oklch(51.0% 0.123 157)",
+          "oklch(63.0% 0.114 157)",
+          "oklch(75.0% 0.077 157)",
+          "oklch(86.0% 0.043 157)",
+          "oklch(95.0% 0.018 157)"
+        ]
+      },
+      "good-soft": {
+        "role": "tertiary",
+        "displayName": "Good Tint",
+        "canonical": "#e1f2e8",
+        "oklch": "oklch(94.6% 0.022 160)",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 160)",
+          "oklch(27.0% 0.009 160)",
+          "oklch(39.0% 0.016 160)",
+          "oklch(51.0% 0.022 160)",
+          "oklch(63.0% 0.021 160)",
+          "oklch(75.0% 0.014 160)",
+          "oklch(86.0% 0.008 160)",
+          "oklch(95.0% 0.003 160)"
+        ]
+      },
+      "bad": {
+        "role": "tertiary",
+        "displayName": "Bad Red",
+        "canonical": "#c43d3d",
+        "oklch": "oklch(55.7% 0.172 25)",
+        "tonalRamp": [
+          "oklch(15.0% 0.026 25)",
+          "oklch(27.0% 0.073 25)",
+          "oklch(39.0% 0.125 25)",
+          "oklch(51.0% 0.172 25)",
+          "oklch(63.0% 0.159 25)",
+          "oklch(75.0% 0.107 25)",
+          "oklch(86.0% 0.060 25)",
+          "oklch(95.0% 0.026 25)"
+        ]
+      },
+      "bad-soft": {
+        "role": "tertiary",
+        "displayName": "Bad Tint",
+        "canonical": "#f9e3e1",
+        "oklch": "oklch(93.3% 0.024 24)",
+        "tonalRamp": [
+          "oklch(15.0% 0.004 24)",
+          "oklch(27.0% 0.010 24)",
+          "oklch(39.0% 0.018 24)",
+          "oklch(51.0% 0.024 24)",
+          "oklch(63.0% 0.023 24)",
+          "oklch(75.0% 0.015 24)",
+          "oklch(86.0% 0.009 24)",
+          "oklch(95.0% 0.004 24)"
+        ]
+      },
+      "warn-ink": {
+        "role": "tertiary",
+        "displayName": "Warn Amber",
+        "canonical": "#8a5a12",
+        "oklch": "oklch(50.9% 0.103 71)",
+        "tonalRamp": [
+          "oklch(15.0% 0.015 71)",
+          "oklch(27.0% 0.044 71)",
+          "oklch(39.0% 0.074 71)",
+          "oklch(51.0% 0.103 71)",
+          "oklch(63.0% 0.095 71)",
+          "oklch(75.0% 0.064 71)",
+          "oklch(86.0% 0.036 71)",
+          "oklch(95.0% 0.015 71)"
+        ]
+      },
+      "warn-soft": {
+        "role": "tertiary",
+        "displayName": "Warn Tint",
+        "canonical": "#fbefd6",
+        "oklch": "oklch(95.5% 0.035 85)",
+        "tonalRamp": [
+          "oklch(15.0% 0.005 85)",
+          "oklch(27.0% 0.015 85)",
+          "oklch(39.0% 0.026 85)",
+          "oklch(51.0% 0.035 85)",
+          "oklch(63.0% 0.033 85)",
+          "oklch(75.0% 0.022 85)",
+          "oklch(86.0% 0.012 85)",
+          "oklch(95.0% 0.005 85)"
+        ]
+      },
+      "marker-sun": {
         "role": "secondary",
-        "displayName": "Field Green",
-        "canonical": "#4a6630",
-        "oklch": "oklch(47.4% 0.087 132)",
+        "displayName": "Sun (VO2 max)",
+        "canonical": "#f5a23d",
+        "oklch": "oklch(77.8% 0.149 67)",
         "tonalRamp": [
-          "oklch(15% 0.048 132)",
-          "oklch(27% 0.069 132)",
-          "oklch(39% 0.087 132)",
-          "oklch(51% 0.087 132)",
-          "oklch(63% 0.078 132)",
-          "oklch(75% 0.061 132)",
-          "oklch(86% 0.039 132)",
-          "oklch(95% 0.022 132)"
-        ]
+          "oklch(15.0% 0.022 67)",
+          "oklch(27.0% 0.063 67)",
+          "oklch(39.0% 0.108 67)",
+          "oklch(51.0% 0.149 67)",
+          "oklch(63.0% 0.137 67)",
+          "oklch(75.0% 0.093 67)",
+          "oklch(86.0% 0.052 67)",
+          "oklch(95.0% 0.022 67)"
+        ],
+        "toneSet": {
+          "tint": "#ffe9bd",
+          "a": "#f5a23d",
+          "b": "#ff7a59",
+          "ink": "#c2731b"
+        }
       },
-      "mint": {
+      "marker-lilac": {
         "role": "secondary",
-        "displayName": "Mint",
-        "canonical": "#e4edd6",
-        "oklch": "oklch(93.3% 0.032 124)",
+        "displayName": "Lilac (waist-to-height)",
+        "canonical": "#9a6bf0",
+        "oklch": "oklch(63.8% 0.193 297)",
         "tonalRamp": [
-          "oklch(15% 0.018 124)",
-          "oklch(27% 0.026 124)",
-          "oklch(39% 0.032 124)",
-          "oklch(51% 0.032 124)",
-          "oklch(63% 0.029 124)",
-          "oklch(75% 0.022 124)",
-          "oklch(86% 0.014 124)",
-          "oklch(95% 0.008 124)"
-        ]
+          "oklch(15.0% 0.029 297)",
+          "oklch(27.0% 0.082 297)",
+          "oklch(39.0% 0.140 297)",
+          "oklch(51.0% 0.193 297)",
+          "oklch(63.0% 0.178 297)",
+          "oklch(75.0% 0.120 297)",
+          "oklch(86.0% 0.067 297)",
+          "oklch(95.0% 0.029 297)"
+        ],
+        "toneSet": {
+          "tint": "#e9deff",
+          "a": "#9a6bf0",
+          "b": "#ff7dbe",
+          "ink": "#7246c9"
+        }
       },
-      "red": {
-        "role": "neutral",
-        "displayName": "Status Red",
-        "canonical": "#9c3524",
-        "oklch": "oklch(47.6% 0.141 32)",
+      "marker-aqua": {
+        "role": "secondary",
+        "displayName": "Aqua (HbA1c)",
+        "canonical": "#22afc0",
+        "oklch": "oklch(69.2% 0.113 208)",
         "tonalRamp": [
-          "oklch(15% 0.077 32)",
-          "oklch(27% 0.113 32)",
-          "oklch(39% 0.141 32)",
-          "oklch(51% 0.141 32)",
-          "oklch(63% 0.127 32)",
-          "oklch(75% 0.098 32)",
-          "oklch(86% 0.063 32)",
-          "oklch(95% 0.035 32)"
-        ]
+          "oklch(15.0% 0.017 208)",
+          "oklch(27.0% 0.048 208)",
+          "oklch(39.0% 0.082 208)",
+          "oklch(51.0% 0.113 208)",
+          "oklch(63.0% 0.104 208)",
+          "oklch(75.0% 0.070 208)",
+          "oklch(86.0% 0.039 208)",
+          "oklch(95.0% 0.017 208)"
+        ],
+        "toneSet": {
+          "tint": "#cff2f5",
+          "a": "#22afc0",
+          "b": "#6c8df5",
+          "ink": "#13808d"
+        }
       },
-      "red-soft": {
-        "role": "neutral",
-        "displayName": "Status Red Wash",
-        "canonical": "#f6e3dd",
-        "oklch": "oklch(92.9% 0.022 38)",
+      "marker-coral": {
+        "role": "secondary",
+        "displayName": "Coral (resting heart rate)",
+        "canonical": "#f2766b",
+        "oklch": "oklch(70.8% 0.155 27)",
         "tonalRamp": [
-          "oklch(15% 0.012 38)",
-          "oklch(27% 0.018 38)",
-          "oklch(39% 0.022 38)",
-          "oklch(51% 0.022 38)",
-          "oklch(63% 0.020 38)",
-          "oklch(75% 0.016 38)",
-          "oklch(86% 0.010 38)",
-          "oklch(95% 0.006 38)"
-        ]
+          "oklch(15.0% 0.023 27)",
+          "oklch(27.0% 0.066 27)",
+          "oklch(39.0% 0.112 27)",
+          "oklch(51.0% 0.155 27)",
+          "oklch(63.0% 0.143 27)",
+          "oklch(75.0% 0.097 27)",
+          "oklch(86.0% 0.054 27)",
+          "oklch(95.0% 0.023 27)"
+        ],
+        "toneSet": {
+          "tint": "#ffdad3",
+          "a": "#f2766b",
+          "b": "#ff6fb0",
+          "ink": "#c9463c"
+        }
       },
-      "amber-ink": {
-        "role": "neutral",
-        "displayName": "Status Amber Ink",
-        "canonical": "#6f4d0c",
-        "oklch": "oklch(44.6% 0.088 77)",
+      "marker-mint": {
+        "role": "secondary",
+        "displayName": "Mint (body fat)",
+        "canonical": "#2fb37a",
+        "oklch": "oklch(68.3% 0.141 160)",
         "tonalRamp": [
-          "oklch(15% 0.048 77)",
-          "oklch(27% 0.070 77)",
-          "oklch(39% 0.088 77)",
-          "oklch(51% 0.088 77)",
-          "oklch(63% 0.079 77)",
-          "oklch(75% 0.062 77)",
-          "oklch(86% 0.040 77)",
-          "oklch(95% 0.022 77)"
-        ]
+          "oklch(15.0% 0.021 160)",
+          "oklch(27.0% 0.060 160)",
+          "oklch(39.0% 0.102 160)",
+          "oklch(51.0% 0.141 160)",
+          "oklch(63.0% 0.130 160)",
+          "oklch(75.0% 0.088 160)",
+          "oklch(86.0% 0.049 160)",
+          "oklch(95.0% 0.021 160)"
+        ],
+        "toneSet": {
+          "tint": "#cff1df",
+          "a": "#2fb37a",
+          "b": "#47cfe0",
+          "ink": "#1d8a5b"
+        }
       },
-      "amber-soft": {
-        "role": "neutral",
-        "displayName": "Status Amber Wash",
-        "canonical": "#f8ecc8",
-        "oklch": "oklch(94.3% 0.049 92)",
+      "marker-blue": {
+        "role": "secondary",
+        "displayName": "Blue (sleep, body weight)",
+        "canonical": "#5b7cf0",
+        "oklch": "oklch(62.1% 0.178 269)",
         "tonalRamp": [
-          "oklch(15% 0.027 92)",
-          "oklch(27% 0.039 92)",
-          "oklch(39% 0.049 92)",
-          "oklch(51% 0.049 92)",
-          "oklch(63% 0.044 92)",
-          "oklch(75% 0.034 92)",
-          "oklch(86% 0.022 92)",
-          "oklch(95% 0.012 92)"
-        ]
-      },
-      "blue-ink": {
-        "role": "neutral",
-        "displayName": "Status Blue Ink",
-        "canonical": "#3a4a66",
-        "oklch": "oklch(40.8% 0.052 261)",
-        "tonalRamp": [
-          "oklch(15% 0.028 261)",
-          "oklch(27% 0.041 261)",
-          "oklch(39% 0.052 261)",
-          "oklch(51% 0.052 261)",
-          "oklch(63% 0.046 261)",
-          "oklch(75% 0.036 261)",
-          "oklch(86% 0.023 261)",
-          "oklch(95% 0.013 261)"
-        ]
-      },
-      "blue-soft": {
-        "role": "neutral",
-        "displayName": "Status Blue Wash",
-        "canonical": "#e4e8f0",
-        "oklch": "oklch(93.0% 0.012 265)",
-        "tonalRamp": [
-          "oklch(15% 0.006 265)",
-          "oklch(27% 0.009 265)",
-          "oklch(39% 0.012 265)",
-          "oklch(51% 0.012 265)",
-          "oklch(63% 0.010 265)",
-          "oklch(75% 0.008 265)",
-          "oklch(86% 0.005 265)",
-          "oklch(95% 0.003 265)"
-        ]
-      },
-      "field-sage-a": {
-        "role": "tertiary",
-        "displayName": "Sage field, top stop",
-        "canonical": "#62803e",
-        "oklch": "oklch(56.1% 0.099 129)",
-        "tonalRamp": [
-          "oklch(15% 0.055 129)",
-          "oklch(27% 0.079 129)",
-          "oklch(39% 0.099 129)",
-          "oklch(51% 0.099 129)",
-          "oklch(63% 0.089 129)",
-          "oklch(75% 0.070 129)",
-          "oklch(86% 0.045 129)",
-          "oklch(95% 0.025 129)"
-        ]
-      },
-      "field-sage-b": {
-        "role": "tertiary",
-        "displayName": "Sage field, deep stop",
-        "canonical": "#4a6630",
-        "oklch": "oklch(47.4% 0.087 132)",
-        "tonalRamp": [
-          "oklch(15% 0.048 132)",
-          "oklch(27% 0.069 132)",
-          "oklch(39% 0.087 132)",
-          "oklch(51% 0.087 132)",
-          "oklch(63% 0.078 132)",
-          "oklch(75% 0.061 132)",
-          "oklch(86% 0.039 132)",
-          "oklch(95% 0.022 132)"
-        ]
-      },
-      "field-sage-bloom": {
-        "role": "tertiary",
-        "displayName": "Sage field, bloom",
-        "canonical": "#b9d491",
-        "oklch": "oklch(83.4% 0.094 126)",
-        "tonalRamp": [
-          "oklch(15% 0.052 126)",
-          "oklch(27% 0.075 126)",
-          "oklch(39% 0.094 126)",
-          "oklch(51% 0.094 126)",
-          "oklch(63% 0.084 126)",
-          "oklch(75% 0.066 126)",
-          "oklch(86% 0.042 126)",
-          "oklch(95% 0.023 126)"
-        ]
-      },
-      "field-amber-a": {
-        "role": "tertiary",
-        "displayName": "Amber field, top stop",
-        "canonical": "#a06a2b",
-        "oklch": "oklch(57.0% 0.104 67)",
-        "tonalRamp": [
-          "oklch(15% 0.057 67)",
-          "oklch(27% 0.083 67)",
-          "oklch(39% 0.104 67)",
-          "oklch(51% 0.104 67)",
-          "oklch(63% 0.094 67)",
-          "oklch(75% 0.073 67)",
-          "oklch(86% 0.047 67)",
-          "oklch(95% 0.026 67)"
-        ]
-      },
-      "field-amber-b": {
-        "role": "tertiary",
-        "displayName": "Amber field, deep stop",
-        "canonical": "#7c5a30",
-        "oklch": "oklch(49.4% 0.073 71)",
-        "tonalRamp": [
-          "oklch(15% 0.040 71)",
-          "oklch(27% 0.059 71)",
-          "oklch(39% 0.073 71)",
-          "oklch(51% 0.073 71)",
-          "oklch(63% 0.066 71)",
-          "oklch(75% 0.051 71)",
-          "oklch(86% 0.033 71)",
-          "oklch(95% 0.018 71)"
-        ]
-      },
-      "field-amber-bloom": {
-        "role": "tertiary",
-        "displayName": "Amber field, bloom",
-        "canonical": "#edc26a",
-        "oklch": "oklch(83.4% 0.117 84)",
-        "tonalRamp": [
-          "oklch(15% 0.065 84)",
-          "oklch(27% 0.094 84)",
-          "oklch(39% 0.117 84)",
-          "oklch(51% 0.117 84)",
-          "oklch(63% 0.106 84)",
-          "oklch(75% 0.082 84)",
-          "oklch(86% 0.053 84)",
-          "oklch(95% 0.029 84)"
-        ]
-      },
-      "field-clay-a": {
-        "role": "tertiary",
-        "displayName": "Clay to Slate field, top stop",
-        "canonical": "#a65f48",
-        "oklch": "oklch(56.1% 0.099 39)",
-        "tonalRamp": [
-          "oklch(15% 0.055 39)",
-          "oklch(27% 0.079 39)",
-          "oklch(39% 0.099 39)",
-          "oklch(51% 0.099 39)",
-          "oklch(63% 0.089 39)",
-          "oklch(75% 0.069 39)",
-          "oklch(86% 0.045 39)",
-          "oklch(95% 0.025 39)"
-        ]
-      },
-      "field-clay-b": {
-        "role": "tertiary",
-        "displayName": "Clay to Slate field, deep stop",
-        "canonical": "#5c686e",
-        "oklch": "oklch(50.9% 0.018 229)",
-        "tonalRamp": [
-          "oklch(15% 0.010 229)",
-          "oklch(27% 0.014 229)",
-          "oklch(39% 0.018 229)",
-          "oklch(51% 0.018 229)",
-          "oklch(63% 0.016 229)",
-          "oklch(75% 0.012 229)",
-          "oklch(86% 0.008 229)",
-          "oklch(95% 0.004 229)"
-        ]
-      },
-      "field-clay-bloom": {
-        "role": "tertiary",
-        "displayName": "Clay to Slate field, bloom",
-        "canonical": "#f3ab8c",
-        "oklch": "oklch(80.3% 0.095 44)",
-        "tonalRamp": [
-          "oklch(15% 0.052 44)",
-          "oklch(27% 0.076 44)",
-          "oklch(39% 0.095 44)",
-          "oklch(51% 0.095 44)",
-          "oklch(63% 0.086 44)",
-          "oklch(75% 0.067 44)",
-          "oklch(86% 0.043 44)",
-          "oklch(95% 0.024 44)"
-        ]
-      },
-      "field-olive-a": {
-        "role": "tertiary",
-        "displayName": "Olive field, top stop",
-        "canonical": "#77713f",
-        "oklch": "oklch(54.2% 0.070 102)",
-        "tonalRamp": [
-          "oklch(15% 0.039 102)",
-          "oklch(27% 0.056 102)",
-          "oklch(39% 0.070 102)",
-          "oklch(51% 0.070 102)",
-          "oklch(63% 0.063 102)",
-          "oklch(75% 0.049 102)",
-          "oklch(86% 0.032 102)",
-          "oklch(95% 0.018 102)"
-        ]
-      },
-      "field-olive-b": {
-        "role": "tertiary",
-        "displayName": "Olive field, deep stop",
-        "canonical": "#57602a",
-        "oklch": "oklch(46.8% 0.078 117)",
-        "tonalRamp": [
-          "oklch(15% 0.043 117)",
-          "oklch(27% 0.062 117)",
-          "oklch(39% 0.078 117)",
-          "oklch(51% 0.078 117)",
-          "oklch(63% 0.070 117)",
-          "oklch(75% 0.054 117)",
-          "oklch(86% 0.035 117)",
-          "oklch(95% 0.019 117)"
-        ]
-      },
-      "field-olive-bloom": {
-        "role": "tertiary",
-        "displayName": "Olive field, bloom",
-        "canonical": "#cfc98f",
-        "oklch": "oklch(82.7% 0.076 103)",
-        "tonalRamp": [
-          "oklch(15% 0.042 103)",
-          "oklch(27% 0.061 103)",
-          "oklch(39% 0.076 103)",
-          "oklch(51% 0.076 103)",
-          "oklch(63% 0.069 103)",
-          "oklch(75% 0.053 103)",
-          "oklch(86% 0.034 103)",
-          "oklch(95% 0.019 103)"
-        ]
-      },
-      "field-taupe-a": {
-        "role": "tertiary",
-        "displayName": "Taupe field, top stop",
-        "canonical": "#7a6d5f",
-        "oklch": "oklch(54.3% 0.027 69)",
-        "tonalRamp": [
-          "oklch(15% 0.015 69)",
-          "oklch(27% 0.021 69)",
-          "oklch(39% 0.027 69)",
-          "oklch(51% 0.027 69)",
-          "oklch(63% 0.024 69)",
-          "oklch(75% 0.019 69)",
-          "oklch(86% 0.012 69)",
-          "oklch(95% 0.007 69)"
-        ]
-      },
-      "field-taupe-b": {
-        "role": "tertiary",
-        "displayName": "Taupe field, deep stop",
-        "canonical": "#5d554b",
-        "oklch": "oklch(45.4% 0.019 73)",
-        "tonalRamp": [
-          "oklch(15% 0.010 73)",
-          "oklch(27% 0.015 73)",
-          "oklch(39% 0.019 73)",
-          "oklch(51% 0.019 73)",
-          "oklch(63% 0.017 73)",
-          "oklch(75% 0.013 73)",
-          "oklch(86% 0.009 73)",
-          "oklch(95% 0.005 73)"
-        ]
-      },
-      "field-taupe-bloom": {
-        "role": "tertiary",
-        "displayName": "Taupe field, bloom",
-        "canonical": "#d6c9b8",
-        "oklch": "oklch(84.2% 0.027 75)",
-        "tonalRamp": [
-          "oklch(15% 0.015 75)",
-          "oklch(27% 0.022 75)",
-          "oklch(39% 0.027 75)",
-          "oklch(51% 0.027 75)",
-          "oklch(63% 0.025 75)",
-          "oklch(75% 0.019 75)",
-          "oklch(86% 0.012 75)",
-          "oklch(95% 0.007 75)"
-        ]
-      },
-      "field-dusk-a": {
-        "role": "tertiary",
-        "displayName": "Dusk field, top stop",
-        "canonical": "#5c6a78",
-        "oklch": "oklch(51.8% 0.028 248)",
-        "tonalRamp": [
-          "oklch(15% 0.015 248)",
-          "oklch(27% 0.022 248)",
-          "oklch(39% 0.028 248)",
-          "oklch(51% 0.028 248)",
-          "oklch(63% 0.025 248)",
-          "oklch(75% 0.020 248)",
-          "oklch(86% 0.013 248)",
-          "oklch(95% 0.007 248)"
-        ]
-      },
-      "field-dusk-b": {
-        "role": "tertiary",
-        "displayName": "Dusk field, deep stop",
-        "canonical": "#454f5c",
-        "oklch": "oklch(42.4% 0.025 255)",
-        "tonalRamp": [
-          "oklch(15% 0.014 255)",
-          "oklch(27% 0.020 255)",
-          "oklch(39% 0.025 255)",
-          "oklch(51% 0.025 255)",
-          "oklch(63% 0.023 255)",
-          "oklch(75% 0.018 255)",
-          "oklch(86% 0.011 255)",
-          "oklch(95% 0.006 255)"
-        ]
-      },
-      "field-dusk-bloom": {
-        "role": "tertiary",
-        "displayName": "Dusk field, bloom",
-        "canonical": "#b4c1cf",
-        "oklch": "oklch(80.5% 0.024 250)",
-        "tonalRamp": [
-          "oklch(15% 0.013 250)",
-          "oklch(27% 0.020 250)",
-          "oklch(39% 0.024 250)",
-          "oklch(51% 0.024 250)",
-          "oklch(63% 0.022 250)",
-          "oklch(75% 0.017 250)",
-          "oklch(86% 0.011 250)",
-          "oklch(95% 0.006 250)"
-        ]
-      },
-      "field-ink-a": {
-        "role": "tertiary",
-        "displayName": "Ink Field field, top stop",
-        "canonical": "#2a2b1f",
-        "oklch": "oklch(28.4% 0.021 112)",
-        "tonalRamp": [
-          "oklch(15% 0.012 112)",
-          "oklch(27% 0.017 112)",
-          "oklch(39% 0.021 112)",
-          "oklch(51% 0.021 112)",
-          "oklch(63% 0.019 112)",
-          "oklch(75% 0.015 112)",
-          "oklch(86% 0.009 112)",
-          "oklch(95% 0.005 112)"
-        ]
-      },
-      "field-ink-b": {
-        "role": "tertiary",
-        "displayName": "Ink Field field, deep stop",
-        "canonical": "#1f2016",
-        "oklch": "oklch(23.9% 0.018 112)",
-        "tonalRamp": [
-          "oklch(15% 0.010 112)",
-          "oklch(27% 0.015 112)",
-          "oklch(39% 0.018 112)",
-          "oklch(51% 0.018 112)",
-          "oklch(63% 0.016 112)",
-          "oklch(75% 0.013 112)",
-          "oklch(86% 0.008 112)",
-          "oklch(95% 0.005 112)"
-        ]
-      },
-      "field-ink-bloom": {
-        "role": "tertiary",
-        "displayName": "Ink Field field, bloom",
-        "canonical": "#6f7a4c",
-        "oklch": "oklch(55.8% 0.068 120)",
-        "tonalRamp": [
-          "oklch(15% 0.037 120)",
-          "oklch(27% 0.054 120)",
-          "oklch(39% 0.068 120)",
-          "oklch(51% 0.068 120)",
-          "oklch(63% 0.061 120)",
-          "oklch(75% 0.047 120)",
-          "oklch(86% 0.030 120)",
-          "oklch(95% 0.017 120)"
-        ]
+          "oklch(15.0% 0.027 269)",
+          "oklch(27.0% 0.075 269)",
+          "oklch(39.0% 0.129 269)",
+          "oklch(51.0% 0.178 269)",
+          "oklch(63.0% 0.164 269)",
+          "oklch(75.0% 0.111 269)",
+          "oklch(86.0% 0.062 269)",
+          "oklch(95.0% 0.027 269)"
+        ],
+        "toneSet": {
+          "tint": "#d5deff",
+          "a": "#5b7cf0",
+          "b": "#9c86ff",
+          "ink": "#3550c9"
+        }
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Landing headline only; second sentence at weight 500."
+        "purpose": "The landing headline only."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Page titles. The home greeting drops to 1.5rem."
+        "purpose": "Page h1, including the home gap sentence."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Section headings; 1.375rem in panels, 1.25rem on home and progress blocks."
-      },
-      "subtitle": {
-        "displayName": "Subtitle",
-        "purpose": "Item headings inside a section."
-      },
-      "body": {
-        "displayName": "Body",
-        "purpose": "Running text; ledes are 1rem in muted, capped at 38rem."
-      },
-      "label": {
-        "displayName": "Label",
-        "purpose": "Meta lines, tab labels, field names; form labels and buttons use 600."
-      },
-      "caption": {
-        "displayName": "Caption",
-        "purpose": "Table headers, helper text, timestamps; chips are 0.75rem at 600."
+        "purpose": "h2; 1.75rem for section titles, 1.25rem inside cards."
       },
       "numeral": {
         "displayName": "Numeral",
-        "purpose": "Headline numbers: 2.25rem callouts, 2rem on marker fields, 1.5rem ranks. Always 300, tabular."
+        "purpose": "Score tile values; scaled down for board, pill and stat scores. Always tabular."
       },
-      "numeral-hero": {
-        "displayName": "Hero numeral",
-        "purpose": "The participant's score, pinned to the figure."
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "One line of real context above a page h1."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text; ledes cap at 38rem."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Chips, small meta, table headers."
       }
     },
     "shadows": [
       {
+        "name": "soft",
+        "value": "0 1px 2px rgb(20 20 30 / .04), 0 8px 24px -12px rgb(20 20 30 / .12)",
+        "purpose": "White cards, list cards, notices, active segment, round buttons."
+      },
+      {
         "name": "float",
-        "value": "0 1.1rem 2.4rem -1.2rem rgba(31, 32, 22, .28)",
-        "purpose": "The single shadow token (--shadow): floating tab bar on phones, sign-in card, marker field on hover."
+        "value": "0 16px 36px -14px rgb(20 20 30 / .32)",
+        "purpose": "The floating tab bar; log cards on hover."
       },
       {
-        "name": "bead",
-        "value": "drop-shadow(0 3px 4px rgba(31, 32, 22, .28))",
-        "purpose": "Filter on the glass beads of the two pins on the figure."
+        "name": "viewer-ring",
+        "value": "0 0 0 1.5px #5b7cf0",
+        "purpose": "Outlines the viewer's own board row."
       },
       {
-        "name": "focus-ring",
-        "value": "0 0 0 5px #d8f20a",
-        "purpose": "Outer lime ring of the focus indicator, paired with a 2px ink outline at 2px offset."
+        "name": "focus-halo",
+        "value": "0 0 0 4px #e7ecfd",
+        "purpose": "Field focus, with a periwinkle border."
+      },
+      {
+        "name": "glow",
+        "value": "filter: blur(36px); radial-gradient(closest-side, <tone>, transparent); grain overlay at .55",
+        "purpose": "Hero depth behind faces, podium, progress header and marker art."
+      },
+      {
+        "name": "frost",
+        "value": "backdrop-filter: blur(12px); background: rgb(255 255 255 / .66)",
+        "purpose": "The score pill over the viewer's avatar."
       }
     ],
     "motion": [
       {
         "name": "ease",
-        "value": "cubic-bezier(.16, 1, .3, 1)",
-        "purpose": "The only easing (--ease), for every transition and both load animations."
+        "value": "cubic-bezier(.2, .8, .2, 1)",
+        "purpose": "Every state transition."
       },
       {
-        "name": "state",
-        "value": "0.2s",
-        "purpose": "Colour, border and press transitions on buttons, tabs, sort pills, choice cards."
+        "name": "tab-grow",
+        "value": "flex-grow .35s, background-color .25s",
+        "purpose": "Active tab growing into a labelled charcoal pill."
       },
       {
-        "name": "lift",
-        "value": "0.35s",
-        "purpose": "Marker field hover lift (translateY(-3px) plus the float shadow)."
+        "name": "press",
+        "value": "transform: scale(.96 to .99) on :active, .2s",
+        "purpose": "Buttons, tabs and tappable tiles."
       },
       {
-        "name": "pin-settle",
-        "value": "1.4s, 0.25s delay; scale 2.6 to 1, opacity .35 to 1",
-        "purpose": "Pin dots settle once on load. Gated behind prefers-reduced-motion: no-preference."
-      },
-      {
-        "name": "now-arrive",
-        "value": "0.9s, 0.35s delay; clip-path wipe from the left",
-        "purpose": "The season strip's Now tag arriving on load. Gated behind prefers-reduced-motion: no-preference."
+        "name": "glow-drift",
+        "value": "6s ease-in-out infinite, translateY -6px, scale 1.04",
+        "purpose": "Home and landing hero glow; off under prefers-reduced-motion."
       }
     ],
     "breakpoints": [
       {
         "name": "narrow",
-        "value": "32.5rem",
-        "purpose": "Below this, paired fields and small grids stack."
+        "value": "max-width: 26rem"
       },
       {
-        "name": "wide",
-        "value": "56rem",
-        "purpose": "From here the tabs dock into the top bar, home splits into two columns, marker fields go three across."
+        "name": "admin-stack",
+        "value": "max-width: 55.99rem"
+      },
+      {
+        "name": "participant-column",
+        "value": "30rem"
+      },
+      {
+        "name": "admin-column",
+        "value": "64rem"
       }
-    ],
-    "textures": [
-      {
-        "name": "dot-grid",
-        "value": "radial-gradient(rgba(31, 32, 22, .075) 1px, transparent 1.4px) 0 0 / 14px 14px",
-        "purpose": "Page ground."
-      },
-      {
-        "name": "grain",
-        "value": "var(--grain), soft-light, opacity .55",
-        "purpose": "Fractal-noise overlay on every field."
-      },
-      {
-        "name": "field",
-        "value": "radial-gradient(120% 90% at 92% 8%, color-mix(in srgb, <bloom> 78%, transparent) 0, transparent 58%), linear-gradient(165deg, <a>, <b>)",
-        "purpose": "The field recipe; each marker supplies a, b and bloom."
-      }
-    ],
-    "markerLivery": {
-      "vo2": {
-        "field": "sage",
-        "art": "waves"
-      },
-      "waist_height": {
-        "field": "amber",
-        "art": "dome"
-      },
-      "hba1c": {
-        "field": "clay",
-        "art": "arcs"
-      },
-      "blood_pressure": {
-        "field": "olive",
-        "art": "orbit"
-      },
-      "body_fat": {
-        "field": "taupe",
-        "art": "rings"
-      },
-      "sleep": {
-        "field": "dusk",
-        "art": "fan"
-      }
-    }
+    ]
   },
   "components": [
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one thing to do next on a screen: lime pill with ink text.",
-      "html": "<button class=\"ds-btn-primary\">Add a reading</button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: .55rem 1.2rem; border-radius: 999px; font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-size: .9375rem; font-weight: 600; cursor: pointer; transition: transform .2s var(--ease), background-color .2s var(--ease), border-color .2s var(--ease); background: var(--lime); border: 1px solid var(--lime); color: var(--ink); } .ds-btn-primary:hover { background: #e6fb3a; border-color: var(--ink); } .ds-btn-primary:active { transform: scale(.97); } .ds-btn-primary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--lime); }"
+      "description": "The one loud action on a screen: a charcoal pill.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Log a reading</button>",
+      "css": ":host{--ground:#f6f6f3;--surface:#fff;--sunken:#ecece8;--ink:#1d1d1f;--charcoal:#2a2a2c;--muted:#626268;--line:#e3e3de;--line-strong:#cfcfc8;--brand:#5b7cf0;--brand-ink:#3552c4;--brand-soft:#e7ecfd;--good:#1f8a57;--good-soft:#e1f2e8;--bad:#c43d3d;--bad-soft:#f9e3e1;--radius-card:1.5rem;--radius-tile:1.25rem;--radius-control:1rem;--shadow-soft:0 1px 2px rgb(20 20 30 / .04),0 8px 24px -12px rgb(20 20 30 / .12);--shadow-float:0 16px 36px -14px rgb(20 20 30 / .32);--ease:cubic-bezier(.2,.8,.2,1);font-family:\"DM Sans\",ui-sans-serif,system-ui,sans-serif;color:var(--ink)} .ds-btn{align-items:center;border:1px solid var(--line);border-radius:999px;display:inline-flex;font:inherit;font-size:.9375rem;font-weight:500;gap:.5rem;justify-content:center;min-height:2.75rem;padding:.55rem 1.25rem;cursor:pointer;transition:transform .2s var(--ease),background-color .2s var(--ease)}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.ds-btn-primary{background:var(--charcoal);border-color:var(--charcoal);color:#fff}.ds-btn-primary:hover{background:#3a3a3d}"
     },
     {
-      "name": "Default Button",
+      "name": "Outline Button",
       "kind": "button",
-      "refersTo": "button",
-      "description": "Secondary actions: white pill with a strong hairline. The ghost variant is the same at 70% white.",
-      "html": "<button class=\"ds-btn\">Your readings</button>",
-      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: .55rem 1.2rem; border-radius: 999px; font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-size: .9375rem; font-weight: 600; cursor: pointer; transition: transform .2s var(--ease), background-color .2s var(--ease), border-color .2s var(--ease); background: var(--surface); border: 1px solid var(--line-strong); color: var(--ink); } .ds-btn:hover { border-color: var(--ink); } .ds-btn:active { transform: scale(.97); } .ds-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--lime); }"
+      "refersTo": "button-outline",
+      "description": "Secondary actions: a white pill with a hairline.",
+      "html": "<button class=\"ds-btn ds-btn-outline\">Your readings</button>",
+      "css": ":host{--ground:#f6f6f3;--surface:#fff;--sunken:#ecece8;--ink:#1d1d1f;--charcoal:#2a2a2c;--muted:#626268;--line:#e3e3de;--line-strong:#cfcfc8;--brand:#5b7cf0;--brand-ink:#3552c4;--brand-soft:#e7ecfd;--good:#1f8a57;--good-soft:#e1f2e8;--bad:#c43d3d;--bad-soft:#f9e3e1;--radius-card:1.5rem;--radius-tile:1.25rem;--radius-control:1rem;--shadow-soft:0 1px 2px rgb(20 20 30 / .04),0 8px 24px -12px rgb(20 20 30 / .12);--shadow-float:0 16px 36px -14px rgb(20 20 30 / .32);--ease:cubic-bezier(.2,.8,.2,1);font-family:\"DM Sans\",ui-sans-serif,system-ui,sans-serif;color:var(--ink)} .ds-btn{align-items:center;border:1px solid var(--line);border-radius:999px;display:inline-flex;font:inherit;font-size:.9375rem;font-weight:500;gap:.5rem;justify-content:center;min-height:2.75rem;padding:.55rem 1.25rem;cursor:pointer;transition:transform .2s var(--ease),background-color .2s var(--ease)}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.ds-btn-outline{background:var(--surface);color:var(--ink)}.ds-btn-outline:hover{background:var(--sunken)}"
     },
     {
-      "name": "Text Input",
-      "kind": "input",
-      "refersTo": "input",
-      "description": "Form field with its label above.",
-      "html": "<label class=\"ds-label\">Waist<input class=\"ds-input\" type=\"text\" placeholder=\"82\"></label>",
-      "css": ".ds-label { display: grid; gap: .4rem; font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-size: .875rem; font-weight: 600; color: var(--ink); max-width: 18rem; } .ds-input { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-control); color: var(--ink); font: inherit; font-weight: 400; min-height: 2.9rem; padding: .6rem .8rem; width: 100%; caret-color: var(--green); } .ds-input::placeholder { color: #6c6e59; } .ds-input:hover { border-color: var(--muted); } .ds-input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--lime); }"
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Low-weight actions; fills with stone on hover.",
+      "html": "<button class=\"ds-btn ds-btn-ghost\">Not now</button>",
+      "css": ":host{--ground:#f6f6f3;--surface:#fff;--sunken:#ecece8;--ink:#1d1d1f;--charcoal:#2a2a2c;--muted:#626268;--line:#e3e3de;--line-strong:#cfcfc8;--brand:#5b7cf0;--brand-ink:#3552c4;--brand-soft:#e7ecfd;--good:#1f8a57;--good-soft:#e1f2e8;--bad:#c43d3d;--bad-soft:#f9e3e1;--radius-card:1.5rem;--radius-tile:1.25rem;--radius-control:1rem;--shadow-soft:0 1px 2px rgb(20 20 30 / .04),0 8px 24px -12px rgb(20 20 30 / .12);--shadow-float:0 16px 36px -14px rgb(20 20 30 / .32);--ease:cubic-bezier(.2,.8,.2,1);font-family:\"DM Sans\",ui-sans-serif,system-ui,sans-serif;color:var(--ink)} .ds-btn{align-items:center;border:1px solid var(--line);border-radius:999px;display:inline-flex;font:inherit;font-size:.9375rem;font-weight:500;gap:.5rem;justify-content:center;min-height:2.75rem;padding:.55rem 1.25rem;cursor:pointer;transition:transform .2s var(--ease),background-color .2s var(--ease)}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.ds-btn-ghost{background:transparent;border-color:transparent;color:var(--ink)}.ds-btn-ghost:hover{background:var(--sunken)}"
     },
     {
-      "name": "Status Chips",
-      "kind": "chip",
-      "refersTo": "status-chip",
-      "description": "Small boxed states: good, pending, removed, accepted, superseded.",
-      "html": "<span class=\"ds-status ds-status-good\">Published</span> <span class=\"ds-status ds-status-wait\">Pending</span> <span class=\"ds-status ds-status-bad\">Rejected</span> <span class=\"ds-status ds-status-info\">Accepted</span> <span class=\"ds-status ds-status-off\">Superseded</span>",
-      "css": ".ds-status { display: inline-block; border-radius: .45rem; font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-size: .75rem; font-weight: 600; padding: .2rem .5rem; white-space: nowrap; } .ds-status-good { background: var(--mint); color: #33491f; } .ds-status-wait { background: var(--amber-soft); color: var(--amber-ink); } .ds-status-bad { background: var(--red-soft); color: var(--red); } .ds-status-info { background: var(--blue-soft); color: var(--blue-ink); } .ds-status-off { background: var(--sunken); color: var(--muted); }"
-    },
-    {
-      "name": "Panel",
-      "kind": "card",
-      "refersTo": "panel",
-      "description": "The working container: flat white, hairline border, rows divided by hairlines.",
-      "html": "<section class=\"ds-panel\"><h2>Members</h2><div class=\"ds-row\"><span>Baseline</span><strong>38 ml/kg/min</strong></div><div class=\"ds-row\"><span>Current</span><strong>42 ml/kg/min</strong></div></section>",
-      "css": ".ds-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-panel); padding: 1.25rem; font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; color: var(--ink); max-width: 24rem; } .ds-panel h2 { font-size: 1.375rem; font-weight: 400; letter-spacing: -.02em; line-height: 1.15; margin: 0 0 1rem; } .ds-row { border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 0; font-size: .875rem; } .ds-row span { color: var(--muted); } .ds-row strong { font-weight: 600; font-variant-numeric: tabular-nums; }"
-    },
-    {
-      "name": "Marker Field",
-      "kind": "card",
-      "refersTo": "marker-field",
-      "description": "One marker on the home screen: its own grainy gradient field, line drawing, light numeral and points. Shown in olive with the orbit drawing (blood pressure).",
-      "html": "<a class=\"ds-field\" href=\"#\"><span class=\"ds-field-top\"><span class=\"ds-field-name\">Blood pressure<small>Self-reported</small></span><span class=\"ds-glass\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 17 17 7\"/><path d=\"M9 7h8v8\"/></svg></span></span><svg class=\"ds-art\" viewBox=\"0 0 200 120\" preserveAspectRatio=\"xMaxYMid meet\" fill=\"none\" aria-hidden=\"true\"><path d=\"M120,62a20,20 0 1 0 40,0a20,20 0 1 0 -40,0\" stroke=\"currentColor\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/><path d=\"M106,62a34,34 0 1 0 68,0a34,34 0 1 0 -68,0\" stroke=\"currentColor\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/><path d=\"M92,62a48,48 0 1 0 96,0a48,48 0 1 0 -96,0\" stroke=\"currentColor\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/><path d=\"M78,62a62,62 0 1 0 124,0a62,62 0 1 0 -124,0\" stroke=\"currentColor\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/><path d=\"M64,62a76,76 0 1 0 152,0a76,76 0 1 0 -152,0\" stroke=\"currentColor\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/><circle cx=\"169.8\" cy=\"24.4\" r=\"4.5\" fill=\"var(--lime)\"/></svg><span class=\"ds-field-bottom\"><span class=\"ds-field-value\">124/80<small>mmHg</small></span><span class=\"ds-field-change\">132/84 → 124/80</span><span class=\"ds-field-foot\"><span>Score 90.0</span><span><strong>+12.5</strong> points</span></span></span></a>",
-      "css": ".ds-field { --a: #77713f; --b: #57602a; --bloom: #cfc98f; background: radial-gradient(120% 90% at 92% 8%, color-mix(in srgb, var(--bloom) 78%, transparent) 0, transparent 58%), linear-gradient(165deg, var(--a), var(--b)); border-radius: var(--radius-field); color: #fff; display: grid; grid-template-rows: auto auto 1fr; isolation: isolate; min-height: 13.5rem; overflow: hidden; padding: 1rem; position: relative; text-decoration: none; width: 11.5rem; font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; transition: transform .35s var(--ease), box-shadow .35s var(--ease); } .ds-field::after { background-image: var(--grain); content: \"\"; inset: 0; mix-blend-mode: soft-light; opacity: .55; pointer-events: none; position: absolute; z-index: -1; } .ds-field:hover { box-shadow: var(--shadow); transform: translateY(-3px); } .ds-field:active { transform: scale(.985); } .ds-field:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--lime); } .ds-field-top { align-items: flex-start; display: flex; justify-content: space-between; gap: .5rem; } .ds-field-name { display: grid; font-size: 1rem; font-weight: 500; gap: .15rem; line-height: 1.2; } .ds-field-name small { font-size: .75rem; font-weight: 500; } .ds-glass { align-items: center; background: rgba(255,255,255,.16); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.22); border-radius: .85rem; display: inline-flex; flex: none; height: 2.5rem; justify-content: center; width: 2.5rem; } .ds-art { color: rgba(255,255,255,.78); height: 4.5rem; margin: .35rem 0; overflow: visible; width: 100%; } .ds-field-bottom { align-self: end; display: grid; gap: .15rem; } .ds-field-value { font-size: 2rem; font-weight: 300; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; } .ds-field-value small { font-size: .8125rem; font-weight: 500; letter-spacing: 0; margin-left: .25rem; } .ds-field-change { font-size: .8125rem; } .ds-field-foot { align-items: baseline; border-top: 1px solid rgba(255,255,255,.28); display: flex; flex-wrap: wrap; font-size: .75rem; font-weight: 500; justify-content: space-between; gap: .1rem .3rem; margin-top: .35rem; padding-top: .45rem; } .ds-field-foot strong { font-size: .875rem; font-weight: 600; }"
-    },
-    {
-      "name": "Tab Bar",
+      "name": "Floating Tab Bar",
       "kind": "nav",
       "refersTo": "tab-bar",
-      "description": "The five destinations. Floats at the bottom on phones (shown here); docks inline in the top bar from 56rem. The add tab is the lime tile.",
-      "html": "<nav class=\"ds-tabs\" aria-label=\"Main\"><a class=\"ds-tab\" href=\"#\" aria-current=\"page\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 11.2 12 4l8 7.2\"/><path d=\"M6.2 9.6V19a1 1 0 0 0 1 1h9.6a1 1 0 0 0 1-1V9.6\"/><path d=\"M10 20v-5h4v5\"/></svg><span>Home</span></a><a class=\"ds-tab\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 20V11h4.6v9\"/><path d=\"M9.7 20V5h4.6v15\"/><path d=\"M15.4 20v-6H20v6\"/><path d=\"M3 20h18\"/></svg><span>Board</span></a><a class=\"ds-tab ds-tab-add\" href=\"#\" aria-label=\"Add a reading\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14\"/><path d=\"M5 12h14\"/></svg></a><a class=\"ds-tab\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.5 17.5 9 11l3.6 3.4L20.5 6\"/><path d=\"M15.2 6h5.3v5.3\"/></svg><span>Progress</span></a><a class=\"ds-tab\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8.4\" r=\"3.6\"/><path d=\"M4.8 20c.8-3.6 3.6-5.6 7.2-5.6s6.4 2 7.2 5.6\"/></svg><span>You</span></a></nav>",
-      "css": ".ds-tabs { align-items: center; background: rgba(31,32,22,.92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-radius: 1.6rem; box-shadow: var(--shadow); display: flex; gap: .15rem; justify-content: space-between; padding: .45rem; width: min(24rem, 100%); font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; } .ds-tab { align-items: center; border-radius: 1.15rem; color: rgba(255,255,255,.72); display: grid; flex: 1; font-size: .6875rem; font-weight: 500; gap: .15rem; justify-items: center; min-height: 3.25rem; padding: .4rem .2rem; position: relative; text-decoration: none; transition: color .2s var(--ease), background-color .2s var(--ease); } .ds-tab:hover { color: #fff; } .ds-tab[aria-current=\"page\"] { background: rgba(255,255,255,.12); color: #fff; } .ds-tab[aria-current=\"page\"]::after { background: var(--lime); border-radius: 50%; content: \"\"; height: .3rem; position: absolute; right: .55rem; top: .5rem; width: .3rem; } .ds-tab-add { background: var(--lime); color: var(--ink); flex: 0 0 3.25rem; } .ds-tab-add:hover { background: #e6fb3a; color: var(--ink); } .ds-tab:focus-visible { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px var(--lime); outline: 0; }"
+      "description": "Fixed white pill at the bottom; the active tab grows into a charcoal pill with its label.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab is-active\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z\"/></svg><span>Home</span></a><a class=\"ds-tab\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 21h8\"/><path d=\"M12 17v4\"/><path d=\"M7 4h10v5a5 5 0 0 1-10 0z\"/></svg><span>Standings</span></a><a class=\"ds-tab\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5v14\"/><path d=\"M5 12h14\"/></svg><span>Log</span></a><a class=\"ds-tab\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 4v15a1 1 0 0 0 1 1h15\"/><path d=\"m7.5 15 4-4.5 3 2.5 5-6\"/></svg><span>Progress</span></a><a class=\"ds-tab\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4.5 20.5c.9-3.7 3.8-5.8 7.5-5.8s6.6 2.1 7.5 5.8\"/></svg><span>You</span></a></nav>",
+      "css": ":host{--ground:#f6f6f3;--surface:#fff;--sunken:#ecece8;--ink:#1d1d1f;--charcoal:#2a2a2c;--muted:#626268;--line:#e3e3de;--line-strong:#cfcfc8;--brand:#5b7cf0;--brand-ink:#3552c4;--brand-soft:#e7ecfd;--good:#1f8a57;--good-soft:#e1f2e8;--bad:#c43d3d;--bad-soft:#f9e3e1;--radius-card:1.5rem;--radius-tile:1.25rem;--radius-control:1rem;--shadow-soft:0 1px 2px rgb(20 20 30 / .04),0 8px 24px -12px rgb(20 20 30 / .12);--shadow-float:0 16px 36px -14px rgb(20 20 30 / .32);--ease:cubic-bezier(.2,.8,.2,1);font-family:\"DM Sans\",ui-sans-serif,system-ui,sans-serif;color:var(--ink)} .ds-tabs{align-items:center;background:var(--surface);border:1px solid rgb(20 20 30 / .06);border-radius:999px;box-shadow:var(--shadow-float);display:flex;gap:.25rem;padding:.4rem;width:min(26rem,100%)}.ds-tab{align-items:center;border-radius:999px;color:var(--ink);display:flex;flex:1 1 0;gap:.5rem;height:3.25rem;justify-content:center;min-width:3rem;padding:0 .75rem;text-decoration:none;transition:flex-grow .35s var(--ease),background-color .25s var(--ease)}.ds-tab span{display:none;font-size:.9375rem;font-weight:500}.ds-tab:hover{background:var(--sunken)}.ds-tab:active{transform:scale(.96)}.ds-tab:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.ds-tab.is-active{background:var(--charcoal);color:#fff;flex:0 0 auto;padding:0 1.1rem}.ds-tab.is-active span{display:inline}"
     },
     {
-      "name": "Sort Control",
-      "kind": "nav",
-      "refersTo": "board-sort-active",
-      "description": "Switches the leaderboard's ordering: a sunken pill track with the current choice in ink.",
-      "html": "<div class=\"ds-sort\"><a href=\"#\" aria-current=\"true\">Overall</a><a href=\"#\">Current health</a><a href=\"#\">Most improved</a></div>",
-      "css": ".ds-sort { background: var(--sunken); border-radius: 999px; display: inline-flex; gap: .15rem; padding: .25rem; font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; } .ds-sort a { border-radius: 999px; color: var(--ink); font-size: .875rem; font-weight: 600; min-height: 2.5rem; padding: .55rem .95rem; text-decoration: none; transition: background-color .2s var(--ease); } .ds-sort a:hover { background: rgba(255,255,255,.7); } .ds-sort a[aria-current=\"true\"] { background: var(--ink); color: #fff; } .ds-sort a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--lime); }"
+      "name": "Chips",
+      "kind": "chip",
+      "refersTo": "chip-good",
+      "description": "Status and movement pills: text on its own soft tint; the brand chip marks Next play.",
+      "html": "<span class=\"ds-chip ds-good\">&#8593; 5 this week</span> <span class=\"ds-chip ds-bad\">&#8595; 2 this week</span> <span class=\"ds-chip ds-plain\">No change</span> <span class=\"ds-chip ds-brand\">Next play: up to +2.5 overall</span>",
+      "css": ":host{--ground:#f6f6f3;--surface:#fff;--sunken:#ecece8;--ink:#1d1d1f;--charcoal:#2a2a2c;--muted:#626268;--line:#e3e3de;--line-strong:#cfcfc8;--brand:#5b7cf0;--brand-ink:#3552c4;--brand-soft:#e7ecfd;--good:#1f8a57;--good-soft:#e1f2e8;--bad:#c43d3d;--bad-soft:#f9e3e1;--radius-card:1.5rem;--radius-tile:1.25rem;--radius-control:1rem;--shadow-soft:0 1px 2px rgb(20 20 30 / .04),0 8px 24px -12px rgb(20 20 30 / .12);--shadow-float:0 16px 36px -14px rgb(20 20 30 / .32);--ease:cubic-bezier(.2,.8,.2,1);font-family:\"DM Sans\",ui-sans-serif,system-ui,sans-serif;color:var(--ink)} .ds-chip{align-items:center;border-radius:999px;display:inline-flex;font-size:.8125rem;font-weight:500;gap:.25rem;line-height:1.3;padding:.2rem .65rem;white-space:nowrap}.ds-good{background:var(--good-soft);color:var(--good)}.ds-bad{background:var(--bad-soft);color:var(--bad)}.ds-plain{background:var(--sunken);color:var(--muted)}.ds-brand{background:var(--brand);color:#fff}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "White 16px-radius field; periwinkle border and mist halo on focus.",
+      "html": "<label class=\"ds-label\">Resting heart rate<input class=\"ds-input\" placeholder=\"bpm\"></label>",
+      "css": ":host{--ground:#f6f6f3;--surface:#fff;--sunken:#ecece8;--ink:#1d1d1f;--charcoal:#2a2a2c;--muted:#626268;--line:#e3e3de;--line-strong:#cfcfc8;--brand:#5b7cf0;--brand-ink:#3552c4;--brand-soft:#e7ecfd;--good:#1f8a57;--good-soft:#e1f2e8;--bad:#c43d3d;--bad-soft:#f9e3e1;--radius-card:1.5rem;--radius-tile:1.25rem;--radius-control:1rem;--shadow-soft:0 1px 2px rgb(20 20 30 / .04),0 8px 24px -12px rgb(20 20 30 / .12);--shadow-float:0 16px 36px -14px rgb(20 20 30 / .32);--ease:cubic-bezier(.2,.8,.2,1);font-family:\"DM Sans\",ui-sans-serif,system-ui,sans-serif;color:var(--ink)} .ds-label{display:grid;font-size:.875rem;font-weight:500;gap:.45rem;color:var(--ink)}.ds-input{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-control);color:var(--ink);font:inherit;font-size:1rem;min-height:3.25rem;padding:.7rem 1rem;transition:border-color .2s var(--ease),box-shadow .2s var(--ease);width:100%}.ds-input:hover{border-color:var(--line-strong)}.ds-input:focus-visible{border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft);outline:0}.ds-input::placeholder{color:#8a8a90}"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "custom",
+      "refersTo": "segmented",
+      "description": "Stone pill track; the current segment is a white pill with the soft shadow.",
+      "html": "<div class=\"ds-seg\"><a href=\"#\" aria-current=\"page\">Overall</a><a href=\"#\">Health</a><a href=\"#\">Improvement</a></div>",
+      "css": ":host{--ground:#f6f6f3;--surface:#fff;--sunken:#ecece8;--ink:#1d1d1f;--charcoal:#2a2a2c;--muted:#626268;--line:#e3e3de;--line-strong:#cfcfc8;--brand:#5b7cf0;--brand-ink:#3552c4;--brand-soft:#e7ecfd;--good:#1f8a57;--good-soft:#e1f2e8;--bad:#c43d3d;--bad-soft:#f9e3e1;--radius-card:1.5rem;--radius-tile:1.25rem;--radius-control:1rem;--shadow-soft:0 1px 2px rgb(20 20 30 / .04),0 8px 24px -12px rgb(20 20 30 / .12);--shadow-float:0 16px 36px -14px rgb(20 20 30 / .32);--ease:cubic-bezier(.2,.8,.2,1);font-family:\"DM Sans\",ui-sans-serif,system-ui,sans-serif;color:var(--ink)} .ds-seg{background:var(--sunken);border-radius:999px;display:flex;gap:.15rem;padding:.3rem}.ds-seg a{align-items:center;border-radius:999px;color:var(--muted);display:inline-flex;flex:1;font-size:.9375rem;font-weight:500;justify-content:center;min-height:2.75rem;padding:.4rem .9rem;text-decoration:none;transition:background-color .25s var(--ease),color .25s var(--ease)}.ds-seg a:hover{color:var(--ink)}.ds-seg a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.ds-seg a[aria-current]{background:var(--surface);box-shadow:var(--shadow-soft);color:var(--ink)}"
+    },
+    {
+      "name": "Score Tiles",
+      "kind": "card",
+      "refersTo": "tile-charcoal",
+      "description": "The headline pair: charcoal current health beside stone improvement, each closed by an arrow disc.",
+      "html": "<div class=\"ds-tiles\"><a class=\"ds-tile is-dark\" href=\"#\"><span>Current health #11</span><span><b>90.6</b><i class=\"ds-disc is-light\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m13 6 6 6-6 6\"/></svg></i></span></a><a class=\"ds-tile\" href=\"#\"><span>Improvement #1</span><span><b>48.4</b><i class=\"ds-disc\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m13 6 6 6-6 6\"/></svg></i></span></a></div>",
+      "css": ":host{--ground:#f6f6f3;--surface:#fff;--sunken:#ecece8;--ink:#1d1d1f;--charcoal:#2a2a2c;--muted:#626268;--line:#e3e3de;--line-strong:#cfcfc8;--brand:#5b7cf0;--brand-ink:#3552c4;--brand-soft:#e7ecfd;--good:#1f8a57;--good-soft:#e1f2e8;--bad:#c43d3d;--bad-soft:#f9e3e1;--radius-card:1.5rem;--radius-tile:1.25rem;--radius-control:1rem;--shadow-soft:0 1px 2px rgb(20 20 30 / .04),0 8px 24px -12px rgb(20 20 30 / .12);--shadow-float:0 16px 36px -14px rgb(20 20 30 / .32);--ease:cubic-bezier(.2,.8,.2,1);font-family:\"DM Sans\",ui-sans-serif,system-ui,sans-serif;color:var(--ink)} .ds-tiles{display:grid;gap:.75rem;grid-template-columns:1fr 1fr}.ds-tile{background:var(--sunken);border-radius:var(--radius-tile);color:var(--ink);display:flex;flex-direction:column;justify-content:space-between;min-height:8.5rem;padding:1rem;text-decoration:none;transition:transform .2s var(--ease)}.ds-tile:active{transform:scale(.98)}.ds-tile:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.ds-tile>span:first-child{color:var(--muted);font-size:.875rem}.ds-tile.is-dark{background:var(--charcoal);color:#fff}.ds-tile.is-dark>span:first-child{color:rgb(255 255 255 / .7)}.ds-tile>span:last-child{align-items:flex-end;display:flex;justify-content:space-between}.ds-tile b{font-size:2.125rem;font-weight:600;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}.ds-disc{align-items:center;background:var(--charcoal);border-radius:50%;color:#fff;display:inline-flex;height:2.25rem;justify-content:center;width:2.25rem}.ds-disc.is-light{background:#fff;color:var(--charcoal)}"
+    },
+    {
+      "name": "List Card",
+      "kind": "card",
+      "refersTo": "list-card",
+      "description": "White 24px card of tappable rows divided by hairlines.",
+      "html": "<nav class=\"ds-list\"><a class=\"ds-row\" href=\"#\"><span><strong>Profile photo</strong><small>Shown to your group</small></span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m13 6 6 6-6 6\"/></svg></a><a class=\"ds-row\" href=\"#\"><span><strong>Your readings</strong><small>12 readings this season</small></span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m13 6 6 6-6 6\"/></svg></a></nav>",
+      "css": ":host{--ground:#f6f6f3;--surface:#fff;--sunken:#ecece8;--ink:#1d1d1f;--charcoal:#2a2a2c;--muted:#626268;--line:#e3e3de;--line-strong:#cfcfc8;--brand:#5b7cf0;--brand-ink:#3552c4;--brand-soft:#e7ecfd;--good:#1f8a57;--good-soft:#e1f2e8;--bad:#c43d3d;--bad-soft:#f9e3e1;--radius-card:1.5rem;--radius-tile:1.25rem;--radius-control:1rem;--shadow-soft:0 1px 2px rgb(20 20 30 / .04),0 8px 24px -12px rgb(20 20 30 / .12);--shadow-float:0 16px 36px -14px rgb(20 20 30 / .32);--ease:cubic-bezier(.2,.8,.2,1);font-family:\"DM Sans\",ui-sans-serif,system-ui,sans-serif;color:var(--ink)} .ds-list{background:var(--surface);border-radius:var(--radius-card);box-shadow:var(--shadow-soft);display:grid;overflow:hidden}.ds-list>*+*{border-top:1px solid var(--line)}.ds-row{align-items:center;color:inherit;display:flex;gap:1rem;justify-content:space-between;min-height:4.5rem;padding:.9rem 1.25rem;text-decoration:none}.ds-row:hover{background:#fafaf8}.ds-row:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}.ds-row span{display:grid;gap:.1rem}.ds-row strong{font-size:1rem;font-weight:500}.ds-row small{color:var(--muted);font-size:.8125rem}.ds-row svg{color:var(--muted)}"
+    },
+    {
+      "name": "Award Card",
+      "kind": "card",
+      "refersTo": "tile-stone",
+      "description": "Stone row with a periwinkle icon disc; turns charcoal when you hold the award.",
+      "html": "<div style=\"display:grid;gap:.6rem\"><article class=\"ds-award is-mine\"><span><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"9\" r=\"5.5\"/><path d=\"m8.6 13.4-1.4 7.1 4.8-2.6 4.8 2.6-1.4-7.1\"/></svg></span><div><strong>Most Improved Overall</strong><p>You hold this right now</p></div></article><article class=\"ds-award\"><span><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"9\" r=\"5.5\"/><path d=\"m8.6 13.4-1.4 7.1 4.8-2.6 4.8 2.6-1.4-7.1\"/></svg></span><div><strong>Best Sleep</strong><p>Held by Jess</p></div></article></div>",
+      "css": ":host{--ground:#f6f6f3;--surface:#fff;--sunken:#ecece8;--ink:#1d1d1f;--charcoal:#2a2a2c;--muted:#626268;--line:#e3e3de;--line-strong:#cfcfc8;--brand:#5b7cf0;--brand-ink:#3552c4;--brand-soft:#e7ecfd;--good:#1f8a57;--good-soft:#e1f2e8;--bad:#c43d3d;--bad-soft:#f9e3e1;--radius-card:1.5rem;--radius-tile:1.25rem;--radius-control:1rem;--shadow-soft:0 1px 2px rgb(20 20 30 / .04),0 8px 24px -12px rgb(20 20 30 / .12);--shadow-float:0 16px 36px -14px rgb(20 20 30 / .32);--ease:cubic-bezier(.2,.8,.2,1);font-family:\"DM Sans\",ui-sans-serif,system-ui,sans-serif;color:var(--ink)} .ds-award{align-items:center;background:var(--sunken);border-radius:var(--radius-tile);display:grid;gap:.85rem;grid-template-columns:auto 1fr;padding:.9rem 1rem}.ds-award.is-mine{background:var(--charcoal);color:#fff}.ds-award>span{align-items:center;background:var(--brand);border-radius:50%;color:#fff;display:flex;height:2.5rem;justify-content:center;width:2.5rem}.ds-award div{display:grid;gap:.1rem}.ds-award strong{font-weight:600;line-height:1.3}.ds-award p{color:var(--muted);font-size:.8125rem;margin:0}.ds-award.is-mine p{color:rgb(255 255 255 / .7)}"
     }
   ],
   "narrative": {
-    "northStar": "The Pinned Scoreboard",
-    "overview": "Your body's readings are the scoreboard. The home screen pins the score and current health to a soft drawn head-and-shoulders figure with glowing lime pins and hairline leaders, then lays each of the six markers out as its own coloured field. Everything else in the app (board, progress, forms, admin) is the quiet half of the same world: white hairline-bordered panels on a near-white dotted ground, with colour arriving only where a marker, the season or a headline number does. (The North Star name is the documenter's summary of the build and has not been confirmed by the owner.)\n\nThe look is pinned by the owner to the Dribbble shot \"Neka UI – Health Monitoring Mobile App Design\" by RonDesignLab. That shot is the reference for the look only: its name, logo and photography are not used, and the hero is a drawn figure, never a photograph. The field gradients are deliberately pitched deeper than the reference so white type keeps its contrast.\n\nIt is phone-first. Density is generous on the home screen (two columns of tall fields) and compact on working screens (tables, definition lists, stacked forms). Type is one light geometric sans throughout; large numerals are thin, labels are medium, nothing is uppercase.",
+    "northStar": "Faces on a Glow",
+    "overview": "The board is about people, not dials. Home puts your own face, large, in the middle of a soft blurred periwinkle glow, with the friends just above and below you half off the screen on either side, and the page title is one sentence about the gap to the next place. Everything else in the app is the quiet frame around that: a warm off-white ground, white cards and pale stone tiles, and charcoal as the one strong surface, used for the primary action, the active tab and the headline tile. (The North Star name is the documenter's summary of the build and has not been confirmed by the owner.)\n\nThe world is soft and round. Cards are 20 to 24px rounded rectangles with a barely-there ambient shadow; buttons, chips, segmented controls and the tab bar are full pills. Colour arrives in three places only: the periwinkle brand (focus, verified ticks, the \"Next play\" chip, the glow), the status pairs (green, red, amber on their soft tints), and the six marker tones, each of which owns one small soft 3D illustration, one chart line and one header glow. DM Sans carries everything: semibold, tightly tracked headings and tabular numerals; nothing is uppercase.\n\nIt is a phone-first PWA. Participant screens are a single column no wider than 30rem with a fixed floating pill tab bar at the bottom; admin screens widen to 64rem and use multi-column grids. Density is generous on home and standings, compact on working screens (forms, lists, definition grids). Motion is limited to the active tab pill growing, press-scale on tappable tiles, and a slow drift of the hero glow, all off under reduced motion. The world replaced the earlier lime/olive gradient-field look entirely.",
     "keyCharacteristics": [
-      "Near-white ground with a faint 14px dot grid.",
-      "Grainy gradient fields, each lit by one soft bloom in the top-right corner, carrying white type and hairline white line drawings.",
-      "One lime accent, reserved for \"now\", the active tab and the primary action.",
-      "Warm olive-black ink instead of neutral black.",
-      "Thin large numerals, tabular figures, medium sentence-case labels.",
-      "Flat white panels with hairline borders; one shadow, used sparingly.",
-      "Readings pinned to a drawn figure as the signature move."
+      "Warm off-white ground, white cards, pale stone tiles, one charcoal strong surface.",
+      "One periwinkle brand blue, used sparingly and as a blurred grain-textured glow behind faces and illustrations.",
+      "Six marker tones, each tied to one soft lit illustration, chart line and glow.",
+      "DM Sans throughout, semibold and tightly tracked, tabular numerals everywhere a number is read.",
+      "Full pills for every control; 16 / 20 / 24px radii for fields, tiles and cards.",
+      "A floating white pill tab bar whose active tab becomes a charcoal pill with its label."
     ],
     "rules": [
       {
-        "name": "The One Lime Rule",
-        "body": "Lime means now, active, or the one thing to do next. It is always a fill with ink text or an ink icon on it, never text on a light surface, and there is no second accent.",
+        "name": "The One Strong Surface Rule",
+        "body": "Charcoal is the only dark surface. In any pair or list of tiles, at most one is charcoal, and it marks the headline or the next thing to do (current health, the next-play marker, an award you hold).",
         "section": "colors"
       },
       {
-        "name": "The Marker Livery Rule",
-        "body": "Each marker keeps one field and one line drawing everywhere it appears (`src/ui/marker-style.ts`): VO₂ max is sage with waves, waist-to-height is amber with a dome, HbA1c is clay with arcs, blood pressure is olive with an orbit, body fat is taupe with rings, sleep is dusk with a fan. A marker is recognisable before it is read; never restyle one, and never reuse a marker's field for something else.",
+        "name": "The Glow Not Fill Rule",
+        "body": "Periwinkle appears as small marks (ticks, chips, focus) or as a blurred radial glow behind a face or illustration. It is never the fill of a card or a section.",
         "section": "colors"
       },
       {
-        "name": "The Deeper-Than-Reference Rule",
-        "body": "Fields carry white type, so they are pitched darker than the Neka reference. Keep type on the body of the gradient; the bloom is a top-right highlight, not a place for small text.",
+        "name": "The Tone Follows the Marker Rule",
+        "body": "A marker's tone is used for its illustration, its chart line and its progress glow, and nowhere else.",
         "section": "colors"
       },
       {
-        "name": "The Light Numeral Rule",
-        "body": "Any number at 1.5rem or larger is weight 300 with negative tracking and tabular figures. Emphasis on small numbers (points earned, definition values) is 600 at body size, never a heavier large numeral.",
+        "name": "The Tabular Score Rule",
+        "body": "Every score, rank, reading, date input and table cell uses tabular numerals.",
         "section": "typography"
       },
       {
-        "name": "The Sentence Case Rule",
-        "body": "Labels, tabs, buttons and chips are sentence case or lowercase. The stylesheet contains no uppercase transform and no letter-spaced caps; status chips are capitalised by `text-transform: capitalize` only.",
+        "name": "The No Caps Rule",
+        "body": "Nothing is uppercase or letter-spaced open; hierarchy comes from size and weight only.",
         "section": "typography"
       },
       {
-        "name": "The One Shadow Rule",
-        "body": "Panels, tables, chips and buttons carry no shadow. A shadow means the element is floating over content (tab bar, sign-in card) or answering the pointer (marker field hover).",
+        "name": "The Stone Is Flat Rule",
+        "body": "Pale stone tiles never carry a shadow; only white surfaces do.",
         "section": "elevation"
       },
       {
-        "name": "The Frost-On-Colour Rule",
-        "body": "The frosted white tile (16% white, 8px blur, 22% white hairline) exists only on a coloured field. The one other blurred surface is the ink tab bar (ink at 92%, 14px blur). Neither appears on the white ground.",
+        "name": "The Glow Is Depth Rule",
+        "body": "Hero depth comes from a blurred radial glow (36px blur, 0.3 to 0.55 opacity, grain overlay) behind faces or marker art, not from stacked shadows.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do give each marker its own field and drawing from `src/ui/marker-style.ts` wherever it appears, and nothing else that livery.",
-      "Do keep lime as a fill for now, active and the primary action, with ink on top.",
-      "Do set large numbers at weight 300 with negative tracking and tabular figures.",
-      "Do build working screens from flat white panels, hairline row dividers and sunken insets on the dotted ground.",
-      "Do keep white type on the deeper body of a field and let the bloom sit top-right behind the frosted tile.",
-      "Do keep every tap target at least 2.75rem tall and design the phone layout first; move the tabs into the top bar at 56rem.",
-      "Do use the single easing `cubic-bezier(.16, 1, .3, 1)`, 0.2s for state changes and 0.35s for a field lifting."
+      "**Do** keep participant screens in a single column of max 30rem with 1.25rem gutters and room at the bottom for the floating tab bar.",
+      "**Do** use charcoal for exactly one strong surface per group: the primary button, the active tab, the headline tile or the next-play card.",
+      "**Do** make every control a full pill and every card a 20 to 24px rounded rectangle.",
+      "**Do** put text on its own soft tint for status (good on good-soft, bad on bad-soft, warn-ink on warn-soft, brand-ink on brand-soft).",
+      "**Do** give each marker its tone from `src/ui/marker-art.tsx` for its illustration, chart line and progress glow.",
+      "**Do** use tabular numerals for every score, rank and reading.",
+      "**Do** use the blurred glow for depth behind faces and illustrations instead of extra shadows.",
+      "**Do** use a lead line above an h1 only when it carries real context (season, days left, end date, group)."
     ],
     "donts": [
-      "Don't use a photograph for the hero or anywhere a figure is needed; the figure is drawn.",
-      "Don't use Neka's name, logo or photography; the reference is for the look only.",
-      "Don't set lime as text or as a thin line on a light surface.",
-      "Don't add a second accent colour or recolour a marker.",
-      "Don't put shadows on panels, tables, chips or buttons.",
-      "Don't use frosted tiles on the white ground.",
-      "Don't uppercase or letter-space labels.",
-      "Don't animate on load beyond the pins settling and the Now tag arriving; everything else only answers hover and press."
+      "**Don't** bring back the retired gradient-field look: no lime, no olive, no full-bleed coloured marker fields, no Urbanist.",
+      "**Don't** fill cards or sections with periwinkle; it is for marks and glows.",
+      "**Don't** put shadows on stone tiles or stack more than one shadow level on a screen besides the tab bar.",
+      "**Don't** set labels in uppercase or with open letter-spacing.",
+      "**Don't** use a marker's tone for anything other than that marker.",
+      "**Don't** add label-only lead lines (\"Privacy\", \"Account\") above section headings on new surfaces; the heading carries the section.",
+      "**Don't** set small muted text on pale stone or small white text on periwinkle without checking contrast; both pairs fall below 4.5:1."
     ]
   }
 }

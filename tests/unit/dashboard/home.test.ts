@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHomeMarkers, expiringSoon, improveNext, readingChange } from "@/domain/dashboard/home";
+import { buildHomeMarkers, expiringSoon, improveNext, pointsAvailable, readingChange, withUnit } from "@/domain/dashboard/home";
 
 describe("markers expiring soon", () => {
   const traceExpiring = { evidence: { current: {
@@ -101,5 +101,30 @@ describe("what to improve next", () => {
     const perfect = { ...trace, missingMarkers: [], markers: { sleep: trace.markers.sleep } };
     expect(improveNext({ trace: perfect, ...shares })).toBeNull();
     expect(improveNext({ trace: { status: "provisional", markers: {} }, ...shares })).toBeNull();
+  });
+});
+
+describe("readings with units", () => {
+  it("attaches % directly, spaces other units and adds nothing for a blank unit", () => {
+    expect(withUnit("24.1", "%")).toBe("24.1%");
+    expect(withUnit("62", "bpm")).toBe("62 bpm");
+    expect(withUnit("0.48", "")).toBe("0.48");
+    expect(withUnit(null, "bpm")).toBe("—");
+  });
+});
+
+describe("points still available on a marker", () => {
+  const trace = { status: "eligible", markers: {
+    vo2: { weight: "20", currentScore: "60" },
+    sleep: { weight: "10", currentScore: "99.9" },
+    hba1c: { weight: "20" },
+  } };
+  it("matches the opportunity improveNext reports for the same marker", () => {
+    expect(improveNext({ trace, healthShare: "70" })).toEqual({ kind: "opportunity", marker: "vo2", points: pointsAvailable({ trace, marker: "vo2", healthShare: "70" }) });
+    expect(pointsAvailable({ trace, marker: "vo2", healthShare: "70" })).toBe("5.6");
+  });
+  it("is null for a marker at (nearly) full points or not counted", () => {
+    expect(pointsAvailable({ trace, marker: "sleep", healthShare: "70" })).toBeNull();
+    expect(pointsAvailable({ trace, marker: "hba1c", healthShare: "70" })).toBeNull();
   });
 });
