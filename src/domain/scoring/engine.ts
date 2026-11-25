@@ -5,6 +5,8 @@ import { scoreProgress, selectImprovement } from "./progress";
 
 export type MarkerEvidence = {
   selectedIds: string[]; score: string | null; eligibility: "eligible" | "provisional" | "withheld"; comparable: boolean; maintenanceEligible: boolean; reasons: string[];
+  /** When not comparable with the baseline, what differs (e.g. `device_changed`). */
+  comparabilityReasons?: string[];
   /** The combined reading behind the score, in the marker's display unit. For display only. */
   reading?: string;
   /**
@@ -45,7 +47,7 @@ export function scoreParticipant(input: EngineInput): ParticipantScoreTrace {
     else if (baseline.eligibility !== "eligible" || baseline.score === null) markerReasons.push(...baseline.reasons.map((reason) => `${marker}:${reason}`));
     if (!current) markerReasons.push(`${marker}:current_missing`);
     else if (current.eligibility !== "eligible" || current.score === null) markerReasons.push(...current.reasons.map((reason) => `${marker}:${reason}`));
-    if (baseline && current && !current.comparable) markerReasons.push(`${marker}:not_comparable`);
+    if (baseline && current && !current.comparable) markerReasons.push(`${marker}:not_comparable`, ...(current.comparabilityReasons ?? []).map((reason) => `${marker}:${reason}`));
     if (markerReasons.length) { missingMarkers.push(marker); reasons.push(...markerReasons); } else coveredMarkers.push(marker);
   }
   const minimumMarkers = config.minimumMarkers ?? config.activeMarkers.length;

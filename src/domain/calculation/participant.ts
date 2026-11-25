@@ -2,7 +2,7 @@ import type { MarkerKey, ScoringConfig } from "@/domain/policies/config";
 import { evaluateMaintenance, type HealthyBand } from "@/domain/policies/maintenance";
 import { resolveBodyFatGoalposts, resolveVo2Target, type FrozenSeasonProfile } from "@/domain/policies/references";
 import { aggregateBodyFat, aggregateRestingHeartRate, aggregateSleepDays, aggregateVo2, aggregateWaistDuplicates, type AggregateResult } from "@/domain/evidence/aggregation";
-import { classifyComparability } from "@/domain/evidence/comparability";
+import { classifyComparability, type ComparisonContext } from "@/domain/evidence/comparability";
 import { vo2SingleTestMethods } from "@/domain/evidence/methods";
 import { selectEvidenceInWindow } from "@/domain/evidence/selection";
 import type { EvidenceRules } from "@/domain/policies/evidence-rules";
@@ -52,11 +52,13 @@ export type ParticipantCalculation = {
   current: Partial<Record<MarkerKey, MarkerEvidence>>;
 };
 
-type Reduced = MarkerEvidence & { signature: string };
+/** What a window's evidence must share with the other window's to be Comparable. Null when the window has no evidence. */
+type Signature = Pick<ComparisonContext, "method" | "deviceModel" | "heightVersion" | "condition">;
+type Reduced = MarkerEvidence & { signature: Signature | null };
 
-const provisional = (reason: string): Reduced => ({ selectedIds: [], score: null, eligibility: "provisional", comparable: true, maintenanceEligible: false, reasons: [reason], signature: "" });
+const provisional = (reason: string): Reduced => ({ selectedIds: [], score: null, eligibility: "provisional", comparable: true, maintenanceEligible: false, reasons: [reason], signature: null });
 
-function scored(aggregate: AggregateResult, result: ScoreResult, signature: string, reading: string | null = aggregate.value): Reduced {
+function scored(aggregate: AggregateResult, result: ScoreResult, signature: Signature, reading: string | null = aggregate.value): Reduced {
   if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
   const shown = reading === null ? {} : { reading };
   if (result.status === "withheld") return { selectedIds: aggregate.selectedIds, score: null, eligibility: "withheld", comparable: true, maintenanceEligible: false, reasons: result.reasons, signature, ...shown };
@@ -124,7 +126,7 @@ function evaluateMarker(marker: MarkerKey, all: CalculationMeasurement[], endExc
     const newestFirst = consecutiveSets(selected, minimumReadings).reverse();
     const chosen = newestFirst.find((set) => aggregateSet(set).status === "eligible") ?? newestFirst[0] ?? selected;
     const aggregate = aggregateSet(chosen);
-    return aggregate.status === "provisional" ? { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons } : scored(aggregate, scoreWaistHeight(aggregate.value, profile.verifiedHeightCm), `waist|${chosen[0]!.method}|${profile.heightVersion}`, canonical(new Decimal(aggregate.value).div(profile.verifiedHeightCm)));
+    return aggregate.status === "provisional" ? { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons } : scored(aggregate, scoreWaistHeight(aggregate.value, profile.verifiedHeightCm), { method: chosen[0]!.method, heightVersion: profile.heightVersion }, canonical(new Decimal(aggregate.value).div(profile.verifiedHeightCm)));
   }
   if (marker === "hba1c") {
     if (selected.length < rules.hba1c.minimumReadings) return provisional("hba1c_minimum_readings");
@@ -135,13 +137,13 @@ function evaluateMarker(marker: MarkerKey, all: CalculationMeasurement[], endExc
     if (!value) return provisional("hba1c_value_missing");
     const aggregate: AggregateResult = { status: "eligible", value, selectedIds: [reading.id] };
     const typed = context as Record<string, unknown>;
-    return scored(aggregate, scoreHba1c(value, { withinLabRange: boolean(typed, "withinLabRange") === true, reliable: boolean(typed, "reliable"), knownDiabetes: boolean(typed, "knownDiabetes"), pregnant: boolean(typed, "pregnant") }), `hba1c|${reading.method}|${reading.deviceModel ?? ""}`);
+    return scored(aggregate, scoreHba1c(value, { withinLabRange: boolean(typed, "withinLabRange") === true, reliable: boolean(typed, "reliable"), knownDiabetes: boolean(typed, "knownDiabetes"), pregnant: boolean(typed, "pregnant") }), { method: reading.method, deviceModel: reading.deviceModel ?? "" });
   }
   if (marker === "resting_heart_rate") {
     const aggregate = aggregateRestingHeartRate(selected.map((reading) => ({ id: reading.id, capturedAt: reading.capturedAt, date: localDate(reading), value: text(reading.normalizedPayload, "value") ?? "0", method: reading.method, deviceModel: reading.deviceModel })), rules.resting_heart_rate.minimumReadings);
     if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
     const used = selected.find((reading) => reading.id === aggregate.selectedIds[0])!;
-    return scored(aggregate, scoreRestingHeartRate(aggregate.value), `rhr|${used.method}|${used.deviceModel ?? ""}`);
+    return scored(aggregate, scoreRestingHeartRate(aggregate.value), { method: used.method, deviceModel: used.deviceModel ?? "" });
   }
   if (marker === "body_fat") {
     if (selected.some((reading) => !text(reading.originalPayload, "conditionKey"))) return provisional("body_fat_condition_missing");
@@ -149,17 +151,27 @@ function evaluateMarker(marker: MarkerKey, all: CalculationMeasurement[], endExc
     if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
     const goalposts = resolveBodyFatGoalposts(profile);
     if (goalposts.status === "outside_scope") return provisional(goalposts.reason);
-    return scored(aggregate, scoreBodyFat(aggregate.value, goalposts), `body_fat|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}|${text(selected[0]!.originalPayload, "conditionKey")}`);
+    return scored(aggregate, scoreBodyFat(aggregate.value, goalposts), { method: selected[0]!.method, deviceModel: selected[0]!.deviceModel ?? "", condition: text(selected[0]!.originalPayload, "conditionKey") });
   }
   const aggregate = aggregateSleepDays(selected.map((reading) => ({ id: reading.id, date: localDate(reading), durationHours: Number(text(reading.normalizedPayload, "durationHours")), onsetMinute: number(reading.originalPayload, "onsetMinute"), wakeMinute: number(reading.originalPayload, "wakeMinute"), timezoneOffsetMinutes: number(reading.originalPayload, "timezoneOffsetMinutes"), shiftWork: boolean(reading.originalPayload, "shiftWork") })), input.evidencePolicy.sleepMode, { minimumDays: rules.sleep.minimumReadings, windowDays: rules.sleep.windowDays });
   if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
   const nights = selected.filter((reading) => aggregate.selectedIds.includes(reading.id));
   const averageHours = canonical(Decimal.sum(...nights.map((reading) => new Decimal(text(reading.normalizedPayload, "durationHours") ?? "0"))).div(nights.length));
-  // Comparable only when every night used shares one method and device. A mixed window's signature names its own
-  // nights, so it never matches a single-device window, nor a mixed window built from different nights.
-  const methodDevices = new Set(nights.map((reading) => `${reading.method}|${reading.deviceModel ?? ""}`));
-  const signature = methodDevices.size === 1 ? `sleep|${[...methodDevices][0]}` : `sleep|mixed|${nights.map((reading) => reading.id).join(",")}`;
+  // Comparable only when every night used shares one method and device. A mixed method or device names the window's
+  // own nights, so it never matches a single-device window, nor a mixed window built from different nights.
+  const shared = (values: string[]) => new Set(values).size === 1 ? values[0]! : `mixed|${nights.map((reading) => reading.id).join(",")}`;
+  const signature = { method: shared(nights.map((reading) => reading.method)), deviceModel: shared(nights.map((reading) => reading.deviceModel ?? "")) };
   return scored(aggregate, { status: "eligible", score: aggregate.value, flags: [] }, signature, averageHours);
+}
+
+/**
+ * Whether the current window's evidence is Comparable with the baseline's, and if not, what differs. A window without
+ * evidence matches only another window without evidence, with no reason: that marker is already reported as missing.
+ */
+function compareWindows(marker: MarkerKey, baseline: Signature | null, current: Signature | null, input: ParticipantCalculationInput): { comparable: boolean; reasons: string[] } {
+  if (!baseline || !current) return { comparable: baseline === current, reasons: [] };
+  const context = (signature: Signature): ComparisonContext => ({ normalizedUnit: marker, ...signature, profileVersion: input.profile?.profileVersion ?? "", referenceVersion: input.referenceVersion });
+  return classifyComparability(context(baseline), context(current));
 }
 
 function evaluateVo2(own: CalculationMeasurement[], endExclusive: string, input: ParticipantCalculationInput, profile: FrozenSeasonProfile): Reduced {
@@ -203,7 +215,7 @@ function evaluateVo2(own: CalculationMeasurement[], endExclusive: string, input:
   const { readings: chosen, aggregate } = best;
   const target = resolveVo2Target(profile);
   if (target.status === "outside_scope") return provisional(target.reason);
-  return scored(aggregate, scoreVo2(aggregate.value, target.target), `vo2|${chosen[0]!.method}|${chosen[0]!.deviceModel ?? ""}|${profile.profileVersion}`);
+  return scored(aggregate, scoreVo2(aggregate.value, target.target), { method: chosen[0]!.method, deviceModel: chosen[0]!.deviceModel ?? "" });
 }
 
 const qualifies = (result: Reduced) => result.eligibility !== "provisional";
@@ -245,9 +257,12 @@ export function calculateParticipant(input: ParticipantCalculationInput): Partic
     // Baseline evidence deliberately ignores baselineWindow.start: a pre-season reading (e.g. a slow test) counts as baseline (spec story 9).
     const baselineValue = evaluateMarker(marker, input.measurements, input.baselineWindow.endExclusive, input);
     const currentValue = evaluateScoringWindow(marker, input);
-    const comparability = classifyComparability({ normalizedUnit: marker, method: baselineValue.signature, profileVersion: input.profile?.profileVersion ?? "", referenceVersion: input.referenceVersion }, { normalizedUnit: marker, method: currentValue.signature, profileVersion: input.profile?.profileVersion ?? "", referenceVersion: input.referenceVersion });
+    const comparability = compareWindows(marker, baselineValue.signature, currentValue.signature, input);
     currentValue.comparable = comparability.comparable;
-    if (!comparability.comparable) currentValue.reasons.push(...comparability.reasons);
+    if (!comparability.comparable) {
+      currentValue.reasons.push(...comparability.reasons);
+      currentValue.comparabilityReasons = comparability.reasons;
+    }
     const band = input.healthyBands[marker];
     if (band && baselineValue.score !== null && currentValue.score !== null) currentValue.maintenanceEligible = evaluateMaintenance({ baselineValue: baselineValue.score, currentValue: currentValue.score, baselineEligible: baselineValue.eligibility === "eligible", currentEligible: currentValue.eligibility === "eligible", comparable: currentValue.comparable }, band).eligible;
     baseline[marker] = baselineValue;

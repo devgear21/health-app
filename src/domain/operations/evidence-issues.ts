@@ -52,6 +52,7 @@ const reasonCategories: Record<string, EvidenceIssueCategory | "ignored"> = {
   // Comparability between baseline and current.
   method_changed: "method_mismatch",
   device_changed: "device_mismatch",
+  condition_changed: "method_mismatch", // body fat measurement condition (e.g. fasted), part of how it was taken
   normalized_unit_changed: "ignored",
   profile_version_changed: "ignored",
   height_version_changed: "ignored",
