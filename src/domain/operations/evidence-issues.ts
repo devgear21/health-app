@@ -8,6 +8,68 @@ export type EvidenceIssue = {
   reasonCode: string;
 };
 
+/**
+ * The operations category of every reason code the calculation emits. "ignored" codes are deliberately left off the
+ * evidence-issues list: they are not missing, expired, method or device problems (clinical withholds, reference or
+ * profile gaps, version changes, spread and window limits). A unit test fails when the calculation emits a code that
+ * is in neither group, so a new code can't be dropped silently.
+ */
+const reasonCategories: Record<string, EvidenceIssueCategory | "ignored"> = {
+  // Engine, per marker.
+  baseline_missing: "missing",
+  current_missing: "missing",
+  not_comparable: "ignored",
+  // Marker evaluation.
+  scoring_profile_missing: "missing",
+  vo2_evidence_missing: "missing",
+  vo2_minimum_readings: "missing",
+  vo2_method_or_device_mismatch: "method_mismatch",
+  vo2_window_exceeded: "ignored",
+  vo2_reference_not_found: "ignored",
+  waist_required_readings: "missing",
+  waist_protocol_mismatch: "method_mismatch",
+  waist_height_lineage_mismatch: "ignored",
+  waist_duplicate_spread_exceeded: "ignored",
+  waist_ratio_below_review_floor: "ignored",
+  hba1c_minimum_readings: "missing",
+  hba1c_value_missing: "missing",
+  hba1c_context_missing: "missing",
+  hba1c_outside_lab_range: "ignored",
+  hba1c_reliability_uncertain: "ignored",
+  hba1c_known_diabetes: "ignored",
+  hba1c_pregnancy: "ignored",
+  hba1c_interpretation_needed: "ignored",
+  resting_heart_rate_minimum_mornings: "missing",
+  body_fat_minimum_count: "missing",
+  body_fat_condition_missing: "missing",
+  body_fat_comparability_mismatch: "ignored",
+  body_fat_reference_not_found: "ignored",
+  body_fat_below_review_floor: "ignored",
+  sleep_minimum_complete_days: "missing",
+  sleep_timing_incomplete: "missing",
+  sleep_window_exceeded: "ignored",
+  sleep_shift_work_policy_required: "ignored",
+  // Comparability between baseline and current.
+  method_changed: "method_mismatch",
+  device_changed: "device_mismatch",
+  normalized_unit_changed: "ignored",
+  profile_version_changed: "ignored",
+  height_version_changed: "ignored",
+  reference_version_changed: "ignored",
+  correction_lineage_changed: "ignored",
+};
+
+/** The category of one reason (the part after `marker:`), or undefined for a code nobody has classified. */
+export function evidenceIssueCategory(reason: string): EvidenceIssueCategory | "ignored" | undefined {
+  if (Object.hasOwn(reasonCategories, reason)) return reasonCategories[reason];
+  // Codes built from a marker name or a count.
+  if (reason.endsWith("_evidence_expired")) return "expired";
+  if (reason.endsWith("_evidence_missing")) return "missing";
+  if (reason.startsWith("required_marker_missing:")) return "missing";
+  if (reason.startsWith("below_minimum:")) return "ignored";
+  return undefined;
+}
+
 export function projectEvidenceIssues(input: {
   snapshots: Array<{ participantId: string; alias: string; reasonCodes: unknown }>;
 }): EvidenceIssue[] {
@@ -21,14 +83,8 @@ export function projectEvidenceIssues(input: {
       const separator = reasonCode.indexOf(":");
       if (separator < 1) continue;
       const marker = reasonCode.slice(0, separator);
-      const reason = reasonCode.slice(separator + 1);
-      let category: EvidenceIssueCategory | null = null;
-      if (reason.includes("method") && reason.includes("device")) category = "method_mismatch";
-      else if (reason.includes("method_changed") || reason.includes("method_mismatch")) category = "method_mismatch";
-      else if (reason.includes("device_changed") || reason.includes("device_mismatch")) category = "device_mismatch";
-      else if (reason.includes("expired")) category = "expired";
-      else if (reason.includes("missing") || reason.includes("incomplete") || reason.includes("minimum_")) category = "missing";
-      if (!category) continue;
+      const category = evidenceIssueCategory(reasonCode.slice(separator + 1));
+      if (!category || category === "ignored") continue;
       const key = `${snapshot.participantId}:${marker}:${category}`;
       if (!issues.has(key)) issues.set(key, { participantId: snapshot.participantId, alias: snapshot.alias, marker, category, reasonCode });
     }

@@ -40,14 +40,14 @@ describe("bug hunt: evidence and intake", () => {
     expect(() => parseStructuredMeasurementCsv(csv)).toThrowError(expect.objectContaining({ code: "invalid_csv" }));
   });
 
-  // BUG EVID-4: the operations evidence-issue projection drops the waist marker's "not enough readings" reason.
-  it.fails("EVID-4 lists a waist marker with too few readings as missing evidence", () => {
+  // EVID-4 (fixed, issue 07): the waist marker's "not enough readings" reason is listed as missing evidence.
+  it("EVID-4 lists a waist marker with too few readings as missing evidence", () => {
     const issues = projectEvidenceIssues({ snapshots: [{ participantId: "p1", alias: "Alex", reasonCodes: ["waist_height:waist_required_readings"] }] });
     expect(issues).toEqual([{ participantId: "p1", alias: "Alex", marker: "waist_height", category: "missing", reasonCode: "waist_height:waist_required_readings" }]);
   });
 
-  // BUG EVID-4b: waist protocol (method) mismatch is not reported as a method mismatch.
-  it.fails("EVID-4b lists a waist protocol mismatch as a method mismatch", () => {
+  // EVID-4b (fixed, issue 07): a waist protocol (method) mismatch is listed as a method mismatch.
+  it("EVID-4b lists a waist protocol mismatch as a method mismatch", () => {
     const issues = projectEvidenceIssues({ snapshots: [{ participantId: "p1", alias: "Alex", reasonCodes: ["waist_height:waist_protocol_mismatch"] }] });
     expect(issues.map((issue) => issue.category)).toEqual(["method_mismatch"]);
   });
