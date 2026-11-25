@@ -14,6 +14,13 @@ run.sequential("data deletion requests", () => {
   const participantId = randomUUID();
   let requestId = "";
 
+  // Erasure runs only under a verified, versioned retention policy. The env is read when the services are first
+  // imported, so this file sets its own policy before any test imports them, whatever the shell has.
+  const RETENTION_POLICY_VERSION = "synthetic-test-v1";
+  const shellPolicy = { verified: process.env.RETENTION_POLICY_VERIFIED, version: process.env.RETENTION_POLICY_VERSION };
+  process.env.RETENTION_POLICY_VERIFIED = "true";
+  process.env.RETENTION_POLICY_VERSION = RETENTION_POLICY_VERSION;
+
   beforeAll(async () => {
     await pool.query(`insert into "user" (id, name, email, email_verified) values ($1,'Synthetic Participant',$2,true),($3,'Synthetic Administrator',$4,true),($5,'Synthetic Reviewer',$6,true)`, [participantUserId, `rights-${randomUUID()}@example.invalid`, administratorId, `rights-admin-${randomUUID()}@example.invalid`, reviewerId, `rights-reviewer-${randomUUID()}@example.invalid`]);
     await pool.query(`insert into groups (id,name,policy_version) values ($1,'Data Rights Test','draft-test')`, [groupId]);
@@ -41,6 +48,9 @@ run.sequential("data deletion requests", () => {
     await pool.query(`delete from groups where id=$1`, [groupId]);
     await pool.query(`delete from "user" where id in ($1,$2,$3)`, [participantUserId, administratorId, reviewerId]);
     await pool.end();
+    for (const [key, value] of [["RETENTION_POLICY_VERIFIED", shellPolicy.verified], ["RETENTION_POLICY_VERSION", shellPolicy.version]] as const) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
   });
 
   it("records one pending self-service request and audits it", async () => {
@@ -91,7 +101,7 @@ run.sequential("data deletion requests", () => {
     const request = await createOwnDeletionRequest(participantUserId, { reason: "Erase all eligible data", correlationId: randomUUID() });
     await resolveDeletionRequest(administratorId, { groupId, requestId: request.id, outcome: "approved_for_execution", rationale: "Synthetic policy approval test", correlationId: randomUUID() });
     const correlationId = randomUUID();
-    const execution = { groupId, requestId: request.id, policyVersion: "synthetic-test-v1", confirmation: "ERASE_APPROVED_PARTICIPANT_DATA" as const, correlationId };
+    const execution = { groupId, requestId: request.id, policyVersion: RETENTION_POLICY_VERSION, confirmation: "ERASE_APPROVED_PARTICIPANT_DATA" as const, correlationId };
     await expect(executeDeletionRequest(administratorId, execution)).rejects.toMatchObject({ code: "open_dispute_blocked" });
     await pool.query(`update disputes set state='resolved',resolved_at=now() where id=$1`, [disputeId]);
     const configId = randomUUID(); const seasonId = randomUUID(); const runId = randomUUID(); const snapshotId = randomUUID(); const publicationId = randomUUID();

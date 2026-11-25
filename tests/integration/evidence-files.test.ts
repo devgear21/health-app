@@ -114,7 +114,8 @@ run.sequential("private evidence files", () => {
     expect(storageKey).not.toContain("private-report");
     const storedPath = path.join(process.env.PRIVATE_STORAGE_ROOT!, storageKey);
     expect(await readFile(storedPath)).toEqual(Buffer.from(pdfBytes));
-    expect((await stat(storedPath)).mode & 0o777).toBe(0o600);
+    // Windows has no Unix permission bits (NTFS reports 0666 for any file), so owner-only mode is checked elsewhere.
+    if (process.platform !== "win32") expect((await stat(storedPath)).mode & 0o777).toBe(0o600);
   });
 
   it("counts a reading as verified once a report is attached, without changing the stored reading", async () => {
