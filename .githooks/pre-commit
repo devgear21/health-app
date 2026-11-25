@@ -1,0 +1,6 @@
+#!/bin/sh
+# Typecheck and lint before every commit. The slow suites (unit, integration,
+# e2e) are not run here. Installed by the `prepare` script on `pnpm install`.
+set -e
+pnpm typecheck
+pnpm lint

@@ -15,6 +15,8 @@ For the normal environment-driven workflow, copy `.env.example` to `.env.local`,
 
 Quality gates: `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`.
 
+`pnpm install` points git at `.githooks/`, whose pre-commit hook runs `pnpm typecheck` and `pnpm lint` and refuses the commit if either fails. Tests are left to the full check run.
+
 The seed command refuses to run unless `APP_DATA_MODE=synthetic`. The seeded account has all application roles so every test surface is reachable, but all records remain synthetic and the included season is simulation-only.
 
 The seed builds the season the way real use would: 30 synthetic participants enter readings through the app's services, the calculation worker scores them and the result is published. So every score on the dev board comes from the engine. The season is dated relative to the day it was seeded and is ten days from its end. The cast includes one participant ranked on 5 of 6 markers, one unranked for missing VO₂ max, one who stays healthy all season, and the tester, whose HbA1c readings have lab reports attached. Later runs keep the existing fixture. Set `SYNTHETIC_RESEED=1` to rebuild it with today's dates.

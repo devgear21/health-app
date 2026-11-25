@@ -1,6 +1,6 @@
 # Commits run typecheck and lint first
 
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Severity: medium
 Source: retro of the live-standings session, 2026-11-25
@@ -20,9 +20,9 @@ The repo has no pre-commit hook. Typecheck and lint only run when someone rememb
 - It works from Git Bash on Windows and from a POSIX shell.
 
 **Acceptance criteria:**
-- [ ] A commit with a type error or a lint error is refused, with the tool's output shown.
-- [ ] A clean commit goes through.
-- [ ] After `pnpm install` in a fresh clone, the hook is active.
+- [x] A commit with a type error or a lint error is refused, with the tool's output shown.
+- [x] A clean commit goes through.
+- [x] After `pnpm install` in a fresh clone, the hook is active.
 
 **Out of scope:**
 - Running tests in the hook.
