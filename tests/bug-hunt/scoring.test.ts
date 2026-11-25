@@ -113,10 +113,10 @@ describe("scoring bug hunt", () => {
       expect(r.current.sleep).toMatchObject({ eligibility: "eligible", comparable: true });
     });
   });
-  // BUG SCORE-4: Most Improved Overall awarded when every improvement score is 0 (category-awards.ts:38)
-  it.fails("awards: Most Improved Overall is not given when nobody improved", () => {
-    const trace = { improvementScore: "0", markers: {} };
-    const awards = projectCategoryAwards([{ participantId: "a", alias: "A", healthRank: 1, improvementRank: 1, trace }, { participantId: "b", alias: "B", healthRank: 2, improvementRank: 1, trace }]);
+  // SCORE-4 (fixed, issue 09): Most Improved Overall is left out when the top improvement score is not above 0.
+  it("awards: Most Improved Overall is not given when nobody improved", () => {
+    const trace = { markers: {} };
+    const awards = projectCategoryAwards([{ participantId: "a", alias: "A", healthRank: 1, improvementRank: 1, improvementScore: "0", trace }, { participantId: "b", alias: "B", healthRank: 2, improvementRank: 1, improvementScore: "0", trace }]);
     expect(awards.map((a) => a.key)).not.toContain("most_improved");
   });
   // BUG SCORE-5: shareWeights throws for a valid config when covered markers all weigh 0 (engine.ts:59, config.ts:49)

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { awardsHeldBy, projectCategoryAwards, type CategoryCandidate } from "@/domain/engagement/category-awards";
 
-const candidate = (participantId: string, ranks: { health: number | null; improvement: number | null }, progress: Record<string, string>): CategoryCandidate => ({
-  participantId, alias: participantId.toUpperCase(), healthRank: ranks.health, improvementRank: ranks.improvement,
+const candidate = (participantId: string, ranks: { health: number | null; improvement: number | null }, progress: Record<string, string>, improvementScore: string | null = ranks.improvement === null ? null : String(10 - ranks.improvement)): CategoryCandidate => ({
+  participantId, alias: participantId.toUpperCase(), healthRank: ranks.health, improvementRank: ranks.improvement, improvementScore,
   trace: { markers: Object.fromEntries(Object.entries(progress).map(([marker, value]) => [marker, { protectedProgress: value, cappedProgress: "1" }])) },
 });
 
@@ -29,6 +29,15 @@ describe("the brief's category awards", () => {
   it("takes Most Improved Overall and Highest Current Health from the top of those boards", () => {
     expect(holders.most_improved).toEqual(["b"]);
     expect(holders.highest_health).toEqual(["a"]);
+  });
+
+  it("gives Most Improved Overall only when the top improvement score is above 0, shared on a tie", () => {
+    const board = (score: string) => [candidate("p", { health: 1, improvement: 1 }, {}, score), candidate("q", { health: 2, improvement: 1 }, {}, score)];
+    const mostImproved = (score: string) => projectCategoryAwards(board(score)).find((award) => award.key === "most_improved");
+    expect(mostImproved("0")).toBeUndefined();
+    expect(mostImproved("-3")).toBeUndefined();
+    expect(mostImproved("4.5")!.winners.map((winner) => winner.participantId)).toEqual(["p", "q"]);
+    expect(projectCategoryAwards(board("0")).find((award) => award.key === "highest_health")!.winners.map((winner) => winner.participantId)).toEqual(["p"]);
   });
 
   it("never gives an award to someone who is not ranked", () => expect(Object.values(holders).flat()).not.toContain("x"));

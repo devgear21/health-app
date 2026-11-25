@@ -2,7 +2,7 @@ import type { MarkerKey } from "@/domain/policies/config";
 import { Decimal } from "@/domain/scoring/decimal";
 
 export type CategoryAwardKey = "vo2" | "body_composition" | "waist" | "metabolic" | "sleep" | "most_improved" | "highest_health";
-export type CategoryCandidate = { participantId: string; alias: string; healthRank: number | null; improvementRank: number | null; trace: unknown };
+export type CategoryCandidate = { participantId: string; alias: string; healthRank: number | null; improvementRank: number | null; improvementScore: string | null; trace: unknown };
 export type CategoryAward = { key: CategoryAwardKey; title: string; winners: Array<{ participantId: string; alias: string }> };
 export type ProgressMode = "protected" | "capped" | "original";
 
@@ -36,6 +36,8 @@ export function projectCategoryAwards(candidates: CategoryCandidate[], progressM
     let winners: CategoryCandidate[];
     if ("board" in award) {
       winners = ordered.filter((candidate) => (award.board === "improvement" ? candidate.improvementRank : candidate.healthRank) === 1);
+      // Most Improved Overall needs an actual improvement: rank 1 on a board where nobody improved earns nothing.
+      if (award.board === "improvement") winners = winners.filter((candidate) => candidate.improvementScore !== null && new Decimal(candidate.improvementScore).gt(0));
     } else {
       const scored = ordered.flatMap((candidate) => {
         const progress = candidate.improvementRank === null ? null : markerProgress(candidate.trace, award.marker, progressMode);
