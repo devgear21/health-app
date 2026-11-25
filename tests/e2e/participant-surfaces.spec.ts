@@ -93,7 +93,14 @@ test.beforeAll(async () => {
   );
   await pool.query(
     `insert into consent_events (participant_id, actor_id, purpose, notice_version, decision)
-     values ($1, $2, 'health_data_processing', 'draft-browser', 'granted')`,
+     values ($1, $2, 'participation', 'draft-browser', 'acknowledged'),
+            ($1, $2, 'health_data_processing', 'draft-browser', 'granted')`,
+    [fixture.participantId, fixture.userId],
+  );
+  // Onboarding is complete only with both consents and a scoring profile; otherwise the app redirects to /welcome.
+  await pool.query(
+    `insert into scoring_profiles (participant_id, version, age_band, reference_category, verified_height_cm, effective_from, created_by)
+     values ($1, 1, '30-39', 'Male', 175, '2026-01-01', $2)`,
     [fixture.participantId, fixture.userId],
   );
   await pool.query(
@@ -152,6 +159,7 @@ test.afterAll(async () => {
   await pool.query(`delete from import_batches where group_id = $1`, [fixture.groupId]);
   await pool.query(`delete from measurements where group_id = $1`, [fixture.groupId]);
   await pool.query(`delete from consent_events where participant_id = $1`, [fixture.participantId]);
+  await pool.query(`delete from scoring_profiles where participant_id = $1`, [fixture.participantId]);
   await pool.query(`update seasons set current_publication_id = null where id = $1`, [fixture.seasonId]);
   await pool.query(`delete from publications where season_id = $1`, [fixture.seasonId]);
   await pool.query(`delete from score_snapshots where run_id = $1`, [fixture.runId]);
