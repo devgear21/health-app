@@ -35,9 +35,10 @@ export function projectCategoryAwards(candidates: CategoryCandidate[], progressM
   return awards.flatMap((award) => {
     let winners: CategoryCandidate[];
     if ("board" in award) {
-      winners = ordered.filter((candidate) => (award.board === "improvement" ? candidate.improvementRank : candidate.healthRank) === 1);
-      // Most Improved Overall needs an actual improvement: rank 1 on a board where nobody improved earns nothing.
-      if (award.board === "improvement") winners = winners.filter((candidate) => candidate.improvementScore !== null && new Decimal(candidate.improvementScore).gt(0));
+      // Most Improved Overall also needs an actual improvement: rank 1 on a board where nobody improved earns nothing.
+      winners = award.board === "improvement"
+        ? ordered.filter((candidate) => candidate.improvementRank === 1 && candidate.improvementScore !== null && new Decimal(candidate.improvementScore).gt(0))
+        : ordered.filter((candidate) => candidate.healthRank === 1);
     } else {
       const scored = ordered.flatMap((candidate) => {
         const progress = candidate.improvementRank === null ? null : markerProgress(candidate.trace, award.marker, progressMode);

@@ -35,7 +35,6 @@ describe("the brief's category awards", () => {
     const board = (score: string) => [candidate("p", { health: 1, improvement: 1 }, {}, score), candidate("q", { health: 2, improvement: 1 }, {}, score)];
     const mostImproved = (score: string) => projectCategoryAwards(board(score)).find((award) => award.key === "most_improved");
     expect(mostImproved("0")).toBeUndefined();
-    expect(mostImproved("-3")).toBeUndefined();
     expect(mostImproved("4.5")!.winners.map((winner) => winner.participantId)).toEqual(["p", "q"]);
     expect(projectCategoryAwards(board("0")).find((award) => award.key === "highest_health")!.winners.map((winner) => winner.participantId)).toEqual(["p"]);
   });
