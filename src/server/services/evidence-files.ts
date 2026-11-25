@@ -3,16 +3,17 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 
-import { and, desc, eq, isNull, max } from "drizzle-orm";
+import { and, eq, isNull, max } from "drizzle-orm";
 
 import { authorizeResourceAccess } from "@/domain/auth/access-matrix";
 import type { GroupRole } from "@/domain/auth/authorization";
-import { latestConsentDecisions } from "@/domain/profiles/consent";
 import { AccessError } from "@/server/auth/session-authorization";
 import { db } from "@/server/db";
-import { auditEvents, consentEvents, evidenceFiles, measurements, memberships, participants, roleGrants } from "@/server/db/schema";
+import { auditEvents, evidenceFiles, measurements, memberships, participants, roleGrants } from "@/server/db/schema";
 import { env } from "@/server/env";
 import { readPrivateFile, removePrivateFile, writePrivateFile } from "@/server/storage/private-files";
+
+import { currentConsentDecisions } from "./consent-state";
 
 const allowedTypes = new Set(["application/pdf", "image/jpeg", "image/png", "text/csv"]);
 
@@ -55,13 +56,8 @@ export async function storeOwnEvidenceFile(userId: string, input: { file: File; 
         )).where(eq(participants.userId, userId)).for("update").limit(1);
       if (!profile) throw new EvidenceFileError("profile_not_found");
       if (profile.status !== "active") throw new EvidenceFileError("inactive_membership");
-      const decisions = await tx.select({ purpose: consentEvents.purpose, decision: consentEvents.decision })
-        .from(consentEvents).where(and(
-          eq(consentEvents.participantId, profile.id),
-        )).orderBy(desc(consentEvents.occurredAt), desc(consentEvents.createdAt));
-      const latest = new Map<string, string>();
-      for (const decision of decisions) if (!latest.has(decision.purpose)) latest.set(decision.purpose, decision.decision);
-      if (latest.get("health_data_processing") !== "granted" || latest.get("evidence_files") !== "granted") {
+      const consent = await currentConsentDecisions(profile.id, tx);
+      if (consent.health_data_processing !== "granted" || consent.evidence_files !== "granted") {
         throw new EvidenceFileError("consent_required");
       }
       if (input.measurementId) {
@@ -124,9 +120,7 @@ export async function loadEvidenceFile(actorId: string, fileId: string, correlat
     if (!decision.allowed) throw new AccessError("forbidden");
     if (decision.basis !== "self") {
       // Anyone other than the owner needs the owner's evidence-file consent to be currently granted.
-      const events = await tx.select({ purpose: consentEvents.purpose, decision: consentEvents.decision, occurredAt: consentEvents.occurredAt })
-        .from(consentEvents).where(eq(consentEvents.participantId, file.participantId));
-      if (latestConsentDecisions(events).evidence_files !== "granted") throw new AccessError("forbidden");
+      if ((await currentConsentDecisions(file.participantId, tx)).evidence_files !== "granted") throw new AccessError("forbidden");
     }
     const bytes = await readPrivateFile(file.storageKey).catch(() => { throw new EvidenceFileError("not_found"); });
     if (createHash("sha256").update(bytes).digest("hex") !== file.sha256 || bytes.byteLength !== file.byteSize) {

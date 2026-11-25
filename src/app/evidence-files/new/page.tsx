@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
-import { consentEvents, measurements, memberships, participants } from "@/server/db/schema";
+import { measurements, memberships, participants } from "@/server/db/schema";
 import { env } from "@/server/env";
+import { currentConsentDecisions } from "@/server/services/consent-state";
 
 import { AppBar } from "@/ui/app-bar";
 
@@ -20,15 +21,12 @@ export default async function NewEvidenceFilePage() {
       eq(memberships.groupId, participants.groupId), eq(memberships.userId, participants.userId),
     )).where(eq(participants.userId, session.user.id)).limit(1);
   if (!profile || profile.status !== "active") redirect("/profile/settings");
-  const [decisions, measurementRows] = await Promise.all([
-    db.select({ purpose: consentEvents.purpose, decision: consentEvents.decision }).from(consentEvents)
-      .where(eq(consentEvents.participantId, profile.id)).orderBy(desc(consentEvents.occurredAt), desc(consentEvents.createdAt)),
+  const [consent, measurementRows] = await Promise.all([
+    currentConsentDecisions(profile.id),
     db.select({ id: measurements.id, marker: measurements.marker, capturedAt: measurements.capturedAt })
       .from(measurements).where(eq(measurements.participantId, profile.id)).orderBy(desc(measurements.capturedAt)).limit(30),
   ]);
-  const latest = new Map<string, string>();
-  for (const decision of decisions) if (!latest.has(decision.purpose)) latest.set(decision.purpose, decision.decision);
-  const allowed = latest.get("health_data_processing") === "granted" && latest.get("evidence_files") === "granted";
+  const allowed = consent.health_data_processing === "granted" && consent.evidence_files === "granted";
 
   return <><AppBar active="you" /><main className="auth-shell measurement-shell">
     <section className="auth-card wide measurement-card">

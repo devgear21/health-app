@@ -2,15 +2,16 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { submitMeasurementInput } from "@/contracts/measurements";
 import { normalizeManualMeasurement } from "@/domain/evidence/manual-normalization";
 import { reviewState } from "@/domain/evidence/review-policy";
 import { db } from "@/server/db";
-import { auditEvents, consentEvents, measurements, memberships, participants } from "@/server/db/schema";
+import { auditEvents, measurements, memberships, participants } from "@/server/db/schema";
 
+import { currentConsentDecisions } from "./consent-state";
 import { largeChangeFlags } from "./previous-reading";
 
 export class MeasurementSubmissionError extends Error {
@@ -58,11 +59,7 @@ export async function submitOwnMeasurement(userId: string, rawInput: z.input<typ
     if (!profile) throw new MeasurementSubmissionError("profile_not_found");
     if (profile.membershipStatus !== "active") throw new MeasurementSubmissionError("inactive_membership");
 
-    const [healthConsent] = await tx.select({ decision: consentEvents.decision }).from(consentEvents).where(and(
-      eq(consentEvents.participantId, profile.id),
-      eq(consentEvents.purpose, "health_data_processing"),
-    )).orderBy(desc(consentEvents.occurredAt), desc(consentEvents.createdAt)).limit(1);
-    if (healthConsent?.decision !== "granted") throw new MeasurementSubmissionError("consent_required");
+    if ((await currentConsentDecisions(profile.id, tx)).health_data_processing !== "granted") throw new MeasurementSubmissionError("consent_required");
 
     if (input.supersedesId) {
       const [corrected] = await tx.select({ id: measurements.id }).from(measurements).where(and(

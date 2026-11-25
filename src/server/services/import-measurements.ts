@@ -2,14 +2,15 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { normalizeManualMeasurement } from "@/domain/evidence/manual-normalization";
 import { parseStructuredMeasurementCsv, StructuredImportError } from "@/domain/imports/structured-csv";
 import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
-import { auditEvents, consentEvents, importBatches, importRows, measurements, participants } from "@/server/db/schema";
+import { auditEvents, importBatches, importRows, measurements, participants } from "@/server/db/schema";
 
+import { currentConsentDecisions } from "./consent-state";
 import { largeChangeFlags } from "./previous-reading";
 
 type RowErrorCode = "participant_not_found" | "inactive_participant" | "consent_required" | "idempotency_conflict" | "persistence_error";
@@ -82,10 +83,7 @@ export async function importStructuredMeasurements(actorId: string, input: {
         )).limit(1);
         if (!participant) return { error: "participant_not_found" as RowErrorCode };
         if (participant.status !== "active") return { error: "inactive_participant" as RowErrorCode };
-        const [consent] = await tx.select({ decision: consentEvents.decision }).from(consentEvents).where(and(
-          eq(consentEvents.participantId, participant.id), eq(consentEvents.purpose, "health_data_processing"),
-        )).orderBy(desc(consentEvents.occurredAt), desc(consentEvents.createdAt)).limit(1);
-        if (consent?.decision !== "granted") return { error: "consent_required" as RowErrorCode };
+        if ((await currentConsentDecisions(participant.id, tx)).health_data_processing !== "granted") return { error: "consent_required" as RowErrorCode };
 
         const normalized = normalizeManualMeasurement(row.input.measurement);
         const hash = payloadHash({ participantId: participant.id, ...row.input });
