@@ -153,8 +153,13 @@ function evaluateMarker(marker: MarkerKey, all: CalculationMeasurement[], endExc
   }
   const aggregate = aggregateSleepDays(selected.map((reading) => ({ id: reading.id, date: localDate(reading), durationHours: Number(text(reading.normalizedPayload, "durationHours")), onsetMinute: number(reading.originalPayload, "onsetMinute"), wakeMinute: number(reading.originalPayload, "wakeMinute"), timezoneOffsetMinutes: number(reading.originalPayload, "timezoneOffsetMinutes"), shiftWork: boolean(reading.originalPayload, "shiftWork") })), input.evidencePolicy.sleepMode, { minimumDays: rules.sleep.minimumReadings, windowDays: rules.sleep.windowDays });
   if (aggregate.status === "provisional") return { ...provisional(aggregate.reasons[0]!), reasons: aggregate.reasons };
-  const averageHours = canonical(Decimal.sum(...selected.filter((reading) => aggregate.selectedIds.includes(reading.id)).map((reading) => new Decimal(text(reading.normalizedPayload, "durationHours") ?? "0"))).div(aggregate.selectedIds.length));
-  return scored(aggregate, { status: "eligible", score: aggregate.value, flags: [] }, `sleep|${selected[0]!.method}|${selected[0]!.deviceModel ?? ""}`, averageHours);
+  const nights = selected.filter((reading) => aggregate.selectedIds.includes(reading.id));
+  const averageHours = canonical(Decimal.sum(...nights.map((reading) => new Decimal(text(reading.normalizedPayload, "durationHours") ?? "0"))).div(nights.length));
+  // Comparable only when every night used shares one method and device. A mixed window's signature names its own
+  // nights, so it never matches a single-device window, nor a mixed window built from different nights.
+  const methodDevices = new Set(nights.map((reading) => `${reading.method}|${reading.deviceModel ?? ""}`));
+  const signature = methodDevices.size === 1 ? `sleep|${[...methodDevices][0]}` : `sleep|mixed|${nights.map((reading) => reading.id).join(",")}`;
+  return scored(aggregate, { status: "eligible", score: aggregate.value, flags: [] }, signature, averageHours);
 }
 
 function evaluateVo2(own: CalculationMeasurement[], endExclusive: string, input: ParticipantCalculationInput, profile: FrozenSeasonProfile): Reduced {

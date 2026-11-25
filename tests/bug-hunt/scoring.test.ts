@@ -90,14 +90,28 @@ describe("scoring bug hunt", () => {
       expect(r.current.vo2).toMatchObject({ eligibility: "eligible", selectedIds: ["l0", "l1"] });
     });
   });
-  // BUG SCORE-3: sleep comparability signature comes from the first reading only (participant.ts:148)
-  it.fails("sleep: a current window mostly on another device is not comparable with the baseline device", () => {
+  // SCORE-3 (fixed, issue 05): sleep is comparable only when every night used shares one method and device.
+  describe("sleep: comparable only when every night shares one method and device", () => {
     const s = (id: string, d: string, dev: string) => m({ id, marker: "sleep", capturedAt: `${d}T07:00:00Z`, normalizedPayload: { durationHours: "7.5" }, method: "Wearable", deviceModel: dev });
     const days = (from: number, n: number, month: string) => Array.from({ length: n }, (_, i) => `2027-${month}-${String(from + i).padStart(2, "0")}`);
-    const base = days(1, 12, "01").map((d, i) => s(`b${i}`, d, "ring-a"));
-    const cur = [s("c0", "2027-03-01", "ring-a"), ...days(2, 12, "03").map((d, i) => s(`c${i + 1}`, d, "watch-b"))];
-    const r = run("sleep", [...base, ...cur], "2027-03-14");
-    expect(r.current.sleep?.comparable).toBe(false);
+    it("a current window mostly on another device is not comparable with the baseline device", () => {
+      const base = days(1, 12, "01").map((d, i) => s(`b${i}`, d, "ring-a"));
+      const cur = [s("c0", "2027-03-01", "ring-a"), ...days(2, 12, "03").map((d, i) => s(`c${i + 1}`, d, "watch-b"))];
+      const r = run("sleep", [...base, ...cur], "2027-03-14");
+      expect(r.current.sleep?.comparable).toBe(false);
+    });
+    it("two windows that both mix the same devices are not comparable", () => {
+      const base = [s("b0", "2027-01-01", "ring-a"), ...days(2, 12, "01").map((d, i) => s(`b${i + 1}`, d, "watch-b"))];
+      const cur = [s("c0", "2027-03-01", "ring-a"), ...days(2, 12, "03").map((d, i) => s(`c${i + 1}`, d, "watch-b"))];
+      const r = run("sleep", [...base, ...cur], "2027-03-14");
+      expect(r.current.sleep?.comparable).toBe(false);
+    });
+    it("windows on the same single device stay comparable", () => {
+      const base = days(1, 12, "01").map((d, i) => s(`b${i}`, d, "ring-a"));
+      const cur = days(1, 13, "03").map((d, i) => s(`c${i}`, d, "ring-a"));
+      const r = run("sleep", [...base, ...cur], "2027-03-14");
+      expect(r.current.sleep).toMatchObject({ eligibility: "eligible", comparable: true });
+    });
   });
   // BUG SCORE-4: Most Improved Overall awarded when every improvement score is 0 (category-awards.ts:38)
   it.fails("awards: Most Improved Overall is not given when nobody improved", () => {
