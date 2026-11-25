@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import pg from "pg";
 
@@ -22,6 +22,9 @@ const fixture = {
   email: `browser-${randomUUID()}@example.invalid`,
   password: "synthetic-browser-password-123",
 };
+
+// Signed in once per project: Better Auth allows three sign-ins per 10 s, fewer than this file's tests need.
+let sessionCookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
 
 async function assertAccessiblePage(page: Page) {
   await expect(page.locator("main")).toHaveCount(1);
@@ -68,7 +71,7 @@ async function assertAccessiblePage(page: Page) {
   expect(focus.visible, `Keyboard focus was not visible on ${focus.tag}`).toBe(true);
 }
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser, baseURL }) => {
   await mkdir(process.env.PRIVATE_STORAGE_ROOT!, { recursive: true, mode: 0o700 });
   await pool.query(`insert into groups (id, name, policy_version) values ($1, 'Browser QA Group', 'draft-browser')`, [fixture.groupId]);
   await pool.query(
@@ -150,6 +153,16 @@ test.beforeAll(async () => {
     [fixture.publicationId, fixture.seasonId, fixture.runId, `publication-${fixture.publicationId}`, fixture.userId],
   );
   await pool.query(`update seasons set current_publication_id = $1 where id = $2`, [fixture.publicationId, fixture.seasonId]);
+
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(fixture.email);
+  await page.getByLabel("Password").fill(fixture.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  sessionCookies = await context.cookies();
+  await context.close();
 });
 
 test.afterAll(async () => {
@@ -176,11 +189,7 @@ test.afterAll(async () => {
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(fixture.email);
-  await page.getByLabel("Password").fill(fixture.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.context().addCookies(sessionCookies);
   await page.goto("/profile/settings");
   await expect(page).toHaveURL(/\/profile\/settings$/);
 });
@@ -239,17 +248,31 @@ test("authenticated participant surfaces remain readable and navigable", async (
   const reviewBundle = await exportResponse.json() as { manifest: { contentHash: string }; payload: { snapshots: unknown[] } };
   expect(reviewBundle.manifest.contentHash).toMatch(/^[a-f0-9]{64}$/);
   expect(reviewBundle.payload.snapshots).toHaveLength(2);
+});
+
+// Kept apart from the behaviour test so a slow run is reported as a timing failure, not a broken surface.
+test("authenticated participant reads stay within the response-time budget", async ({ page }) => {
+  const routes = ["/profile/settings", "/dashboard", "/leaderboard"];
+  async function timedRead(route: string) {
+    const started = performance.now();
+    const response = await page.goto(route, { waitUntil: "domcontentloaded" });
+    const elapsed = performance.now() - started;
+    expect(response?.status()).toBe(200);
+    await expect(page.locator("h1")).toBeVisible();
+    return elapsed;
+  }
+
+  // A just-started server's first requests load route modules, open database connections and fill caches;
+  // those reads are not sampled.
+  const warmUpRounds = 2;
+  const sampledRounds = 5;
+  for (let round = 0; round < warmUpRounds; round += 1) {
+    for (const route of routes) await timedRead(route);
+  }
 
   const samples: number[] = [];
-  const routes = ["/profile/settings", "/dashboard", "/leaderboard"];
-  for (let round = 0; round < 5; round += 1) {
-    for (const route of routes) {
-      const started = performance.now();
-      const response = await page.goto(route, { waitUntil: "domcontentloaded" });
-      samples.push(performance.now() - started);
-      expect(response?.status()).toBe(200);
-      await expect(page.locator("h1")).toBeVisible();
-    }
+  for (let round = 0; round < sampledRounds; round += 1) {
+    for (const route of routes) samples.push(await timedRead(route));
   }
   const ordered = [...samples].sort((left, right) => left - right);
   const p95 = ordered[Math.ceil(ordered.length * 0.95) - 1]!;

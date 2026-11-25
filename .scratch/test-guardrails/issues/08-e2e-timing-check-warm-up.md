@@ -1,6 +1,6 @@
 # The e2e response-time check measures a warm server
 
-Status: ready-for-agent
+Status: done
 Category: bug
 Severity: low
 Source: retro of the live-standings session, 2026-11-25
@@ -20,8 +20,8 @@ Source: retro of the live-standings session, 2026-11-25
 - The 2 s p95 budget is unchanged.
 
 **Acceptance criteria:**
-- [ ] `npm run build && npm run test:e2e` passes on both projects three runs in a row.
-- [ ] Slowing one sampled page artificially (e.g. a temporary 3 s delay) still fails the timing test.
+- [x] `npm run build && npm run test:e2e` passes on both projects three runs in a row.
+- [x] Slowing one sampled page artificially (e.g. a temporary 3 s delay) still fails the timing test.
 
 **Out of scope:**
 - Changing the budget or the pages sampled.
