@@ -38,6 +38,8 @@ function parseCsv(content: string): string[][] {
   let row: string[] = [];
   let field = "";
   let quoted = false;
+  // After a closing quote only a delimiter or the end of the record may follow.
+  let afterClosingQuote = false;
 
   for (let index = 0; index < content.length; index += 1) {
     const character = content[index];
@@ -47,10 +49,15 @@ function parseCsv(content: string): string[][] {
         index += 1;
       } else if (character === '"') {
         quoted = false;
+        afterClosingQuote = true;
       } else {
         field += character;
       }
       continue;
+    }
+    if (afterClosingQuote && character !== "," && character !== "\n" &&
+      !(character === "\r" && (index + 1 === content.length || content[index + 1] === "\n"))) {
+      throw new StructuredImportError("invalid_csv");
     }
     if (character === '"') {
       if (field.length > 0) throw new StructuredImportError("invalid_csv");
@@ -58,11 +65,13 @@ function parseCsv(content: string): string[][] {
     } else if (character === ",") {
       row.push(field);
       field = "";
+      afterClosingQuote = false;
     } else if (character === "\n") {
       row.push(field.replace(/\r$/, ""));
       rows.push(row);
       row = [];
       field = "";
+      afterClosingQuote = false;
     } else {
       field += character;
     }

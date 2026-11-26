@@ -73,4 +73,29 @@ describe("structured measurement CSV v1", () => {
     expect(() => parseStructuredMeasurementCsv(`${header}\n${header}\n${header}`, 1)).toThrowError(expect.objectContaining({ code: "too_many_rows" }));
     expect(new StructuredImportError("empty_file").message).toBe("empty_file");
   });
+
+  const vo2Row = (method: string, device = "Device A", id = "evt-1") =>
+    `health-measurements-v2,${participantId},${id},2026-01-10T08:00:00Z,Etc/UTC,vo2_max,42,ml/kg/min,${method},${device}`;
+
+  const lineEndings = [["LF", "\n"], ["CRLF", "\r\n"]];
+
+  it.each(lineEndings)("rejects text after a closing quote, including after an empty quoted field (%s)", (_name, eol) => {
+    const rows = ['"Laboratory test"x', '"Laboratory test" ', '""x', '"Lab""test"x'].map((method) => vo2Row(method));
+    rows.push(vo2Row("Lab", '"Device A"x'));
+    for (const row of rows) {
+      expect(() => parseStructuredMeasurementCsv([header, row, vo2Row("Lab", "Device A", "evt-2")].join(eol)))
+        .toThrowError(expect.objectContaining({ code: "invalid_csv" }));
+    }
+  });
+
+  it.each(lineEndings)("keeps escaped quotes and quoted last fields with %s line endings", (_name, eol) => {
+    const csv = [header, vo2Row('"Lab ""gold"" test"', '"Device A"'), vo2Row('"Lab"', '"Device ""B"""', "evt-2")].join(eol) + eol;
+
+    const result = parseStructuredMeasurementCsv(csv);
+    expect(result.failures).toEqual([]);
+    expect(result.rows.map((parsed) => [parsed.input.method, parsed.input.deviceModel])).toEqual([
+      ['Lab "gold" test', "Device A"],
+      ["Lab", 'Device "B"'],
+    ]);
+  });
 });

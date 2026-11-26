@@ -34,8 +34,8 @@ describe("bug hunt: evidence and intake", () => {
     expect(result.failures).toEqual([{ line: 2, code: "invalid_measurement" }, { line: 3, code: "invalid_measurement" }]);
   });
 
-  // BUG EVID-3: characters after a closing quote are silently glued onto the field, while characters before an opening quote are rejected.
-  it.fails("EVID-3 rejects text after a closing quote as malformed CSV", () => {
+  // EVID-3 (fixed, issue 15): characters after a closing quote make the file invalid_csv, like characters before an opening quote.
+  it("EVID-3 rejects text after a closing quote as malformed CSV", () => {
     const csv = [header, row("vo2_max", "42", "ml/kg/min", '"Laboratory test"x')].join("\n");
     expect(() => parseStructuredMeasurementCsv(csv)).toThrowError(expect.objectContaining({ code: "invalid_csv" }));
   });
