@@ -1,6 +1,6 @@
 # Lint rejects hand-written marker-kind mappings in pages
 
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Severity: medium
 Source: retro of the live-standings session, 2026-11-25
@@ -21,9 +21,9 @@ The literals are legitimate in contracts, normalisation, CSV import and the log 
 - The message says to use `sourceMarkers`, `logReadingHref` or `scoredMarkerFor` from `@/domain/policies/markers`.
 
 **Acceptance criteria:**
-- [ ] `pnpm lint` passes on the current tree.
-- [ ] Adding `` href={`/measurements/new?marker=${marker === "vo2" ? "vo2_max" : marker}`} `` to `src/app/progress/page.tsx` fails lint with that message.
-- [ ] Contracts, domain and `src/app/measurements/new/**` are unaffected.
+- [x] `pnpm lint` passes on the current tree.
+- [x] Adding `` href={`/measurements/new?marker=${marker === "vo2" ? "vo2_max" : marker}`} `` to `src/app/progress/page.tsx` fails lint with that message.
+- [x] Contracts, domain and `src/app/measurements/new/**` are unaffected.
 
 **Out of scope:**
 - Renaming measurement kinds or scored markers.
