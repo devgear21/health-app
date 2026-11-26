@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { structuredImportColumns, structuredImportRow, type StructuredImportRow } from "@/contracts/imports";
 import { submitMeasurementInput, type SubmitMeasurementInput } from "@/contracts/measurements";
+import { normalizeManualMeasurement } from "@/domain/evidence/manual-normalization";
 import { acceptedMethods } from "@/domain/evidence/methods";
 
 export type ImportRowFailure = {
@@ -93,6 +94,17 @@ function measurementFor(row: StructuredImportRow): z.input<typeof submitMeasurem
   }
 }
 
+// Normalisation owns the physiological bounds, so a row it would reject is invalid here too.
+function passesNormalization(measurement: SubmitMeasurementInput["measurement"]): boolean {
+  try {
+    normalizeManualMeasurement(measurement);
+    return true;
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
 export function parseStructuredMeasurementCsv(content: string, maximumRows = 5_000): StructuredImportResult {
   const normalizedContent = content.startsWith("\uFEFF") ? content.slice(1) : content;
   if (normalizedContent.trim().length === 0) throw new StructuredImportError("empty_file");
@@ -129,7 +141,7 @@ export function parseStructuredMeasurementCsv(content: string, maximumRows = 5_0
     });
     // Resting heart rate scoring depends on the method name (a wearable 30-day figure counts alone), so free text is not allowed.
     const unknownRestingHeartRateMethod = row.marker === "resting_heart_rate" && !(acceptedMethods.resting_heart_rate as readonly string[]).includes(row.method);
-    if (!inputResult.success || unknownRestingHeartRateMethod) {
+    if (!inputResult.success || unknownRestingHeartRateMethod || !passesNormalization(inputResult.data.measurement)) {
       failures.push({ line, code: "invalid_measurement" });
       return;
     }

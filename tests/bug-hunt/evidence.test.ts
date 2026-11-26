@@ -26,8 +26,8 @@ describe("bug hunt: evidence and intake", () => {
     expect(result.failures).toEqual([{ line: 2, code: "invalid_measurement" }]);
   });
 
-  // BUG EVID-2: rows that normalization rejects as impossible (zero value, sleep > 24 h) pass the parser as valid rows.
-  it.fails("EVID-2 reports impossible values as invalid_measurement at parse time", () => {
+  // EVID-2 (fixed, issue 08): rows that normalization rejects as impossible (zero value, sleep > 24 h) fail at parse time.
+  it("EVID-2 reports impossible values as invalid_measurement at parse time", () => {
     const csv = [header, row("resting_heart_rate", "0", "bpm", "Manual pulse on waking", "a"), row("sleep", "1500", "minutes", "Wearable", "b")].join("\n");
     const result = parseStructuredMeasurementCsv(csv);
     for (const parsed of result.rows) expect(() => normalizeManualMeasurement(parsed.input.measurement)).not.toThrow();

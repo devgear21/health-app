@@ -1,6 +1,6 @@
 # Impossible CSV values pass parsing and are reported as a persistence error
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: medium
 Source: [bug hunt 2026-11-24](../BUGS.md) (EVID-2)

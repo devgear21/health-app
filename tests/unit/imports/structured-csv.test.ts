@@ -47,6 +47,26 @@ describe("structured measurement CSV v1", () => {
     ]);
   });
 
+  it("reports values that manual normalisation would reject as invalid_measurement while valid rows still import", () => {
+    const row = (id: string, marker: string, value: string, unit: string, method: string) =>
+      `health-measurements-v2,${participantId},${id},2026-01-10T08:00:00Z,Etc/UTC,${marker},${value},${unit},${method},Device A`;
+    const csv = [
+      header,
+      row("zero-rhr", "resting_heart_rate", "0", "bpm", "Manual pulse on waking"),
+      row("good", "sleep", "1440", "minutes", "wearable"),
+      row("long-sleep", "sleep", "1500", "minutes", "wearable"),
+      row("zero-weight", "body_weight", "0", "kg", "scale"),
+    ].join("\n");
+
+    const result = parseStructuredMeasurementCsv(csv);
+    expect(result.rows.map((parsed) => parsed.sourceEventId)).toEqual(["good"]);
+    expect(result.failures).toEqual([
+      { line: 2, code: "invalid_measurement" },
+      { line: 4, code: "invalid_measurement" },
+      { line: 5, code: "invalid_measurement" },
+    ]);
+  });
+
   it("rejects schema drift, unclosed quotes and oversized batches at the file boundary", () => {
     expect(() => parseStructuredMeasurementCsv("wrong,header\n1,2")).toThrowError(expect.objectContaining({ code: "invalid_header" }));
     expect(() => parseStructuredMeasurementCsv(`${header}\n"unclosed`)).toThrowError(expect.objectContaining({ code: "invalid_csv" }));
