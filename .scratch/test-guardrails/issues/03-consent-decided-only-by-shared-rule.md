@@ -1,6 +1,6 @@
 # A test fails when code decides consent without the shared tie rule
 
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Severity: high
 Source: retro of the live-standings session, 2026-11-25
