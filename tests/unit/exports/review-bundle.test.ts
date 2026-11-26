@@ -20,14 +20,22 @@ describe("independent review bundle", () => {
     expect(sha256Canonical(value)).toBe(createHash("sha256").update(expected).digest("hex"));
   });
 
-  it("removes embedded evidence while retaining calculation outputs", () => {
+  it("removes embedded evidence and marker measurement ids while retaining calculation outputs", () => {
     const sanitized = sanitizeCalculationTrace({
       healthScore: "82",
-      markers: { vo2: { currentScore: "80", weightedHealth: "16" } },
+      markers: {
+        vo2: {
+          currentScore: "80", weightedHealth: "16",
+          baselineSelectedIds: ["measurement-base"], currentSelectedIds: ["measurement-secret", "measurement-other"],
+        },
+      },
       evidence: { current: { vo2: { selectedIds: ["measurement-secret"], value: "42" } } },
     });
-    expect(sanitized).toEqual({ healthScore: "82", markers: { vo2: { currentScore: "80", weightedHealth: "16" } } });
-    expect(JSON.stringify(sanitized)).not.toMatch(/measurement-secret|"42"/);
+    expect(sanitized).toEqual({
+      healthScore: "82",
+      markers: { vo2: { currentScore: "80", weightedHealth: "16", baselineSelectedCount: 1, currentSelectedCount: 2 } },
+    });
+    expect(JSON.stringify(sanitized)).not.toMatch(/measurement-|"42"/);
   });
 
   it("publishes independently recomputable section counts and content hash", () => {

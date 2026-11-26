@@ -46,14 +46,14 @@ describe("bug hunt: access, profiles, scheduling, dashboard", () => {
     expect(canonicalJson({ a: 1, B: 2 })).toBe('{"B":2,"a":1}');
   });
 
-  // BUG ACC-5: sanitizeCalculationTrace drops `evidence` but the same measurement ids survive in
-  // markers[*].currentSelectedIds / baselineSelectedIds, which every ranked snapshot carries.
-  it.fails("ACC-5 the review export's sanitized trace does not carry the measurement ids it strips from evidence", () => {
+  // ACC-5: sanitizeCalculationTrace must drop `evidence` and also markers[*].currentSelectedIds /
+  // baselineSelectedIds, which every ranked snapshot carries and which hold the same measurement ids.
+  it("ACC-5 the review export's sanitized trace does not carry the measurement ids it strips from evidence", () => {
     const sanitized = sanitizeCalculationTrace({
       healthScore: "82",
       markers: { vo2: { currentScore: "80", baselineSelectedIds: ["measurement-base"], currentSelectedIds: ["measurement-secret"] } },
       evidence: { current: { vo2: { selectedIds: ["measurement-secret"], reading: "42" } } },
     });
-    expect(JSON.stringify(sanitized)).not.toMatch(/measurement-secret/);
+    expect(JSON.stringify(sanitized)).not.toMatch(/measurement-/);
   });
 });

@@ -1,6 +1,6 @@
 # Review export's sanitized trace still contains measurement ids
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: low
 Source: [bug hunt 2026-11-24](../BUGS.md) (ACC-5)
