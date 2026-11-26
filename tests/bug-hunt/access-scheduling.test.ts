@@ -40,9 +40,9 @@ describe("bug hunt: access, profiles, scheduling, dashboard", () => {
     })).toThrowError(/absolute non-temporary path/);
   });
 
-  // BUG ACC-4: canonicalJson sorts keys with localeCompare (locale/ICU dependent, case-folding), so an independent
-  // reviewer recomputing "sorted-json-v1" with an ordinary code-point key sort gets a different content hash.
-  it.fails("ACC-4 canonical JSON orders keys by code point so the hash is independently recomputable", () => {
+  // ACC-4: canonicalJson must sort keys by code point (not localeCompare, which is locale/ICU dependent and
+  // case-folding), so an independent reviewer recomputing "sorted-json-v1" with a standard key sort gets the same hash.
+  it("ACC-4 canonical JSON orders keys by code point so the hash is independently recomputable", () => {
     expect(canonicalJson({ a: 1, B: 2 })).toBe('{"B":2,"a":1}');
   });
 

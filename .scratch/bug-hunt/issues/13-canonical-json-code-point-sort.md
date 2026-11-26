@@ -1,6 +1,6 @@
 # Review-bundle canonical JSON sorts keys by locale, not code point
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: low
 Source: [bug hunt 2026-11-24](../BUGS.md) (ACC-4)

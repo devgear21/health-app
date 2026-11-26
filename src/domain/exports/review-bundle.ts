@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 
+// "sorted-json-v1": object keys ordered by UTF-16 code unit (plain `<`), never localeCompare, so the hash is
+// locale-independent and matches standard sorted-keys tools.
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (value && typeof value === "object") {
     return `{${Object.entries(value as Record<string, unknown>)
-      .sort(([left], [right]) => left.localeCompare(right))
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
   }
   return JSON.stringify(value);
