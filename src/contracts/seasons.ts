@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { unweightedActiveMarker, unweightedActiveMarkerMessage } from "@/domain/policies/config";
 import { defaultEvidenceRules, maximumWindowDays, minimumWindowDays } from "@/domain/policies/evidence-rules";
 
 const marker = z.enum(["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"]);
@@ -74,10 +75,19 @@ export const scoringRulesInput = z.object({
   }
 });
 
+/**
+ * Rules as an admin saves them: stricter than stored rules. Stored configs are read with scoringRulesInput alone, so
+ * one saved before a save-time rule existed still loads unchanged, and the calculation's own validation reports it.
+ */
+export const newScoringRulesInput = scoringRulesInput.superRefine((rules, context) => {
+  const unweighted = unweightedActiveMarker(rules.weights, rules.activeMarkers);
+  if (unweighted) context.addIssue({ code: "custom", path: ["weights", unweighted], message: unweightedActiveMarkerMessage(unweighted) });
+});
+
 export const createScoringConfigInput = z.object({
   groupId: z.string().uuid(),
   version: z.string().trim().min(1).max(100),
-  rules: scoringRulesInput,
+  rules: newScoringRulesInput,
   rationale: z.string().trim().min(1).max(2000),
   correlationId: z.string().uuid(),
 });

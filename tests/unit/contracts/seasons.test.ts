@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createSeasonInput, scoringRulesInput, seasonWindowsValid } from "@/contracts/seasons";
+import { createSeasonInput, newScoringRulesInput, scoringRulesInput, seasonWindowsValid } from "@/contracts/seasons";
 
 const rules = {
   activation: "simulation_only" as const,
@@ -40,6 +40,13 @@ describe("season scoring rules", () => {
   it("rejects invalid aggregation policy values and inverted bands", () => {
     expect(() => scoringRulesInput.parse({ ...rules, evidencePolicy: { ...rules.evidencePolicy, bodyFatMinimumCount: 0 } })).toThrow();
     expect(() => scoringRulesInput.parse({ ...rules, healthyBands: { vo2: { minimum: "90", maximum: "80" } } })).toThrow(/minimum cannot exceed maximum/);
+  });
+
+  it("rejects a new config with an active marker whose weight is zero, but still reads one already stored", () => {
+    const twoMarkers = { ...rules, activeMarkers: ["vo2", "sleep"], healthyBands: { ...rules.healthyBands, sleep: { minimum: "7" } } };
+    expect(() => newScoringRulesInput.parse(twoMarkers)).toThrow(/active marker sleep must have a positive weight/);
+    expect(newScoringRulesInput.parse({ ...twoMarkers, weights: { ...rules.weights, vo2: "60", sleep: "40" } }).activeMarkers).toEqual(["vo2", "sleep"]);
+    expect(scoringRulesInput.parse(twoMarkers).activeMarkers).toEqual(["vo2", "sleep"]);
   });
 
   it("keeps coverage rules optional and checks them against the active markers", () => {

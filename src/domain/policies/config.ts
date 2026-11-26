@@ -24,8 +24,10 @@ import { markerOrder } from "./markers";
 export function validateConfig(config: ScoringConfig): ScoringConfig {
   if (!config.version.trim()) throw new Error("configuration version is required");
   if (new Set(config.activeMarkers).size !== config.activeMarkers.length || config.activeMarkers.length === 0) throw new Error("active markers must be unique and non-empty");
+  const unweighted = unweightedActiveMarker(config.weights, config.activeMarkers);
+  if (unweighted) throw new Error(unweightedActiveMarkerMessage(unweighted));
   const weights = config.activeMarkers.map((marker) => new Decimal(config.weights[marker]));
-  if (weights.some((weight) => weight.lt(0)) || Decimal.sum(...weights).minus(100).abs().gt("0.000000001")) throw new Error("active weights must total 100");
+  if (Decimal.sum(...weights).minus(100).abs().gt("0.000000001")) throw new Error("active weights must total 100");
   for (const marker of markerOrder) {
     if (!config.activeMarkers.includes(marker) && !new Decimal(config.weights[marker]).eq(0)) throw new Error("inactive marker weights must be zero");
   }
@@ -36,6 +38,18 @@ export function validateConfig(config: ScoringConfig): ScoringConfig {
   if (config.requiredMarkers?.some((marker) => !config.activeMarkers.includes(marker))) throw new Error("required markers must be active");
   if (config.activation === "official" && (!config.approvalsComplete || config.state !== "frozen")) throw new Error("official activation requires a frozen config and complete approval record");
   return config;
+}
+
+/**
+ * The first active marker whose weight is not above 0. Such a config is rejected: a participant covering only
+ * unweighted markers would leave weight sharing nothing to share.
+ */
+export function unweightedActiveMarker(weights: Record<MarkerKey, string>, activeMarkers: MarkerKey[]): MarkerKey | undefined {
+  return activeMarkers.find((marker) => new Decimal(weights[marker]).lte(0));
+}
+
+export function unweightedActiveMarkerMessage(marker: MarkerKey): string {
+  return `active marker ${marker} must have a positive weight; give it a weight above 0 or make it inactive`;
 }
 
 export function withoutBodyFat(config: ScoringConfig): ScoringConfig {

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { calculateParticipant, type CalculationMeasurement } from "@/domain/calculation/participant";
-import type { MarkerKey, ScoringConfig } from "@/domain/policies/config";
+import { type MarkerKey, type ScoringConfig, validateConfig } from "@/domain/policies/config";
 import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
-import { scoreParticipant } from "@/domain/scoring/engine";
 import { projectCategoryAwards } from "@/domain/engagement/category-awards";
 
 const profile = { profileVersion: "profile-v1", ageBand: "20-29", referenceCategory: "Male" as const, verifiedHeightCm: "180", heightVersion: "height-v1", referenceVersion: "synthetic-ref-v1" };
@@ -119,10 +118,9 @@ describe("scoring bug hunt", () => {
     const awards = projectCategoryAwards([{ participantId: "a", alias: "A", healthRank: 1, improvementRank: 1, improvementScore: "0", trace }, { participantId: "b", alias: "B", healthRank: 2, improvementRank: 1, improvementScore: "0", trace }]);
     expect(awards.map((a) => a.key)).not.toContain("most_improved");
   });
-  // BUG SCORE-5: shareWeights throws for a valid config when covered markers all weigh 0 (engine.ts:59, config.ts:49)
-  it.fails("engine: zero-weight active marker sharing does not crash", () => {
+  // SCORE-5 (fixed, issue 10): a config with a zero-weight active marker is rejected, so weight sharing never sees one.
+  it("config: a zero-weight active marker is rejected before it reaches the engine", () => {
     const cfg: ScoringConfig = { ...config("vo2"), weights: { ...config("vo2").weights, sleep: "0" }, activeMarkers: ["vo2", "sleep"], minimumMarkers: 1, requiredMarkers: ["sleep"] };
-    const ev = { selectedIds: ["x"], score: "50", eligibility: "eligible" as const, comparable: true, maintenanceEligible: false, reasons: [] };
-    expect(() => scoreParticipant({ config: cfg, baseline: { sleep: ev }, current: { sleep: ev } })).not.toThrow();
+    expect(() => validateConfig(cfg)).toThrow(/active marker sleep must have a positive weight/);
   });
 });

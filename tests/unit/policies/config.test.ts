@@ -14,6 +14,12 @@ describe("ADM-02 configuration validation", () => {
     expect(() => validateConfig({ ...draft, weights: { ...draft.weights, sleep: "9" } })).toThrow(/weights/);
     expect(() => validateConfig({ ...draft, healthShare: "60" })).toThrow(/shares/);
   });
+  it("rejects an active marker without a positive weight, naming the marker", () => {
+    const zeroSleep = { ...draft, weights: { ...draft.weights, vo2: "35", sleep: "0" } };
+    expect(() => validateConfig(zeroSleep)).toThrow(/active marker sleep must have a positive weight/);
+    expect(() => validateConfig({ ...draft, weights: { ...draft.weights, vo2: "45", sleep: "-10" } })).toThrow(/active marker sleep must have a positive weight/);
+    expect(validateConfig({ ...zeroSleep, activeMarkers: draft.activeMarkers.filter((marker) => marker !== "sleep") })).toMatchObject({ weights: { sleep: "0" } });
+  });
   it("accepts a coverage rule only within the active markers", () => {
     expect(validateConfig({ ...draft, minimumMarkers: 5, requiredMarkers: ["vo2"] })).toMatchObject({ minimumMarkers: 5 });
     expect(() => validateConfig({ ...draft, minimumMarkers: 7 })).toThrow(/minimum markers/);

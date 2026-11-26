@@ -1,6 +1,6 @@
 # A validated config can crash the calculation run (zero-weight active marker)
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: low
 Source: [bug hunt 2026-11-24](../BUGS.md) (SCORE-5)
