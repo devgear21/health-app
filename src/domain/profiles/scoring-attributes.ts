@@ -1,14 +1,11 @@
+import { calendarDateParts } from "@/domain/dates";
+
 import type { ConsentDecision, ConsentPurpose } from "./consent";
 
-const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/;
-
 function parts(value: string): [number, number, number] {
-  const match = isoDate.exec(value);
-  if (!match) throw new RangeError("date must be YYYY-MM-DD");
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const check = new Date(Date.UTC(year, month - 1, day));
-  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) throw new RangeError("date does not exist");
-  return [year, month, day];
+  const date = calendarDateParts(value);
+  if (!date) throw new RangeError("date must be a real YYYY-MM-DD calendar date");
+  return date;
 }
 
 // Decade bands match the reference tables ("30-39"). Ages the tables do not cover still get a band, so they resolve as outside scope rather than being clamped.

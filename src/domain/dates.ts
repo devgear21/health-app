@@ -2,6 +2,22 @@
 
 export const DAY_MS = 86_400_000;
 
+/** The year, month and day of a YYYY-MM-DD date that exists on the calendar, or null (so 2026-02-30 is null, 2028-02-29 is not). */
+export function calendarDateParts(value: string): [year: number, month: number, day: number] | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const roundTrip = new Date(0);
+  roundTrip.setUTCFullYear(year, month - 1, day); // unlike Date.UTC, keeps years 0-99 as written
+  const exists = roundTrip.getUTCFullYear() === year && roundTrip.getUTCMonth() === month - 1 && roundTrip.getUTCDate() === day;
+  return exists ? [year, month, day] : null;
+}
+
+/** Whether a string is a YYYY-MM-DD date that exists on the calendar. */
+export function isCalendarDate(value: string): boolean {
+  return calendarDateParts(value) !== null;
+}
+
 /** The date `days` days after (or, when negative, before) a YYYY-MM-DD date. */
 export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);

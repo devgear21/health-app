@@ -1,11 +1,11 @@
 import { z } from "zod";
 
+import { calendarDate } from "@/contracts/calendar-date";
 import { unweightedActiveMarker, unweightedActiveMarkerMessage } from "@/domain/policies/config";
 import { defaultEvidenceRules, maximumWindowDays, minimumWindowDays } from "@/domain/policies/evidence-rules";
 
 const marker = z.enum(["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"]);
 const decimal = z.string().regex(/^\d+(?:\.\d+)?$/);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const healthyBand = z.object({
   minimum: decimal.optional(),
   maximum: decimal.optional(),
@@ -111,10 +111,10 @@ export const createSeasonInput = z.object({
   groupId: z.string().uuid(),
   configId: z.string().uuid(),
   name: z.string().trim().min(1).max(160),
-  startsOn: isoDate,
-  endsOn: isoDate,
-  baselineStartsOn: isoDate,
-  baselineEndsOn: isoDate,
+  startsOn: calendarDate,
+  endsOn: calendarDate,
+  baselineStartsOn: calendarDate,
+  baselineEndsOn: calendarDate,
   correlationId: z.string().uuid(),
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { structuredImportColumns } from "@/contracts/imports";
+import { submitMeasurementInput } from "@/contracts/measurements";
 import { createSeasonInput } from "@/contracts/seasons";
 import { normalizeManualMeasurement } from "@/domain/evidence/manual-normalization";
 import { selectEvidenceInWindow } from "@/domain/evidence/selection";
@@ -65,13 +66,28 @@ describe("bug hunt: evidence and intake", () => {
     expect(() => rulesFromForm(edited, base)).not.toThrow();
   });
 
-  // BUG EVID-6: season dates only match a YYYY-MM-DD shape, so impossible calendar dates pass the contract.
-  it.fails("EVID-6 rejects impossible calendar dates for a season", () => {
+  it("EVID-6 rejects impossible calendar dates for a season", () => {
     const result = createSeasonInput.safeParse({
       groupId: pid, configId: pid, name: "S", startsOn: "2026-02-30", endsOn: "2026-13-45",
       baselineStartsOn: "2026-02-30", baselineEndsOn: "2026-02-31", correlationId: pid,
     });
     expect(result.success).toBe(false);
+    const paths = result.error?.issues.map((issue) => issue.path.join("."));
+    expect(paths).toEqual(expect.arrayContaining(["startsOn", "endsOn", "baselineStartsOn", "baselineEndsOn"]));
+  });
+
+  it("EVID-6 rejects an impossible sleep date on a measurement", () => {
+    const input = (sleepDate: string) => ({
+      measurement: { marker: "sleep", duration: "7", unit: "hours", sleepDate },
+      capturedAt: "2026-03-20T08:00:00Z", sourceTimeZone: "Etc/UTC", method: "Wearable", sourceEventId: "e1", correlationId: pid,
+    });
+    expect(submitMeasurementInput.safeParse(input("2026-02-30")).success).toBe(false);
+    expect(submitMeasurementInput.safeParse(input("2028-02-29")).success).toBe(true);
+  });
+
+  it("EVID-6 accepts a leap day as a season date", () => {
+    const result = createSeasonInput.pick({ startsOn: true }).safeParse({ startsOn: "2028-02-29" });
+    expect(result.success).toBe(true);
   });
 
   // BUG EVID-7: selectEvidenceInWindow filters by instant but sorts by raw string, so mixed offsets come out out of time order.

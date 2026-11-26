@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, localDate, safeTimeZone, zonedDateTime } from "@/domain/dates";
+import { addDays, calendarDateParts, isCalendarDate, localDate, safeTimeZone, zonedDateTime } from "@/domain/dates";
 
 describe("calendar date helpers", () => {
+  it("accepts only YYYY-MM-DD dates that exist on the calendar", () => {
+    expect(calendarDateParts("2028-02-29")).toEqual([2028, 2, 29]);
+    expect(calendarDateParts("0026-02-28")).toEqual([26, 2, 28]);
+    expect(isCalendarDate("2026-02-30")).toBe(false);
+    expect(isCalendarDate("2026-13-45")).toBe(false);
+    expect(isCalendarDate("2027-02-29")).toBe(false);
+    expect(isCalendarDate("2026-1-1")).toBe(false);
+  });
+
   it("adds days across month and year ends", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");

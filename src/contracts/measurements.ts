@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { calendarDate } from "@/contracts/calendar-date";
+
 const decimal = z.string().regex(/^\d+(?:\.\d+)?$/);
 const measurement = z.discriminatedUnion("marker", [
   z.object({ marker: z.literal("vo2_max"), value: decimal.optional(), treadmill: z.object({ speed: decimal, speedUnit: z.enum(["km/h", "mph"]), gradePercent: decimal }).optional(), unit: z.literal("ml/kg/min") }),
@@ -8,7 +10,7 @@ const measurement = z.discriminatedUnion("marker", [
   z.object({ marker: z.literal("resting_heart_rate"), value: decimal, unit: z.literal("bpm") }),
   z.object({ marker: z.literal("body_fat"), value: decimal, unit: z.literal("%"), conditionKey: z.string().trim().min(1).max(100).optional() }),
   z.object({ marker: z.literal("body_weight"), value: decimal, unit: z.enum(["kg", "lb"]) }),
-  z.object({ marker: z.literal("sleep"), duration: decimal, unit: z.enum(["minutes", "hours"]), sleepDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), onsetMinute: z.number().int().min(0).max(1439).optional(), wakeMinute: z.number().int().min(0).max(1439).optional(), timezoneOffsetMinutes: z.number().int().min(-840).max(840).optional(), shiftWork: z.boolean().optional() }),
+  z.object({ marker: z.literal("sleep"), duration: decimal, unit: z.enum(["minutes", "hours"]), sleepDate: calendarDate.optional(), onsetMinute: z.number().int().min(0).max(1439).optional(), wakeMinute: z.number().int().min(0).max(1439).optional(), timezoneOffsetMinutes: z.number().int().min(-840).max(840).optional(), shiftWork: z.boolean().optional() }),
 ]);
 
 const timeZone = z.string().trim().min(1).max(100).refine((value) => {
