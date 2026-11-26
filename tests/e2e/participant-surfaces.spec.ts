@@ -5,6 +5,8 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import pg from "pg";
 
+import { seedOnboardedParticipant } from "../helpers/onboarded-participant";
+
 const databaseUrl = process.env.MIGRATION_DATABASE_URL;
 if (!databaseUrl) throw new Error("MIGRATION_DATABASE_URL is required for browser tests");
 
@@ -25,6 +27,7 @@ const fixture = {
 
 // Signed in once per project: Better Auth allows three sign-ins per 10 s, fewer than this file's tests need.
 let sessionCookies: Awaited<ReturnType<BrowserContext["cookies"]>> = [];
+let participant: Awaited<ReturnType<typeof seedOnboardedParticipant>> | undefined;
 
 async function assertAccessiblePage(page: Page) {
   await expect(page.locator("main")).toHaveCount(1);
@@ -89,23 +92,13 @@ test.beforeAll(async ({ browser, baseURL }) => {
      ($1, $2, 'participant', $2), ($1, $2, 'competition_admin', $2)`,
     [fixture.groupId, fixture.userId],
   );
-  await pool.query(
-    `insert into participants (id, group_id, user_id, alias, time_zone, privacy_preset)
-     values ($1, $2, $3, 'Browser Participant', 'Etc/UTC', 'marker_scores')`,
-    [fixture.participantId, fixture.groupId, fixture.userId],
-  );
-  await pool.query(
-    `insert into consent_events (participant_id, actor_id, purpose, notice_version, decision)
-     values ($1, $2, 'participation', 'draft-browser', 'acknowledged'),
-            ($1, $2, 'health_data_processing', 'draft-browser', 'granted')`,
-    [fixture.participantId, fixture.userId],
-  );
-  // Onboarding is complete only with both consents and a scoring profile; otherwise the app redirects to /welcome.
-  await pool.query(
-    `insert into scoring_profiles (participant_id, version, age_band, reference_category, verified_height_cm, effective_from, created_by)
-     values ($1, 1, '30-39', 'Male', 175, '2026-01-01', $2)`,
-    [fixture.participantId, fixture.userId],
-  );
+  participant = await seedOnboardedParticipant(pool, {
+    groupId: fixture.groupId,
+    userId: fixture.userId,
+    participantId: fixture.participantId,
+    alias: "Browser Participant",
+    noticeVersion: "draft-browser",
+  });
   await pool.query(
     `insert into participants (id, group_id, alias, time_zone, privacy_preset)
      values ($1, $2, 'Browser Peer', 'Etc/UTC', 'marker_scores')`,
@@ -171,8 +164,6 @@ test.afterAll(async () => {
   await pool.query(`delete from import_rows where batch_id in (select id from import_batches where group_id = $1)`, [fixture.groupId]);
   await pool.query(`delete from import_batches where group_id = $1`, [fixture.groupId]);
   await pool.query(`delete from measurements where group_id = $1`, [fixture.groupId]);
-  await pool.query(`delete from consent_events where participant_id = $1`, [fixture.participantId]);
-  await pool.query(`delete from scoring_profiles where participant_id = $1`, [fixture.participantId]);
   await pool.query(`update seasons set current_publication_id = null where id = $1`, [fixture.seasonId]);
   await pool.query(`delete from publications where season_id = $1`, [fixture.seasonId]);
   await pool.query(`delete from score_snapshots where run_id = $1`, [fixture.runId]);
@@ -180,6 +171,7 @@ test.afterAll(async () => {
   await pool.query(`delete from seasons where id = $1`, [fixture.seasonId]);
   await pool.query(`delete from scoring_configs where id = $1`, [fixture.configId]);
   await pool.query(`delete from role_grants where group_id = $1`, [fixture.groupId]);
+  await participant?.cleanup();
   await pool.query(`delete from participants where group_id = $1`, [fixture.groupId]);
   await pool.query(`delete from memberships where group_id = $1`, [fixture.groupId]);
   await pool.query(`delete from account where user_id = $1`, [fixture.userId]);

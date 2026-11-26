@@ -29,6 +29,7 @@ export function canSelfDeclareScoringProfile(input: { hasProfile: boolean; seaso
 
 export type OnboardingStep = "consent" | "scoring_profile" | "complete";
 
+// Tests seed a finished participant with tests/helpers/onboarded-participant.ts; change it with this rule.
 export function onboardingStep(input: { decisions: Partial<Record<ConsentPurpose, ConsentDecision>>; hasScoringProfile: boolean }): OnboardingStep {
   if (input.decisions.participation !== "acknowledged" || input.decisions.health_data_processing !== "granted") return "consent";
   return input.hasScoringProfile ? "complete" : "scoring_profile";
