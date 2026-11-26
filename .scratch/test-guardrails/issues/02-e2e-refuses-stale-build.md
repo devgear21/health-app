@@ -1,6 +1,6 @@
 # The e2e server refuses to serve a build older than the source
 
-Status: ready-for-agent
+Status: done
 Category: bug
 Severity: high
 Source: retro of the live-standings session, 2026-11-25
@@ -20,9 +20,9 @@ Source: retro of the live-standings session, 2026-11-25
 - Playwright's `reuseExistingServer` still lets an already-running server be used.
 
 **Acceptance criteria:**
-- [ ] Touching a file in `src/` after a build makes `npm run test:e2e` fail with that message.
-- [ ] A fresh `npm run build` followed by `npm run test:e2e` runs the tests.
-- [ ] No build at all gives the same message, not a module-not-found error.
+- [x] Touching a file in `src/` after a build makes `npm run test:e2e` fail with that message.
+- [x] A fresh `npm run build` followed by `npm run test:e2e` runs the tests.
+- [x] No build at all gives the same message, not a module-not-found error.
 
 **Out of scope:**
 - Making the build faster.
