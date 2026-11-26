@@ -1,6 +1,9 @@
 #!/bin/sh
-# Typecheck and lint before every commit. The slow suites (unit, integration,
-# e2e) are not run here. Installed by the `prepare` script on `pnpm install`.
+# Typecheck, lint and the unit suite (~20s) before every commit: GitHub Actions
+# never runs for this repo, so this hook is the only guardrail. The integration
+# and e2e suites need services and stay manual. Installed by the `prepare`
+# script on `pnpm install`.
 set -e
 pnpm typecheck
 pnpm lint
+pnpm test
