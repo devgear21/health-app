@@ -1,6 +1,6 @@
 # Code review has written standards to check against
 
-Status: ready-for-human
+Status: done
 Category: enhancement
 Severity: medium
 Source: retro of the live-standings session, 2026-11-25
@@ -25,8 +25,12 @@ The repo has no `CODING_STANDARDS.md`, so `/code-review`'s Standards axis has no
 - `AGENTS.md` does not grow; review reads the file, implementation does not need to.
 
 **Acceptance criteria:**
-- [ ] The file exists with those two rules.
-- [ ] The maintainer has confirmed the wording (hence `ready-for-human`).
+- [x] The file exists with those two rules.
+- [x] The maintainer has confirmed the wording (hence `ready-for-human`).
 
 **Out of scope:**
 - Rules a lint rule or test can enforce.
+
+## Comments
+
+`CODING_STANDARDS.md` holds the two rules, each with a line on why and pointers to `projectPeerProfile` and `rankCompetition`. The maintainer approved the wording on 2026-11-26. `AGENTS.md` is unchanged.
