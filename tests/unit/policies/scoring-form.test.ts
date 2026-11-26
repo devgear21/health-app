@@ -1,6 +1,9 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { checkScoringForm, formValuesFromRules, rulesFromForm, type ScoringFormValues } from "@/domain/policies/scoring-form";
+import type { MarkerKey } from "@/domain/policies/config";
+import { checkScoringForm, evidenceRows, formValuesFromRules, rulesFromForm, type EvidenceRow, type ScoringFormValues } from "@/domain/policies/scoring-form";
+import { Decimal } from "@/domain/scoring/decimal";
 
 const base = {
   activation: "simulation_only", weights: { vo2: "25", waist_height: "20", hba1c: "15", resting_heart_rate: "15", body_fat: "15", sleep: "10" },
@@ -96,5 +99,49 @@ describe("scoring settings form", () => {
       body_fat: { windowDays: 14, minimumReadings: 3 },
       sleep: { windowDays: 14, minimumReadings: 10 },
     });
+  });
+
+  it("saves weights and shares with surrounding whitespace as the trimmed value", () => {
+    const edited: ScoringFormValues = {
+      ...values, weights: { ...values.weights, vo2: "25 ", sleep: "\t10" }, healthShare: " 70",
+      maintenanceCredit: " 25 ", progressGap: "20\n", minimumMarkers: " 5 ", waistMaximumSpreadCm: " 1.5 ",
+    };
+    expect(checkScoringForm(edited)).toEqual([]);
+    expect(rulesFromForm(edited, base)).toMatchObject({
+      weights: { vo2: "25", sleep: "10" }, healthShare: "70", improvementShare: "30", maintenanceCredit: "25", progressGap: "20", minimumMarkers: 5,
+      evidenceRules: { waist_height: { maximumSpreadCm: "1.5" } },
+    });
+  });
+
+  it("saves anything the checks accept without throwing", () => {
+    const space = fc.constantFrom("", " ", "  ", "\t", "\n", " ", " \t ");
+    const padded = (value: fc.Arbitrary<string>) => fc.tuple(space, value, space).map(([before, inner, after]) => before + inner + after);
+    /** A padded value, usually one of the candidates and sometimes a short random string. */
+    const mostlyCandidate = (...candidates: string[]) => padded(fc.oneof({ arbitrary: fc.constantFrom(...candidates), weight: 19 }, { arbitrary: fc.string({ maxLength: 4 }), weight: 1 }));
+    const markers = Object.keys(values.weights) as MarkerKey[];
+    // Six weights that add up to 100, in tenths: the gaps between five sorted cut points in 0-1000.
+    const weights = fc.array(fc.integer({ min: 0, max: 1000 }), { minLength: markers.length - 1, maxLength: markers.length - 1 })
+      .map((cuts) => [0, ...cuts.sort((a, b) => a - b), 1000])
+      .chain((points) => fc.tuple(...markers.map((_, index) => padded(fc.constant(new Decimal(points[index + 1] - points[index]).div(10).toString())))))
+      .map((typed) => Object.fromEntries(markers.map((marker, index) => [marker, typed[index]])) as ScoringFormValues["weights"]);
+    const evidenceRow = fc.record({ windowDays: mostlyCandidate("14", "90", "7", "180"), minimumReadings: mostlyCandidate("1", "3", "10") });
+    const form = fc.record({
+      weights,
+      healthShare: mostlyCandidate("0", "70", "100", "70.5"),
+      maintenanceCredit: mostlyCandidate("0", "25", "100", "12.5"),
+      progressMode: fc.constantFrom("protected", "capped", "original"),
+      progressGap: mostlyCandidate("20", "0.5"),
+      minimumMarkers: mostlyCandidate("1", "2"),
+      requiredMarkers: fc.subarray(markers, { maxLength: 2 }),
+      evidence: fc.record(Object.fromEntries(evidenceRows.map((row) => [row, evidenceRow])) as Record<EvidenceRow, typeof evidenceRow>),
+      waistMaximumSpreadCm: mostlyCandidate("1", "1.5"),
+    });
+    let saved = 0;
+    fc.assert(fc.property(form, (candidate: ScoringFormValues) => {
+      if (checkScoringForm(candidate).length > 0) return;
+      saved += 1;
+      expect(() => rulesFromForm(candidate, base)).not.toThrow();
+    }), { numRuns: 1000 });
+    expect(saved).toBeGreaterThan(50);
   });
 });

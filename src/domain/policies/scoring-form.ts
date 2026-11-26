@@ -37,7 +37,9 @@ export const formMarkerLabels: Record<MarkerKey, string> = markerLabels;
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const text = (value: unknown, fallback: string): string => (typeof value === "string" ? value : typeof value === "number" ? String(value) : fallback);
 const markers = (value: unknown): MarkerKey[] => (Array.isArray(value) ? formMarkers.filter((marker) => value.includes(marker)) : []);
-const number = (value: string): Decimal | null => (/^\d+(?:\.\d+)?$/.test(value.trim()) ? new Decimal(value.trim()) : null);
+/** A typed number as a decimal, ignoring surrounding whitespace. Only call on a value `checkScoringForm` accepted. */
+const decimal = (value: string): Decimal => new Decimal(value.trim());
+const number = (value: string): Decimal | null => (/^\d+(?:\.\d+)?$/.test(value.trim()) ? decimal(value) : null);
 const wholeNumber = (value: string): number | null => (/^\d+$/.test(value.trim()) ? Number(value.trim()) : null);
 
 /** A configuration's evidence rules, with defaults for anything missing (older configurations have none). */
@@ -123,16 +125,17 @@ export function checkScoringForm(values: ScoringFormValues): string[] {
 /** The rules to save: the base configuration with the form's settings applied. A marker is active when its weight is above 0. */
 export function rulesFromForm(values: ScoringFormValues, base: Record<string, unknown>): Record<string, unknown> {
   const active = activeMarkersOf(values);
+  const healthShare = decimal(values.healthShare);
   return {
     ...base,
-    weights: Object.fromEntries(formMarkers.map((marker) => [marker, new Decimal(values.weights[marker]).toString()])),
+    weights: Object.fromEntries(formMarkers.map((marker) => [marker, decimal(values.weights[marker]).toString()])),
     activeMarkers: active,
-    healthShare: new Decimal(values.healthShare).toString(),
-    improvementShare: new Decimal(100).minus(values.healthShare).toString(),
-    maintenanceCredit: new Decimal(values.maintenanceCredit).toString(),
+    healthShare: healthShare.toString(),
+    improvementShare: new Decimal(100).minus(healthShare).toString(),
+    maintenanceCredit: decimal(values.maintenanceCredit).toString(),
     progressMode: values.progressMode,
-    progressGap: new Decimal(values.progressGap).toString(),
-    minimumMarkers: Number(values.minimumMarkers),
+    progressGap: decimal(values.progressGap).toString(),
+    minimumMarkers: Number(values.minimumMarkers.trim()),
     requiredMarkers: values.requiredMarkers.filter((marker) => active.includes(marker)),
     evidenceRules: evidenceRulesFromForm(values),
   };
@@ -142,7 +145,7 @@ function evidenceRulesFromForm(values: ScoringFormValues): EvidenceRules {
   const rule = (row: EvidenceRow): WindowRule => ({ windowDays: Number(values.evidence[row].windowDays.trim()), minimumReadings: Number(values.evidence[row].minimumReadings.trim()) });
   return {
     vo2: { singleTest: rule("vo2_single_test"), wearable: rule("vo2_wearable") },
-    waist_height: { ...rule("waist_height"), maximumSpreadCm: new Decimal(values.waistMaximumSpreadCm.trim()).toString() },
+    waist_height: { ...rule("waist_height"), maximumSpreadCm: decimal(values.waistMaximumSpreadCm).toString() },
     hba1c: rule("hba1c"),
     resting_heart_rate: rule("resting_heart_rate"),
     body_fat: rule("body_fat"),

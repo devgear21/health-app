@@ -52,8 +52,8 @@ describe("bug hunt: evidence and intake", () => {
     expect(issues.map((issue) => issue.category)).toEqual(["method_mismatch"]);
   });
 
-  // BUG EVID-5: checkScoringForm trims numbers, so " 25" passes validation, but rulesFromForm does not trim and throws.
-  it.fails("EVID-5 saves a form whose weight has surrounding whitespace once it passes the checks", () => {
+  // EVID-5 (fixed, issue 16): rulesFromForm trims numbers the same way checkScoringForm does, so " 25" saves as 25.
+  it("EVID-5 saves a form whose weight has surrounding whitespace once it passes the checks", () => {
     const base = {
       weights: { vo2: "25", waist_height: "20", hba1c: "15", resting_heart_rate: "15", body_fat: "15", sleep: "10" },
       activeMarkers: ["vo2", "waist_height", "hba1c", "resting_heart_rate", "body_fat", "sleep"], minimumMarkers: 5, requiredMarkers: ["vo2"],

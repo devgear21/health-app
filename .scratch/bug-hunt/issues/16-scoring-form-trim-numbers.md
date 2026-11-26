@@ -1,6 +1,6 @@
 # Scoring form passes its checks, then crashes on save for numbers with surrounding spaces
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: low
 Source: [bug hunt 2026-11-24](../BUGS.md) (EVID-5)
