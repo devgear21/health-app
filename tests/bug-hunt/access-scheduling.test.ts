@@ -25,8 +25,8 @@ describe("bug hunt: access, profiles, scheduling, dashboard", () => {
     expect(buildScoreGraph({ updates: [], range: "12m", now: new Date("2028-02-29T12:00:00Z") }).from).toBe("2027-02-28");
   });
 
-  // BUG ACC-3: the production check only rejects paths starting with "/tmp/", so "/tmp" itself is accepted.
-  it.fails("ACC-3 production refuses /tmp itself as the private evidence storage root", () => {
+  // ACC-3 (fixed, issue 12): production refuses /tmp itself, not only paths beneath it.
+  it("ACC-3 production refuses /tmp itself as the private evidence storage root", () => {
     expect(() => parseEnvironment({
       DATABASE_URL: "postgres://u:p@db.example/health?sslmode=require",
       BETTER_AUTH_URL: "https://health.example",
@@ -37,7 +37,7 @@ describe("bug hunt: access, profiles, scheduling, dashboard", () => {
       NODE_ENV: "production", DEPLOYMENT_ENVIRONMENT: "production",
       TRUSTED_PROXY_CONFIGURED: "true", TRANSPORT_SECURITY_VERIFIED: "true",
       STORAGE_ENCRYPTION_VERIFIED: "true", BACKUP_RESTORE_VERIFIED: "true",
-    })).toThrow();
+    })).toThrowError(/absolute non-temporary path/);
   });
 
   // BUG ACC-4: canonicalJson sorts keys with localeCompare (locale/ICU dependent, case-folding), so an independent

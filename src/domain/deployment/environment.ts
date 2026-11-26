@@ -2,6 +2,15 @@ import path from "node:path";
 
 import { z } from "zod";
 
+// Production runs on Linux, so storage paths are judged as POSIX paths whatever the host platform.
+const temporaryDirectories = ["/tmp", "/var/tmp", "/dev/shm"];
+
+function isAbsoluteNonTemporaryPath(storagePath: string) {
+  if (!path.posix.isAbsolute(storagePath)) return false;
+  const resolved = path.posix.resolve(storagePath);
+  return !temporaryDirectories.some((directory) => resolved === directory || resolved.startsWith(`${directory}/`));
+}
+
 const booleanFlag = z.enum(["true", "false"]).default("false").transform((value) => value === "true");
 
 export const environmentSchema = z.object({
@@ -40,7 +49,7 @@ export const environmentSchema = z.object({
   if (value.DEPLOYMENT_ENVIRONMENT === "production") {
     if (new URL(value.BETTER_AUTH_URL).protocol !== "https:") context.addIssue({ code: "custom", path: ["BETTER_AUTH_URL"], message: "Production authentication URL must use HTTPS" });
     if (!new Set(["require", "verify-ca", "verify-full"]).has(new URL(value.DATABASE_URL).searchParams.get("sslmode") ?? "")) context.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "Production database URL must require TLS" });
-    if (!path.isAbsolute(value.PRIVATE_STORAGE_ROOT) || path.resolve(value.PRIVATE_STORAGE_ROOT).startsWith("/tmp/")) context.addIssue({ code: "custom", path: ["PRIVATE_STORAGE_ROOT"], message: "Production private storage must be an absolute non-temporary path" });
+    if (!isAbsoluteNonTemporaryPath(value.PRIVATE_STORAGE_ROOT)) context.addIssue({ code: "custom", path: ["PRIVATE_STORAGE_ROOT"], message: "Production private storage must be an absolute non-temporary path" });
     for (const key of ["TRUSTED_PROXY_CONFIGURED", "TRANSPORT_SECURITY_VERIFIED", "STORAGE_ENCRYPTION_VERIFIED", "BACKUP_RESTORE_VERIFIED"] as const) {
       if (!value[key]) context.addIssue({ code: "custom", path: [key], message: `${key} must be verified in production` });
     }

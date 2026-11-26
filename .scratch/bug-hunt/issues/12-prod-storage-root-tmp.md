@@ -1,6 +1,6 @@
 # Production env validation accepts /tmp itself as private storage
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: low
 Source: [bug hunt 2026-11-24](../BUGS.md) (ACC-3)

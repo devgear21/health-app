@@ -14,6 +14,8 @@ const base = {
   PRIVATE_STORAGE_ROOT: "/var/lib/health-app/evidence",
 };
 
+const production = { ...base, NODE_ENV: "production", DEPLOYMENT_ENVIRONMENT: "production", TRUSTED_PROXY_CONFIGURED: "true", TRANSPORT_SECURITY_VERIFIED: "true", STORAGE_ENCRYPTION_VERIFIED: "true", BACKUP_RESTORE_VERIFIED: "true" };
+
 describe("deployment environment gates", () => {
   it("allows synthetic development without claiming production verification", () => {
     expect(parseEnvironment({ ...base, NODE_ENV: "development" })).toMatchObject({ APP_DATA_MODE: "synthetic", OFFICIAL_ACTIVATION_ENABLED: false, STORAGE_ENCRYPTION_VERIFIED: false });
@@ -25,15 +27,16 @@ describe("deployment environment gates", () => {
   });
 
   it("accepts a verified synthetic production deployment", () => {
-    expect(parseEnvironment({
-      ...base,
-      NODE_ENV: "production",
-      DEPLOYMENT_ENVIRONMENT: "production",
-      TRUSTED_PROXY_CONFIGURED: "true",
-      TRANSPORT_SECURITY_VERIFIED: "true",
-      STORAGE_ENCRYPTION_VERIFIED: "true",
-      BACKUP_RESTORE_VERIFIED: "true",
-    })).toMatchObject({ NODE_ENV: "production", DEPLOYMENT_ENVIRONMENT: "production", APP_DATA_MODE: "synthetic" });
+    expect(parseEnvironment(production)).toMatchObject({ NODE_ENV: "production", DEPLOYMENT_ENVIRONMENT: "production", APP_DATA_MODE: "synthetic" });
+  });
+
+  it("refuses temporary directories as production private storage and accepts other absolute paths", () => {
+    for (const root of ["/tmp", "/tmp/", "/tmp/x", "/tmp/../tmp/x", "/var/tmp", "/var/tmp/evidence", "/dev/shm", "/dev/shm/evidence", "relative/evidence"]) {
+      expect(() => parseEnvironment({ ...production, PRIVATE_STORAGE_ROOT: root }), root).toThrowError(/absolute non-temporary path/);
+    }
+    for (const root of ["/var/lib/health-app/evidence", "/tmpfiles/evidence", "/srv/tmp"]) {
+      expect(parseEnvironment({ ...production, PRIVATE_STORAGE_ROOT: root }).PRIVATE_STORAGE_ROOT, root).toBe(root);
+    }
   });
 
   it("requires the complete legal/operational set for real data and prevents synthetic official mode", () => {
