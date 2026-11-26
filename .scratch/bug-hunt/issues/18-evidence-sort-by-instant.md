@@ -1,6 +1,6 @@
 # Evidence selection filters by instant but sorts by string
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: low
 Source: [bug hunt 2026-11-24](../BUGS.md) (EVID-7)
