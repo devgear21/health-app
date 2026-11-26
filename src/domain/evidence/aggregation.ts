@@ -4,6 +4,7 @@ import { DAY_MS } from "@/domain/dates";
 import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 
 import { restingHeartRateSummaryMethods, vo2SingleTestMethods } from "./methods";
+import { byCapturedInstant } from "./selection";
 
 /** Used when a caller gives no rule; the configured rule always wins. */
 const defaults = defaultEvidenceRules();
@@ -13,7 +14,7 @@ export type AggregateResult = { status: "eligible"; value: string; selectedIds: 
 
 export function aggregateWaistDuplicates(readings: Array<{ id: string; capturedAt: string; waistCm: string; protocol: string; heightCm: string; heightProfileVersion: string }>, maximumDifferenceCm: string, requiredCount = defaults.waist_height.minimumReadings): AggregateResult {
   if (readings.length !== requiredCount) return provisional("waist_required_readings");
-  const ordered = [...readings].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
+  const ordered = [...readings].sort(byCapturedInstant);
   if (new Set(ordered.map((reading) => reading.protocol)).size !== 1) return provisional("waist_protocol_mismatch");
   if (new Set(ordered.map((reading) => `${reading.heightCm}|${reading.heightProfileVersion}`)).size !== 1) return provisional("waist_height_lineage_mismatch");
   const values = ordered.map((reading) => new Decimal(reading.waistCm));
@@ -24,7 +25,7 @@ export function aggregateWaistDuplicates(readings: Array<{ id: string; capturedA
 export function aggregateBodyFat(readings: Array<{ id: string; capturedAt: string; percent: string; method: string; instrument: string; conditionKey: string }>, minimumCount: number): AggregateResult {
   if (!Number.isInteger(minimumCount) || minimumCount < 1) throw new RangeError("body-fat minimum count must be a positive integer");
   if (readings.length < minimumCount) return provisional("body_fat_minimum_count");
-  const ordered = [...readings].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
+  const ordered = [...readings].sort(byCapturedInstant);
   const signature = `${ordered[0]!.method}|${ordered[0]!.instrument}|${ordered[0]!.conditionKey}`;
   if (ordered.some((reading) => `${reading.method}|${reading.instrument}|${reading.conditionKey}` !== signature)) return provisional("body_fat_comparability_mismatch");
   return { status: "eligible", value: canonical(mean(ordered.map((reading) => new Decimal(reading.percent)))), selectedIds: ordered.map((reading) => reading.id) };
@@ -42,7 +43,7 @@ export function aggregateVo2(all: TimedReading[], rule: { wearableMinimumReading
   const tests = all.filter((reading) => vo2SingleTestMethods.includes(reading.method));
   const readings = tests.length ? tests : all;
   if (!tests.length && readings.length < (rule.wearableMinimumReadings ?? defaults.vo2.wearable.minimumReadings)) return provisional("vo2_minimum_readings");
-  const ordered = [...readings].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
+  const ordered = [...readings].sort(byCapturedInstant);
   if (new Date(ordered.at(-1)!.capturedAt).getTime() - new Date(ordered[0]!.capturedAt).getTime() > (rule.maximumSpanDays ?? defaults.vo2.wearable.windowDays) * DAY_MS) return provisional("vo2_window_exceeded");
   const signature = `${ordered[0]!.method}|${ordered[0]!.deviceModel ?? ""}`;
   if (ordered.some((reading) => `${reading.method}|${reading.deviceModel ?? ""}` !== signature)) return provisional("vo2_method_or_device_mismatch");
@@ -50,7 +51,7 @@ export function aggregateVo2(all: TimedReading[], rule: { wearableMinimumReading
 }
 
 export function aggregateRestingHeartRate(all: Array<TimedReading & { date: string }>, minimumMornings = defaults.resting_heart_rate.minimumReadings): AggregateResult {
-  const ordered = [...all].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
+  const ordered = [...all].sort(byCapturedInstant);
   const summary = ordered.filter((reading) => restingHeartRateSummaryMethods.includes(reading.method)).at(-1);
   if (summary) return { status: "eligible", value: canonical(new Decimal(summary.value)), selectedIds: [summary.id] };
   // One reading per morning (the first), so repeat readings on one morning can't outvote the others.

@@ -90,8 +90,7 @@ describe("bug hunt: evidence and intake", () => {
     expect(result.success).toBe(true);
   });
 
-  // BUG EVID-7: selectEvidenceInWindow filters by instant but sorts by raw string, so mixed offsets come out out of time order.
-  it.fails("EVID-7 orders selected evidence by instant when offsets differ", () => {
+  it("EVID-7 orders selected evidence by instant when offsets differ", () => {
     const candidates = [
       { id: "a", capturedAt: "2026-03-20T08:00:00+05:00", submittedAt: "x", reviewEligible: true, superseded: false }, // 03:00Z
       { id: "b", capturedAt: "2026-03-20T04:00:00Z", submittedAt: "x", reviewEligible: true, superseded: false }, // 04:00Z

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateSleepDays, aggregateVo2 } from "@/domain/evidence/aggregation";
+import { aggregateRestingHeartRate, aggregateSleepDays, aggregateVo2 } from "@/domain/evidence/aggregation";
 
 describe("VO2 evidence aggregation", () => {
   it("selects the deterministic median of three comparable readings within 14 days", () => {
@@ -44,5 +44,20 @@ describe("sleep evidence aggregation", () => {
   it("uses intended local clock minutes across a daylight-saving offset change", () => {
     const dstDays = complete.map((day, index) => ({ ...day, onsetMinute: 30, wakeMinute: 480, timezoneOffsetMinutes: index < 5 ? -300 : -240 }));
     expect(aggregateSleepDays(dstDays, "combined")).toMatchObject({ status: "eligible", consistencyJ: "0" });
+  });
+});
+
+describe("evidence ordering across UTC offsets", () => {
+  it("takes the latest resting heart rate summary by instant, not by timestamp text", () => {
+    expect(aggregateRestingHeartRate([
+      { id: "later", date: "2026-03-20", capturedAt: "2026-03-20T04:00:00Z", value: "60", method: "Wearable 30-day average" },
+      { id: "earlier", date: "2026-03-20", capturedAt: "2026-03-20T08:00:00+05:00", value: "70", method: "Wearable 30-day average" }, // 03:00Z
+    ])).toEqual({ status: "eligible", value: "60", selectedIds: ["later"] });
+  });
+  it("lists VO2 selected IDs in instant order", () => {
+    expect(aggregateVo2([
+      { id: "b", capturedAt: "2026-03-20T04:00:00Z", value: "42", method: "Laboratory test" },
+      { id: "a", capturedAt: "2026-03-20T08:00:00+05:00", value: "40", method: "Laboratory test" }, // 03:00Z
+    ])).toMatchObject({ status: "eligible", selectedIds: ["a", "b"] });
   });
 });

@@ -2,6 +2,10 @@ import { createHash } from "node:crypto";
 
 export type SelectionManifest = { participantId: string; marker: string; window: "baseline" | "current"; selectedIds: string[]; configVersion: string; referenceVersion: string; profileVersion: string; hash: string };
 export type EvidenceCandidate = { id: string; capturedAt: string; submittedAt: string; reviewEligible: boolean; superseded: boolean };
+/** Orders evidence by capture instant (not timestamp text, which mis-sorts mixed UTC offsets), then by id. */
+export function byCapturedInstant(a: Pick<EvidenceCandidate, "id" | "capturedAt">, b: Pick<EvidenceCandidate, "id" | "capturedAt">): number {
+  return Date.parse(a.capturedAt) - Date.parse(b.capturedAt) || a.id.localeCompare(b.id);
+}
 export function selectEvidenceInWindow<T extends EvidenceCandidate>(candidates: T[], start: string, endExclusive: string): T[] {
   const startMs = Date.parse(start);
   const endMs = Date.parse(endExclusive);
@@ -11,7 +15,7 @@ export function selectEvidenceInWindow<T extends EvidenceCandidate>(candidates: 
       const captured = Date.parse(candidate.capturedAt);
       return Number.isFinite(captured) && captured >= startMs && captured < endMs && candidate.reviewEligible && !candidate.superseded;
     })
-    .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id));
+    .sort(byCapturedInstant);
 }
 export function buildSelectionManifest(input: Omit<SelectionManifest, "hash">): SelectionManifest {
   const selectedIds = [...input.selectedIds].sort();
