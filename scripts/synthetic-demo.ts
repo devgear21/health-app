@@ -65,5 +65,5 @@ export function demoReadings(persona: Persona, season: DemoSeason, today: string
   }
   return [...baseline, ...recent]
     .map((spec) => ({ ...spec, submittedAt: minutesLater(spec.capturedAt, 10) }))
-    .sort((left, right) => left.capturedAt.localeCompare(right.capturedAt));
+    .sort((left, right) => Date.parse(left.capturedAt) - Date.parse(right.capturedAt));
 }
