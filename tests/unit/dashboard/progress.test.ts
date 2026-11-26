@@ -83,6 +83,15 @@ describe("marker graphs", () => {
     expect(ids("12m").from).toBe("2025-06-30");
   });
 
+  it("starts month ranges on the same day N months earlier, clamped to the end of a shorter month", () => {
+    const from = (range: GraphRange, day: string) =>
+      buildMarkerGraphs({ readings: [], trace: {}, activeMarkers: ["hba1c"], range, now: new Date(`${day}T12:00:00Z`) })[0]!.from;
+    expect(from("6m", "2026-05-15")).toBe("2025-11-15");
+    expect(from("6m", "2026-08-31")).toBe("2026-02-28");
+    expect(from("12m", "2028-02-29")).toBe("2027-02-28");
+    expect(from("6m", "2028-08-31")).toBe("2028-02-29");
+  });
+
   it("averages the baseline readings and gives a marker with no readings an empty graph", () => {
     const waist = [reading("a", "waist_circumference", "2026-06-01", "90"), reading("b", "waist_circumference", "2026-06-02", "91")];
     const [graph, empty] = buildMarkerGraphs({

@@ -67,13 +67,17 @@ const graphUnits: Record<MarkerKey, string> = { ...units, waist_height: "cm" };
 
 const day = (date: Date): string => date.toISOString().slice(0, 10);
 
+/** Month ranges start on the same day N months earlier, clamped to the last day of a shorter target month. */
 function rangeStart(range: GraphRange, now: Date): Date | null {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   if (range === "all") return null;
-  if (range === "30d") start.setUTCDate(start.getUTCDate() - 30);
-  else if (range === "90d") start.setUTCDate(start.getUTCDate() - 90);
-  else start.setUTCMonth(start.getUTCMonth() - (range === "6m" ? 6 : 12));
-  return start;
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const dayOfMonth = now.getUTCDate();
+  if (range === "30d") return new Date(Date.UTC(year, month, dayOfMonth - 30));
+  if (range === "90d") return new Date(Date.UTC(year, month, dayOfMonth - 90));
+  const targetMonth = month - (range === "6m" ? 6 : 12);
+  const lastDayOfTarget = new Date(Date.UTC(year, targetMonth + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, targetMonth, Math.min(dayOfMonth, lastDayOfTarget)));
 }
 
 function readingValue(payload: unknown): number | null {

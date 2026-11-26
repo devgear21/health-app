@@ -1,6 +1,6 @@
 # 6- and 12-month graph ranges start on the wrong day at month ends
 
-Status: ready-for-agent
+Status: resolved
 Category: bug
 Severity: low
 Source: [bug hunt 2026-11-24](../BUGS.md) (ACC-2)

@@ -16,8 +16,8 @@ describe("bug hunt: access, profiles, scheduling, dashboard", () => {
     expect(healthDataWithdrawnAt([withdrawn, granted], cutoff)).toBe(healthDataWithdrawnAt([granted, withdrawn], cutoff));
   });
 
-  // BUG ACC-2: rangeStart uses setUTCMonth, which overflows at month ends (Aug 31 - 6 months = "Feb 31" = Mar 3).
-  it.fails("ACC-2 the 6-month and 12-month graph ranges start on the right day at month ends and leap days", () => {
+  // ACC-2 (fixed, issue 11): month ranges clamp to the last day of the target month instead of overflowing.
+  it("ACC-2 the 6-month and 12-month graph ranges start on the right day at month ends and leap days", () => {
     const now = new Date("2026-08-31T12:00:00Z");
     expect(buildMarkerGraphs({ readings: [], trace: {}, activeMarkers: ["vo2"], range: "6m", now })[0]!.from).toBe("2026-02-28");
     const score = buildScoreGraph({ updates: [{ publishedAt: new Date("2026-03-01T09:00:00Z"), overallScore: "50" }], range: "6m", now });
