@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   // The managed execution host prefixes `tsc --showConfig` output with a PTY
   // warning that Next cannot parse. `pnpm typecheck` remains a mandatory gate.
   typescript: { ignoreBuildErrors: true },
+  experimental: {
+    agentUpgrade: "security",
+  },
   async headers() {
     return [
       {
