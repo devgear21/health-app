@@ -49,7 +49,7 @@ const check = (ok, label) => { console.log(`${ok ? "PASS" : "FAIL"} ${label}`); 
   check(page.url().includes("#/participants/"), "participant detail opens");
   await page.screenshot({ path: path.join(shots, "4-participant.png"), fullPage: true });
 
-  await page.goto(FILE + "#/measurements/new");
+  await page.goto(FILE + "#/measurements/new?marker=waist_circumference");
   const form = page.locator("form").first();
   await form.evaluate((f) => f.requestSubmit ? f.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })) : null);
   check((await page.locator(".snapshot-toast").textContent()).includes("nothing was saved"), "form submit shows not-saved notice");

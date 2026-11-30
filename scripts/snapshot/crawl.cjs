@@ -44,7 +44,12 @@ async function crawl(context, label, capture) {
     const key = queue.shift();
     if (seen.has(key)) continue;
     seen.add(key);
-    const res = await page.goto(BASE + key, { waitUntil: "networkidle", timeout: 120_000 });
+    // A redirect landing while the dev server is still compiling can abort the first navigation.
+    let res;
+    for (let attempt = 1; ; attempt++) {
+      try { res = await page.goto(BASE + key, { waitUntil: "networkidle", timeout: 120_000 }); break; }
+      catch (e) { if (attempt >= 3) throw e; console.warn(`[${label}] retry ${key}: ${e.message.split("\n")[0]}`); await page.waitForTimeout(2000); }
+    }
     await page.waitForTimeout(300);
     const finalKey = keyOf(page.url());
     if (finalKey !== key) capture.redirects[label][key] = finalKey;
