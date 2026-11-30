@@ -21,6 +21,13 @@ describe("deployment environment gates", () => {
     expect(parseEnvironment({ ...base, NODE_ENV: "development" })).toMatchObject({ APP_DATA_MODE: "synthetic", OFFICIAL_ACTIVATION_ENABLED: false, STORAGE_ENCRYPTION_VERIFIED: false });
   });
 
+  it("reads extra trusted sign-in origins as bare origins and rejects non-URLs", () => {
+    expect(parseEnvironment(base).TRUSTED_ORIGINS).toEqual([]);
+    expect(parseEnvironment({ ...base, TRUSTED_ORIGINS: " https://tunnel.example/, http://localhost:3000 " }).TRUSTED_ORIGINS)
+      .toEqual(["https://tunnel.example", "http://localhost:3000"]);
+    expect(() => parseEnvironment({ ...base, TRUSTED_ORIGINS: "not a url" })).toThrowError(/TRUSTED_ORIGINS entry is not a URL/);
+  });
+
   it("fails closed when production transport, proxy, storage or backup verification is absent", () => {
     expect(() => parseEnvironment({ ...base, NODE_ENV: "production", DEPLOYMENT_ENVIRONMENT: "production", BETTER_AUTH_URL: "http://health.example", PRIVATE_STORAGE_ROOT: "/tmp/evidence" }))
       .toThrowError(/Production authentication URL must use HTTPS|must be verified in production/);

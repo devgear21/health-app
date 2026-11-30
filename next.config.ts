@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // Lets the dev server hand its assets to pages opened through a trusted tunnel address.
+  allowedDevOrigins: (process.env.TRUSTED_ORIGINS ?? "").split(",").map((entry) => entry.trim()).filter(Boolean).map((entry) => new URL(entry).hostname),
   // The managed execution host prefixes `tsc --showConfig` output with a PTY
   // warning that Next cannot parse. `pnpm typecheck` remains a mandatory gate.
   typescript: { ignoreBuildErrors: true },

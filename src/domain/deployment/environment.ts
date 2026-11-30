@@ -19,6 +19,15 @@ export const environmentSchema = z.object({
   APP_DATA_MODE: z.enum(["synthetic", "real"]).default("synthetic"),
   DATABASE_URL: z.string().url(),
   BETTER_AUTH_URL: z.string().url(),
+  // Extra comma-separated origins (e.g. a tunnel address) that may sign in alongside BETTER_AUTH_URL.
+  TRUSTED_ORIGINS: z.string().default("").transform((value, context) => value.split(",").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
+    try {
+      return new URL(entry).origin;
+    } catch {
+      context.addIssue({ code: "custom", message: `TRUSTED_ORIGINS entry is not a URL: ${entry}` });
+      return z.NEVER;
+    }
+  })),
   BETTER_AUTH_SECRET: z.string().min(32),
   SMTP_HOST: z.string().min(1),
   SMTP_PORT: z.coerce.number().int().positive().max(65_535),

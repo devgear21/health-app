@@ -9,6 +9,8 @@ const env = {
   ...process.env,
   NODE_ENV: "development", DEPLOYMENT_ENVIRONMENT: "local", APP_BASE_URL: `http://localhost:${port}`,
   BETTER_AUTH_URL: `http://localhost:${port}`,
+  // The ngrok tunnel may sign in too; point it at this port (`ngrok http 3000`).
+  TRUSTED_ORIGINS: process.env.TRUSTED_ORIGINS ?? "https://tusk-casually-landowner.ngrok-free.dev",
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "local-synthetic-secret-change-before-any-shared-deployment",
   DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://health_app:local_app_only@localhost:5432/health_app",
   MIGRATION_DATABASE_URL: process.env.MIGRATION_DATABASE_URL ?? "postgresql://health_migrator:local_migrator_only@localhost:5432/health_app",
