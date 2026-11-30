@@ -33,7 +33,7 @@ export function Icon({ name, label, size = 20 }: { name: IconName; label?: strin
 /** The product mark: standings rising, drawn in the brand's pink-to-blue gradient. */
 export function BrandMark() {
   return <span className="brand-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round">
-    <defs><linearGradient id="brand-mark-ink" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stopColor="#ff5fa8" /><stop offset=".5" stopColor="#8c7bff" /><stop offset="1" stopColor="#3fb8f0" /></linearGradient></defs>
+    <defs><linearGradient id="brand-mark-ink" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stopColor="#f6d2a8" /><stop offset=".55" stopColor="#e39a5b" /><stop offset="1" stopColor="#a8603a" /></linearGradient></defs>
     <g stroke="url(#brand-mark-ink)"><path d="M3.5 19.5a8.5 8.5 0 0 1 17 0" /><path d="M7.4 19.5a4.6 4.6 0 0 1 9.2 0" /><path d="M12 3.5v4.2" /><path d="m5.4 6.2 2.3 3" /><path d="m18.6 6.2-2.3 3" /></g>
   </svg></span>;
 }

@@ -61,7 +61,7 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
     <nav className="segmented board-sort" aria-label="Order the standings by">{sortOrder.map(board=><Link key={board} href={boardHref(board)} aria-current={board===orderBy?"true":undefined} scroll={false}>{boardNames[board]}</Link>)}</nav>
     <h2 className="sr-only">Season standings, ordered by {boardNames[orderBy]}</h2>
     {podium.length>0&&<div className="podium-zone"><span className="glow" aria-hidden="true"/><ol className="podium" aria-label="Top three">
-      {podium.map((row,index)=>{const size=index===1?120:92;return <li key={row.participantId}><Link className={`podium-place${row.rank===1?" is-first":""}${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
+      {podium.map((row,index)=>{const size=index===1?96:72;return <li key={row.participantId}><Link className={`podium-place${row.rank===1?" is-first":""}${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
         <span className="podium-photo"><Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={size}/><span className="podium-badge">{row.rank}</span></span>
         <strong>{row.participantId===viewer?"You":row.alias}</strong><span>{displayScore(row.scores[orderBy])}</span>
       </Link></li>;})}
@@ -69,13 +69,13 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
     <ol className="board-list" start={podium.length?4:1}>
       {rest.map(row=><li key={row.participantId}><Link className={`board-row${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
         <span className="rank">{row.rank}</span>
-        <Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={44}/>
+        <Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={36}/>
         <span className="board-person"><Name alias={row.alias} isViewer={row.participantId===viewer} verified={fullyVerified(row)}/><small>{row.coverage&&<>{row.coverage.covered}/{row.coverage.active} · </>}{row.verification.verified>0&&!fullyVerified(row)&&<>{row.verification.verified}/{row.verification.scored} verified · </>}{otherScores(row,orderBy)}</small>{row.markerScores&&<small className="marker-chips" aria-label="Marker scores">{Object.entries(row.markerScores).map(([marker,score])=><span key={marker}>{isMarkerKey(marker)?markerLabels[marker]:marker} {displayScore(score)}</span>)}</small>}{row.expired&&<small className="expired-note">{row.expired}</small>}</span>
         <span className="board-end"><span className="board-score">{displayScore(row.scores[orderBy])}</span><Movement movement={row.rankMovement}/></span>
       </Link></li>)}
       {table.unranked.map(row=><li key={row.participantId}><Link className={`board-row is-unranked${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
         <span className="rank">–</span>
-        <Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={44}/>
+        <Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={36}/>
         <span className="board-person"><Name alias={row.alias} isViewer={row.participantId===viewer} verified={false}/><small>{row.reason}</small></span>
         <span className="board-end"><span className="board-score is-quiet">Not ranked yet</span></span>
       </Link></li>)}

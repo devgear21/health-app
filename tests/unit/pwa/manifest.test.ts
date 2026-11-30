@@ -18,9 +18,9 @@ describe("web app manifest", () => {
     expect(appManifest.display).toBe("standalone");
   });
 
-  it("uses the off-white page ground for its colours and does not lock orientation", () => {
-    expect(appManifest.theme_color).toBe("#f6f6f3");
-    expect(appManifest.background_color).toBe("#f6f6f3");
+  it("uses the graphite page ground for its colours and does not lock orientation", () => {
+    expect(appManifest.theme_color).toBe("#0c0b0a");
+    expect(appManifest.background_color).toBe("#0c0b0a");
     expect(appManifest.orientation).toBeUndefined();
   });
 

@@ -162,7 +162,7 @@ export function ProfileSettings(props: {
     <><AppBar active="you" title="You" /><main className="settings-shell">
       <header className="you-head">
         <span className="glow" aria-hidden="true" />
-        <span className="you-photo"><Avatar participantId={props.participantId} alias={profile.alias} hasPhoto={hasPhoto} size={128} revision={photoRevision} /><a className="edit-dot" href="#photo" aria-label="Change photo"><Icon name="pencil" size={18} /></a></span>
+        <span className="you-photo"><Avatar participantId={props.participantId} alias={profile.alias} hasPhoto={hasPhoto} size={104} revision={photoRevision} /><a className="edit-dot" href="#photo" aria-label="Change photo"><Icon name="pencil" size={18} /></a></span>
         <h1>{profile.alias}</h1>
         <p className="meta">{props.groupName}{season ? `, ${season.name}` : ""}</p>
       </header>

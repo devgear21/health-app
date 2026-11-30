@@ -1,8 +1,8 @@
 import Image from "next/image";
 
 const gradients = [
-  ["#9c86ff", "#5b7cf0"], ["#ff6fb0", "#f2766b"], ["#47cfe0", "#2fb37a"], ["#ff7a59", "#f5a23d"],
-  ["#ff7dbe", "#9a6bf0"], ["#6c8df5", "#22afc0"], ["#b784ff", "#ec5da4"], ["#2fb89a", "#86c33a"],
+  ["#c98450", "#5e3824"], ["#8f9aa8", "#3b424c"], ["#b9a27c", "#5a4a33"], ["#7e9a86", "#33463a"],
+  ["#b07a68", "#4e302a"], ["#8a8fb5", "#373a55"], ["#a8916f", "#4a3b2a"], ["#6f9497", "#2c3f42"],
 ] as const;
 
 function toneFor(id: string): readonly [string, string] {

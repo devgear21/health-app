@@ -39,7 +39,8 @@ Scores reward both being healthy and getting healthier, so someone starting from
 ## Brand Commitments
 
 - Product name: Health Leaderboard.
-- Visual reference made binding by the owner (2026-11-23): the owner's own prototype (`second-half-prototype (1).html`), replacing the earlier Neka reference. Its look is the reference; its "Second Half" name, device connections and theme toggle are not used.
+- Layout reference (2026-11-23): the owner's own prototype (`second-half-prototype (1).html`); its "Second Half" name, device connections and theme toggle are not used.
+- Visual reference made binding by the owner (2026-11-27): Nixtio's "Longevity & Biological Age Tracking Mobile App" (Dribbble 27883915). Dark graphite, smoked glass, warm copper light, Manrope; sleek and minimal, nothing soft or playful. Layout, features and navigation stay as built.
 - The home screen's hero is the participant's own face between the friends just above and below them on the board, with the gap to the next place as the heading.
 
 ## Evidence on Hand
@@ -57,4 +58,4 @@ Scores reward both being healthy and getting healthier, so someone starting from
 
 ## Accessibility & Inclusion
 
-No formal standard was set. Text and controls must stay readable on the reference's soft gradient surfaces.
+No formal standard was set. Text and controls must stay readable on the dark glass surfaces and the copper feature gradient.

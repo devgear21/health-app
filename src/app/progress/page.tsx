@@ -54,9 +54,9 @@ export default async function ProgressPage(props: { searchParams: Promise<{ rang
     const first = graph.points[0]; const latest = graph.points.at(-1);
     const change = first && latest ? latest.score - first.score : null;
     return <><AppBar active="progress" title="Progress" /><main className="settings-shell dashboard-shell">{picker}
-      <header className="progress-hero" style={{ "--glow": "#5b7cf0" } as CSSProperties}><span className="glow" aria-hidden="true" /><div><p className="lead">{published.seasonName}, updated {published.publishedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</p><h1>Overall score</h1><p className="meta">{first ? `Your score after each update, since ${new Date(`${first.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}.` : "Your score after each update."}</p></div></header>
+      <header className="progress-hero" style={{ "--glow": "#e39a5b" } as CSSProperties}><span className="glow" aria-hidden="true" /><div><p className="lead">{published.seasonName}, updated {published.publishedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</p><h1>Overall score</h1><p className="meta">{first ? `Your score after each update, since ${new Date(`${first.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}.` : "Your score after each update."}</p></div></header>
       <section className="chart-card" aria-label="Overall score over time"><RangeSelector current={range} href="/progress" />
-        {graph.points.length === 0 ? <p className="empty-state">No scored updates in this range yet. Your score appears here after each update.</p> : <Plot from={graph.points[0]!.date} to={graph.to} baseline={null} color="#5b7cf0" label="Overall score over time" points={graph.points.map(point => ({ date: point.date, value: point.score, counted: true, key: point.date }))} />}
+        {graph.points.length === 0 ? <p className="empty-state">No scored updates in this range yet. Your score appears here after each update.</p> : <Plot from={graph.points[0]!.date} to={graph.to} baseline={null} color="#e39a5b" label="Overall score over time" points={graph.points.map(point => ({ date: point.date, value: point.score, counted: true, key: point.date }))} />}
       </section>
       {first && latest && <div className="stat-tiles"><div><span>First</span><strong>{displayScore(String(first.score))}</strong></div><div><span>Now</span><strong>{displayScore(String(latest.score))}</strong></div><div className="is-dark"><span>Change</span><strong>{change! > 0 ? "+" : change! < 0 ? "−" : ""}{displayScore(String(Math.abs(change!)))}</strong></div></div>}
       <h2 className="section-title">Your markers</h2>
@@ -75,7 +75,7 @@ export default async function ProgressPage(props: { searchParams: Promise<{ rang
   return <><AppBar active="progress" title="Progress" /><main className="settings-shell dashboard-shell">{picker}
     <header className="progress-hero" style={{ "--glow": tone.a } as CSSProperties}><span className="glow" aria-hidden="true" />
       <div><p className="lead">Season start to today</p><h1>{markerLabels[marker]}</h1><p className="meta">{!block.counted ? "Not counted yet. It needs readings at the start and the end of the season." : available !== null ? `${displayScore(available)} more overall points available.` : "Full points. Holding steady keeps them."}</p></div>
-      <MarkerArt name={marker} size={92} />
+      <MarkerArt name={marker} size={76} />
     </header>
     <section className="chart-card" aria-label={`${graphLabels[marker]} readings over time`}>
       <RangeSelector current={range} href="/progress" query={`marker=${marker}`} />

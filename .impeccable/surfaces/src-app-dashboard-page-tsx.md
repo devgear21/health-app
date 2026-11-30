@@ -17,7 +17,7 @@ Unresolved: PWA raster icons still carry the old lime sunrise; replacing them is
 
 THESIS: The board is about people, not dials: home puts your face between the friends just above and below you and says in one sentence how far you are from the next place. Refuses the grey stat-tile dashboard and the earlier gradient-field look.
 
-OWN-WORLD: Warm off-white ground (#F6F6F3), white cards and pale stone cards (#ECECE8), charcoal (#2A2A2C) as the one strong surface for primary actions, the active tab and the headline tile. One periwinkle brand blue (#5B7CF0) for focus, verified ticks and the "next play" pill, used as a soft blurred glow behind faces. DM Sans throughout, semibold tight headings, tabular numerals. Round everything: 20–28px cards, full pills for buttons, chips and segmented controls. Each marker has a small soft 3D illustration in its own tone.
+OWN-WORLD: (Restyled 2026-11-27 to the owner's Nixtio Longevity reference; layout unchanged.) Graphite ground (#0C0B0A) lit by a fixed copper bloom; smoked-glass cards and tiles (white 5%, 22px backdrop blur, 1px white-8% hairline); one light pill (#F4F1EC) as the strong surface for primary actions, the active tab and the selected marker; copper (#E39A5B) for marks, glows and a single feature gradient tile per group. Manrope throughout, 600 headings, 700 tabular numerals, a tight scale. Radii 12/14/18px; pills only for controls.
 
 STORY: The participant sees who is just ahead and behind, which marker to work on next, and reaches Log in one tap from a floating pill tab bar.
 

@@ -87,14 +87,14 @@ export default async function DashboardPage(){
   const remaining=daysLeft(published.endsOn,now);
   const seasonSummary=`${published.seasonName}: ${shortDate(seasonStart)} to ${shortDate(seasonEnd)}, ${remaining.toLowerCase()}, ${updates.length} score update${updates.length===1?"":"s"} so far`;
   const headline=!ranked?`Hello, ${scope.alias}`:above?`${gap(above.score!,snapshot.overallScore!)} points behind ${(above.alias)}`:"You're leading";
-  const glow="#5b7cf0";
+  const glow="#e39a5b";
   return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>
     <header className="home-head"><p className="lead">{published.seasonName}, {remaining.toLowerCase()}</p><h1>{headline}</h1>{ranked&&<span className="sr-only">Hello, {scope.alias}</span>}</header>
     <section className="neighbours" aria-label="Players near you" style={{"--glow":glow} as CSSProperties}>
       <span className="glow" aria-hidden="true"/>
-      {above?<Link className="neighbour is-above" href={`/participants/${above.participantId}`} aria-label={`${above.alias}, rank ${above.rank}, ${displayScore(above.score!)}`}><Avatar participantId={above.participantId} alias={above.alias} hasPhoto={Boolean(above.hasPhoto)} size={88}/></Link>:<span/>}
-      <div className="neighbour-me"><span className="ring"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={128}/></span><span className="score-pill">{ranked?displayScore(snapshot.overallScore!):"—"}</span></div>
-      {below?<Link className="neighbour is-below" href={`/participants/${below.participantId}`} aria-label={`${below.alias}, rank ${below.rank}, ${displayScore(below.score!)}`}><Avatar participantId={below.participantId} alias={below.alias} hasPhoto={Boolean(below.hasPhoto)} size={88}/></Link>:<span/>}
+      {above?<Link className="neighbour is-above" href={`/participants/${above.participantId}`} aria-label={`${above.alias}, rank ${above.rank}, ${displayScore(above.score!)}`}><Avatar participantId={above.participantId} alias={above.alias} hasPhoto={Boolean(above.hasPhoto)} size={72}/></Link>:<span/>}
+      <div className="neighbour-me"><span className="ring"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={112}/></span><span className="score-pill">{ranked?displayScore(snapshot.overallScore!):"—"}</span></div>
+      {below?<Link className="neighbour is-below" href={`/participants/${below.participantId}`} aria-label={`${below.alias}, rank ${below.rank}, ${displayScore(below.score!)}`}><Avatar participantId={below.participantId} alias={below.alias} hasPhoto={Boolean(below.hasPhoto)} size={72}/></Link>:<span/>}
     </section>
     <p className="home-rank">{ranked?<><strong>#{snapshot.overallRank} You</strong>{movement===null?null:movement===0?<span className="chip plain">No change</span>:<span className={`chip ${movement>0?"good":"bad"}`}><Icon name={movement>0?"arrow-up":"arrow-down"} size={13}/>{Math.abs(movement)} this week</span>}</>:<span className="chip plain">Not on the board yet</span>}</p>
     <p className="meta">{below?`${(below.alias)} is ${gap(snapshot.overallScore!,below.score!)} behind you`:lastUpdated(published.publishedAt,now,scope.timeZone)}</p>
@@ -119,7 +119,7 @@ export default async function DashboardPage(){
         <span className="marker-card-reading">{row.reading===null?(row.counted?"—":"No reading yet"):withUnit(row.reading,row.unit)}{row.change&&row.change!=="0"&&<> <span className={changeTone(row.marker,row.change)}>{row.change}</span></>}{row.counted&&!verified.includes(row.marker)&&<> · self-reported</>}</span>
         <span className="marker-card-foot"><ArrowDisc dark={!isNext}/>{row.contribution===null?<span>{row.counted?"No points yet":"Not counted yet"}</span>:<span><b>{displayScore(row.contribution)}</b>{weight?` of ${weight} pts`:" points"}</span>}</span>
       </span>
-      <span className="marker-card-art"><MarkerArt name={row.marker} size={72}/></span>
+      <span className="marker-card-art"><MarkerArt name={row.marker} size={60}/></span>
     </Link></li>;})}</ul>
     <p className="meta" style={{marginTop:".75rem",textAlign:"center"}}><Link href="/history">All your readings</Link></p>
     {heldAwards.length+awards.length>0&&<><h2 className="section-title">Awards and badges</h2><section aria-label="Your awards and badges">
