@@ -7,7 +7,7 @@ Population: 43 synthetic participants (seed 424242). Each row changes one lever 
 | Draft baseline (protected progress, maintenance 25, six markers, duration-only sleep) | 35/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | – | – | none |
 | Maintenance credit 0 | 35/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), random-28 (3) | 2.23 | random-17 (+12) | none |
 | Maintenance credit 50 | 35/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 1.14 | random-28 (-7) | none |
-| Five markers (body fat removed, weights redistributed) | 38/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 2.14 | random-06 (-6) | random-03 → ranked, random-24 → ranked, random-04 → ranked |
+| Five markers (body fat removed, weights redistributed) | 38/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 2.14 | random-06 (-6) | random-03 → ranked, random-04 → ranked, random-24 → ranked |
 | Capped progress (G=20) | 35/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), random-06 (3) | 1.09 | random-06 (+7) | none |
 | Sleep duration + 80/20 consistency | 34/43 | correction (1), disputed (1), golden (3) | correction (1), disputed (1), golden (3) | 0.79 | high-baseline-only (+1) | shift-worker → unranked |
 
@@ -22,7 +22,7 @@ Population: 43 synthetic participants (seed 424242). Each row changes one lever 
 | high-baseline-only | 44.47 (#35) | 44.47 (#35) | 44.47 (#35) | 44.08 (#38) | 44.47 (#35) | 44.47 (#34) |
 | late-joiner | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) |
 | maintainer | 77.50 (#7) | 70.00 (#13) | 85.00 (#5) | 77.50 (#8) | 77.50 (#8) | 77.50 (#7) |
-| missing-endpoint | unranked (sleep:sleep_evidence_missing) | unranked (sleep:sleep_evidence_missing) | unranked (sleep:sleep_evidence_missing) | unranked (sleep:sleep_evidence_missing) | unranked (sleep:sleep_evidence_missing) | unranked (sleep:sleep_evidence_missing) |
+| missing-recent | unranked (sleep:sleep_evidence_expired) | unranked (sleep:sleep_evidence_expired) | unranked (sleep:sleep_evidence_expired) | unranked (sleep:sleep_evidence_expired) | unranked (sleep:sleep_evidence_expired) | unranked (sleep:sleep_evidence_expired) |
 | no-profile | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) | unranked (vo2:scoring_profile_missing) |
 | random-01 | 79.35 (#4) | 75.53 (#5) | 85.00 (#5) | 79.68 (#4) | 79.35 (#4) | 79.35 (#4) |
 | random-02 | 76.82 (#9) | 70.44 (#10) | 84.07 (#9) | 76.70 (#10) | 76.82 (#11) | 76.82 (#8) |

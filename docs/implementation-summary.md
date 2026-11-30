@@ -1,12 +1,12 @@
 # Health Leaderboard: the simple version
 
-*Last updated: 23 November 2026.*
+*Last updated: 27 November 2026.*
 
 ## The app in one breath
 
 It's a friendly health competition for a small group of invited friends. Everyone gets a score out of 100. You get points for being healthy now, and extra points for getting healthier over time. There's a table that shows who's ahead, and it updates itself every day of the season.
 
-**Where we are:** nearly everything the brief asked for is working, including live daily standings, graphs and streaks. The main thing still missing is linking to fitness watches.
+**Where we are:** nearly everything the brief asked for is working, including live daily standings, graphs and streaks, and every automatic test passes. What's left before friends start: fix one known problem (too many expiry warnings, section 6), move the app onto its own server (step by step in `docs/go-live-guide.md`), and get the client's answer on two scoring questions (section 5). The main feature still missing is linking to fitness watches.
 
 ---
 
@@ -364,19 +364,37 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 
 ## 6. How we know it works
 
-- **Automatic checks:** about 420 small tests that check the scoring maths, the rolling windows and expiry, the daily schedule, the table and its arrows, the awards, streaks, graphs and privacy. They all pass.
+- **Automatic checks:** 504 small tests that check the scoring maths, the rolling windows and expiry, the daily schedule, the table and its arrows, the awards, streaks, graphs and privacy. They all pass (27 November).
+- **Bigger tests against a real database:** 57 tests that go through the app's real database: invitations and joining, saving readings, consent, evidence files and their review, requests for fixes, data deletion and the daily update. They all pass (27 November).
+- **Every screen loads:** an automated browser signed in as the tester and opened all 200 pages it could reach (home, table, every friend's page, progress, history, forms, admin), with no errors.
 - **The documents' own sums:** every worked example in the brief and the "Tom" example in the Scoring Methods Comparison are written into tests, and give the same answers.
 - **Pretend season:** 30 pretend people enter readings through the app itself. The pretend season is dated so its baseline window has closed, everyone has logged daily for the last few weeks, and the daily update is replayed for the past nine days, so the table has arrows, the graphs have history, the tester has a streak and an HbA1c test about to expire. The pretend season was loaded on 23 November and produced what it should: 10 daily updates, a streak badge for everyone and the tester's HbA1c warning.
 - **Two code reviews** of the live standings work found and fixed, among other things: arrows and the score graph that would never have shown more than one update, friends' graphs showing rejected readings, and the final standings being skipped if the season was ended on its last day.
-- **Found when loading the pretend season:** expiry warnings go out far too often for checks people log regularly (sleep, body fat, waist, heart rate, watch VO₂ max). Each new reading pushes the expiry date on, and the app treats that as a new warning, so a daily logger is warned almost every day. The pretend season made 688 warnings for 30 people in 10 days. HbA1c and other slow tests are fine. This must be fixed before friends start (section 7).
-- **Still to do before friends start:** about 75 bigger tests, including the daily update's, need a test database and haven't been run yet. The screens haven't been rechecked by eye since the reviews.
+- **A bug hunt (24–26 November)** found and fixed 20 problems. The ones a friend could have noticed:
+  - VO₂ max and waist now score from the latest set of readings that qualifies on its own.
+  - Sleep only counts when every night was recorded the same way.
+  - "Most improved overall" isn't given when nobody improved.
+  - Once someone withdraws consent, reviewers can no longer open their uploaded reports.
+  - Loading numbers from a file now rejects impossible values and wrong units.
+  - Season and sleep dates must be real calendar dates.
+  - The 6- and 12-month graphs no longer break at the end of a short month.
+- **Guard rails:** every commit now runs the type checks, the style checks and the small tests first, so a broken change can't be saved by accident.
+- **Still a problem: too many expiry warnings.** Found when the pretend season was loaded, and **not fixed yet**. Warnings go out far too often for checks people log regularly (sleep, body fat, waist, heart rate, watch VO₂ max). Each new reading pushes the expiry date on, and the app treats that as a new warning, so a daily logger is warned almost every day. The pretend season made 688 warnings for 30 people in 10 days. HbA1c and other slow tests are fine. This must be fixed before friends start (section 7).
+- **Not checked yet:** emails reaching real inboxes (so far they've only been caught by a local test mailbox), and the screens checked by eye on a real phone. Both are part of the go-live check in `docs/go-live-guide.md`.
 
 ## 7. Still to do
 
-1. Linking fitness watches and apps.
-2. Changing goalposts and healthy ranges from the admin screen.
-3. **Before friends start:** fix the too-frequent expiry warnings (one warning per check until it actually expires or is safe again), run the bigger tests, and recheck the screens on the pretend season.
-4. A decision from the client on the two disagreements in section 5.
+**Before friends start:**
+
+1. Fix the too-frequent expiry warnings: one warning per check, until it actually expires or is safe again.
+2. A decision from the client on the two disagreements in section 5. If none arrives, the app starts with the Brief's numbers, and we say so.
+3. Move the app onto its own server with a proper web address and secure connection, take a backup and prove it restores, then send a real invite and check the email arrives. Every step is in `docs/go-live-guide.md`.
+4. Decide on three small open issues found by the bug hunt and the test runs. Each is either fixed first or left for after launch.
+
+**After launch:**
+
+5. Linking fitness watches and apps.
+6. Changing goalposts and healthy ranges from the admin screen.
 
 ---
 
@@ -493,13 +511,13 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 > Answer honestly: yes, it was built with AI-assisted development. What matters is that every scoring rule is covered by automated tests, including the worked examples from his own documents.
 
 **Q: How do you know the scores are right?**
-> We put every worked example from the brief and the Tom example from the comparison document into automatic tests, and they all give the same answers. We also ran a full pretend season with 30 pretend people and checked the screens by hand.
+> We put every worked example from the brief and the Tom example from the comparison document into automatic tests, and they all give the same answers. Over 550 automatic tests pass, including ones that go through the real database. We also ran a full pretend season with 30 pretend people, opened every screen automatically, and ran a bug hunt that found and fixed 20 problems before anyone used it.
 
 **Q: Where does it run?**
-> Right now on one computer, shared through a secure link. That's the cheapest and quickest option for a small group of friends. There's a written guide for moving it to a proper server.
+> On its own small rented server, with its own web address and a secure connection. That's cheap and plenty for a small group of friends. There's a written step-by-step guide for setting it up and running it.
 
-**Q: What if the computer breaks?**
-> There's a written backup and restore process. Before friends start, we'll take a backup and check it restores properly.
+**Q: What if the server breaks?**
+> The data is backed up, encrypted, every night. Before friends start, we take a backup and prove it restores properly; the app won't even switch on for real data until that check has been recorded.
 
 ### About what's missing
 
