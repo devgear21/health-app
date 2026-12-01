@@ -59,7 +59,7 @@ export function ImportAdmin(props: {
   }
 
   return <main className="admin-shell">
-    <header className="admin-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><h1>Structured imports</h1><p className="meta">{props.groupName}</p><p className="lede">Upload provider-neutral CSV evidence without changing scoring rules or publication state.</p></div><div className="evidence-actions"><Link className="button ghost" href="/admin/operations">Operations</Link><Link className="button ghost" href="/admin/seasons">Seasons</Link></div></header>
+    <header className="admin-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><h1>Structured imports</h1><p className="meta">{props.groupName}</p><p className="lede">Upload provider-neutral CSV evidence without changing scoring rules or publication state.</p></div></header>
     <p className="notice" aria-live="polite">{message}</p>
     <div className="admin-grid import-layout">
       <section className="panel" aria-labelledby="upload-heading">

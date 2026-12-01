@@ -28,7 +28,7 @@ export default async function NewEvidenceFilePage() {
   ]);
   const allowed = consent.health_data_processing === "granted" && consent.evidence_files === "granted";
 
-  return <><AppBar active="you" /><main className="auth-shell measurement-shell">
+  return <><AppBar active="you" parent={{ href: "/profile/settings", label: "You" }} /><main className="auth-shell measurement-shell">
     <section className="auth-card wide measurement-card">
       <h1>Upload a report</h1><p className="meta">Private report</p>
       <p>Only you and the group&apos;s reviewers can open it, and every download is logged.</p>

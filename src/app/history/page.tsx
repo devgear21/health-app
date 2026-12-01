@@ -27,8 +27,8 @@ export default async function HistoryPage(){
   ]);
   const updates=allUpdates.filter(row=>inHistory.has(row.publicationId));
   const score=(value:string|null)=>value===null?"—":displayScore(value);
-  return <><AppBar active="progress"/><main className="settings-shell dashboard-shell">
-    <header className="page-header page-header-row"><div><h1>History</h1><p className="meta">{scope.groupName}</p></div><Link className="button ghost" href="/progress">Your progress</Link></header>
+  return <><AppBar active="progress" parent={{href:"/progress",label:"Progress"}}/><main className="settings-shell dashboard-shell">
+    <header className="page-header page-header-row"><div><h1>History</h1><p className="meta">{scope.groupName}</p></div></header>
     <div className="history-grid">
       <section className="panel"><div className="section-heading"><h2>Your updates</h2></div><div className="table-wrap"><table><thead><tr><th>Date</th><th>Season</th><th>Your score</th><th>Rank</th><th>Health</th><th>Improvement</th></tr></thead><tbody>{updates.map(row=><tr key={row.publicationId}><td>{row.publishedAt.toLocaleDateString()}</td><td>{row.seasonName}</td><td>{score(row.overallScore)}</td><td>{row.overallRank??"—"}</td><td>{score(row.healthScore)}</td><td>{score(row.improvementScore)}</td></tr>)}</tbody></table>{updates.length===0&&<p className="empty-state">No updates yet.</p>}</div></section>
       <section className="panel"><div className="section-heading"><h2>Your readings</h2><Link className="text-button" href="/measurements/new">Add</Link></div><div className="measurement-history">{readings.map(row=><div key={row.id}><span><strong>{markerLabels[row.marker]??row.marker.replaceAll("_"," ")}</strong><small>{row.capturedAt.toLocaleString()} · {row.method}</small></span><span>{valueLabel(row.normalizedPayload)} {units[row.marker]??""}</span></div>)}{readings.length===0&&<p className="empty-state">No readings yet.</p>}</div></section>

@@ -184,10 +184,13 @@ It is a phone-first PWA. Participant screens are a single column no wider than 3
 - **Feature surface**: a 150° copper-to-umber gradient over glass with a copper hairline (`feature-edge`). Text on it uses `feature-text` for secondary lines. This replaces the old charcoal "headline" tile.
 
 ### Neutral
-- **Graphite** (ground) is the page, theme and PWA colour. **Raised graphite** is the fallback for glass where `backdrop-filter` is unsupported.
+- **Graphite** (ground) is the default page, theme and PWA colour. **Raised graphite** is the fallback for glass where `backdrop-filter` is unsupported.
 - **Glass** (surface), **Sunken** and **Raise** are white at 5%, 3.5% and 8%: cards, inner cells, hovers and neutral chips.
 - **Ink** for text and headings; **Muted** (about 7:1 on graphite) for secondary text; **Placeholder** for field hints.
 - **Hairline** and **Firm Hairline** (white at 8% and 16%) for every border and divider.
+
+### Light mode
+A sun/moon toggle in the top bar switches to light mode; until someone picks, the app follows the device setting, and the choice is saved per device. Light mode keeps the same roles on a warm off-white ground (`#f6f2ec`): every token is redefined under `:root[data-theme="light"]` in `globals.css`, with `--tint` (the rgb triple behind hairlines, glass and hovers) flipping from white to dark brown. Dark graphite stays the default and the reference; design a screen in dark first, then check it in light.
 
 ### Status
 Good, bad and warn are bright tones on 12% tints of themselves, tuned for a dark ground.
@@ -196,7 +199,7 @@ Good, bad and warn are bright tones on 12% tints of themselves, tuned for a dark
 Each marker keeps its four-stop tone in `src/ui/marker-art.tsx`: `a` for its chart line, progress glow and the wash inside its icon disc; `tint` for its icon stroke. The pink secondary stops on coral and lilac were replaced with warm orange and indigo.
 
 ### Named Rules
-**The One Light Surface Rule.** The light strong pill marks the single thing to act on in a group: the primary button, the active tab, the selected marker. Nothing else is light.
+**The One Strong Surface Rule.** The strong pill (light in dark mode, near-black in light mode) marks the single thing to act on in a group: the primary button, the active tab, the selected marker, the current admin section. Nothing else uses it.
 
 **The One Feature Rule.** In any pair or list of tiles, at most one uses the copper feature surface, and it marks the headline or the next thing to do (current health, the next-play marker, an award you hold).
 
@@ -253,9 +256,9 @@ Fields and inner cells use 12px, tiles and rows 14px, cards 18px. Buttons, chips
 - **Do** theme browser surfaces (selection, caret, scrollbars, date pickers, option lists) from the palette.
 
 ### Don't:
-- **Don't** bring back the light world, periwinkle, pink-violet gradients or DM Sans.
+- **Don't** bring back the old periwinkle light design, pink-violet gradients or DM Sans. Light mode is the warm off-white variant above, not that.
 - **Don't** use radii above 18px on rectangles, or oversized type for emphasis; weight and the feature surface carry it.
-- **Don't** stack shadows; the tab bar is the only floating element.
+- **Don't** stack shadows; the tab bar is the only floating element, apart from the theme toggle on screens that have no top bar.
 - **Don't** put small muted text on the feature gradient; use `feature-text`.
 
 ## Known gaps

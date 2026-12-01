@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type IconName = "home" | "board" | "plus" | "progress" | "user" | "arrow-right" | "arrow-up-right" | "arrow-up" | "arrow-down" | "chevron-right" | "chevron-left" | "verified" | "award" | "clock" | "history" | "lock" | "pencil" | "scale" | "eye" | "mail";
+export type IconName = "home" | "board" | "plus" | "progress" | "user" | "arrow-right" | "arrow-up-right" | "arrow-up" | "arrow-down" | "chevron-right" | "chevron-left" | "verified" | "award" | "clock" | "history" | "lock" | "pencil" | "scale" | "eye" | "mail" | "sun" | "moon";
 
 const paths: Record<IconName, ReactNode> = {
   home: <><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" /></>,
@@ -23,6 +23,8 @@ const paths: Record<IconName, ReactNode> = {
   scale: <><path d="M12 4v16" /><path d="M7 20h10" /><path d="M5 7h14" /><path d="m5 7-3 6a3 3 0 0 0 6 0z" /><path d="m19 7-3 6a3 3 0 0 0 6 0z" /></>,
   eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></>,
   mail: <><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="m3.5 7 8.5 6 8.5-6" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2" /><path d="M12 19.5v2" /><path d="m5.3 5.3 1.4 1.4" /><path d="m17.3 17.3 1.4 1.4" /><path d="M2.5 12h2" /><path d="M19.5 12h2" /><path d="m5.3 18.7 1.4-1.4" /><path d="m17.3 6.7 1.4-1.4" /></>,
+  moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
 };
 
 /** One stroke weight for every icon in the app. Decorative by default; pass a label when the icon stands alone. */

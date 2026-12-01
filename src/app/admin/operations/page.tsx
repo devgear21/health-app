@@ -57,7 +57,7 @@ export default async function OperationsPage() {
   const failedImportBatches = importStates.filter((row) => row.state === "failed" || row.state === "completed_with_errors").reduce((sum, row) => sum + row.total, 0);
 
   return <main className="admin-shell">
-    <header className="admin-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><h1>Operations</h1><p className="meta">{scope.groupName}</p><p className="lede">Privacy-safe exceptions from immutable calculation, import and file-processing state.</p></div><div className="evidence-actions">{latestRun && <a className="button primary" href={`/api/admin/groups/${scope.groupId}/seasons/${latestRun.seasonId}/export`}>Download review bundle</a>}<Link className="button ghost" href="/admin/data-rights">Data rights</Link><Link className="button ghost" href="/admin/imports">Imports</Link><Link className="button ghost" href="/admin/seasons">Seasons</Link></div></header>
+    <header className="admin-header"><div><Link className="wordmark" href="/">Health Leaderboard</Link><h1>Operations</h1><p className="meta">{scope.groupName}</p><p className="lede">Privacy-safe exceptions from immutable calculation, import and file-processing state.</p></div><div className="evidence-actions">{latestRun && <a className="button primary" href={`/api/admin/groups/${scope.groupId}/seasons/${latestRun.seasonId}/export`}>Download review bundle</a>}</div></header>
     <section className="operations-summary" aria-label="Operational exception counts">
       <article><span>Evidence issues</span><strong>{issues.length}</strong></article>
       <article><span>Unpublished runs</span><strong>{unpublishedRuns.length}</strong></article>

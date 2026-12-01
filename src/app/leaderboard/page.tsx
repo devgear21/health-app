@@ -19,6 +19,7 @@ import { SeasonStarting } from "@/ui/season-start";
 import { isMarkerKey, markerLabels } from "@/domain/policies/markers";
 
 const boardNames:Record<BoardKey,string>={overall:"Overall",health:"Current health",improvement:"Most improved"};
+const topPositions=10;
 const sortOrder:BoardKey[]=["overall","health","improvement"];
 const boardHref=(board:BoardKey)=>board==="overall"?"/leaderboard":`/leaderboard?by=${board}`;
 const otherScores=(row:LeaderboardRow,orderBy:BoardKey)=>([["health","Health"],["improvement","Improvement"],["overall","Overall"]] as const).filter(([board])=>board!==orderBy).map(([board,label])=>`${label}\u00a0${displayScore(row.scores[board])}`).join(" · ");
@@ -56,6 +57,28 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
   const fullyVerified=(row:LeaderboardRow)=>row.verification.scored>0&&row.verification.verified===row.verification.scored;
   const podium=table.ranked.length>=3?[table.ranked[1]!,table.ranked[0]!,table.ranked[2]!]:[];
   const rest=podium.length?table.ranked.slice(3):table.ranked;
+  // The first ten positions show; ties at 10th stay together. Your own row stays visible wherever you are; everyone else below folds away.
+  const shownRest=rest.filter(row=>row.rank<=topPositions);
+  const viewerBelow=rest.filter(row=>row.rank>topPositions&&row.participantId===viewer);
+  // The expanded list keeps everyone in rank order, you included; CSS hides the pinned copy of your row while it is open.
+  const hiddenRest=rest.filter(row=>row.rank>topPositions);
+  const hiddenOthers=hiddenRest.length-viewerBelow.length;
+  const rankedRow=(row:LeaderboardRow)=><li key={row.participantId}><Link className={`board-row${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
+        <span className="rank">{row.rank}</span>
+        <Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={36}/>
+        <span className="board-person"><Name alias={row.alias} isViewer={row.participantId===viewer} verified={fullyVerified(row)}/><small>{row.coverage&&<>{row.coverage.covered}/{row.coverage.active} · </>}{row.verification.verified>0&&!fullyVerified(row)&&<>{row.verification.verified}/{row.verification.scored} verified · </>}{otherScores(row,orderBy)}</small>{row.markerScores&&<small className="marker-chips" aria-label="Marker scores">{Object.entries(row.markerScores).map(([marker,score])=><span key={marker}>{isMarkerKey(marker)?markerLabels[marker]:marker} {displayScore(score)}</span>)}</small>}{row.expired&&<small className="expired-note">{row.expired}</small>}</span>
+        <span className="board-end"><span className="board-score">{displayScore(row.scores[orderBy])}</span><Movement movement={row.rankMovement}/></span>
+      </Link></li>;
+  const unrankedRow=(row:(typeof table.unranked)[number])=><li key={row.participantId}><Link className={`board-row is-unranked${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
+        <span className="rank">–</span>
+        <Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={36}/>
+        <span className="board-person"><Name alias={row.alias} isViewer={row.participantId===viewer} verified={false}/><small>{row.reason}</small></span>
+        <span className="board-end"><span className="board-score is-quiet">Not ranked yet</span></span>
+      </Link></li>;
+  const viewerUnranked=table.unranked.filter(row=>row.participantId===viewer);
+  const otherUnranked=table.unranked.filter(row=>row.participantId!==viewer);
+  // Your awards first; the rest keep their policy order.
+  const awards=[...categoryAwards].sort((a,b)=>Number(b.winners.some(w=>w.participantId===viewer))-Number(a.winners.some(w=>w.participantId===viewer)));
   return <><AppBar active="board" title="Standings"/><main className="settings-shell leaderboard-shell">
     <header className="page-header"><p className="lead">{published.seasonName} ends {new Date(`${published.endsOn}T00:00:00Z`).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})}</p><h1>{scope.groupName}</h1><p className="meta">{lastUpdated(published.publishedAt,new Date(),scope.viewerTimeZone??undefined)}</p></header>
     <nav className="segmented board-sort" aria-label="Order the standings by">{sortOrder.map(board=><Link key={board} href={boardHref(board)} aria-current={board===orderBy?"true":undefined} scroll={false}>{boardNames[board]}</Link>)}</nav>
@@ -66,22 +89,14 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
         <strong>{row.participantId===viewer?"You":row.alias}</strong><span>{displayScore(row.scores[orderBy])}</span>
       </Link></li>;})}
     </ol></div>}
-    <ol className="board-list" start={podium.length?4:1}>
-      {rest.map(row=><li key={row.participantId}><Link className={`board-row${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
-        <span className="rank">{row.rank}</span>
-        <Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={36}/>
-        <span className="board-person"><Name alias={row.alias} isViewer={row.participantId===viewer} verified={fullyVerified(row)}/><small>{row.coverage&&<>{row.coverage.covered}/{row.coverage.active} · </>}{row.verification.verified>0&&!fullyVerified(row)&&<>{row.verification.verified}/{row.verification.scored} verified · </>}{otherScores(row,orderBy)}</small>{row.markerScores&&<small className="marker-chips" aria-label="Marker scores">{Object.entries(row.markerScores).map(([marker,score])=><span key={marker}>{isMarkerKey(marker)?markerLabels[marker]:marker} {displayScore(score)}</span>)}</small>}{row.expired&&<small className="expired-note">{row.expired}</small>}</span>
-        <span className="board-end"><span className="board-score">{displayScore(row.scores[orderBy])}</span><Movement movement={row.rankMovement}/></span>
-      </Link></li>)}
-      {table.unranked.map(row=><li key={row.participantId}><Link className={`board-row is-unranked${row.participantId===viewer?" is-viewer":""}`} href={`/participants/${row.participantId}`}>
-        <span className="rank">–</span>
-        <Avatar participantId={row.participantId} alias={row.alias} hasPhoto={row.hasPhoto} size={36}/>
-        <span className="board-person"><Name alias={row.alias} isViewer={row.participantId===viewer} verified={false}/><small>{row.reason}</small></span>
-        <span className="board-end"><span className="board-score is-quiet">Not ranked yet</span></span>
-      </Link></li>)}
-    </ol>
+    <ol className="board-list">{shownRest.map(rankedRow)}</ol>
+    {viewerBelow.length>0&&<ol className="board-list viewer-pin" aria-label="Your position">{viewerBelow.map(rankedRow)}</ol>}
+    {hiddenOthers>0&&<details className="more-ranks"><summary><span className="when-closed">Show {hiddenOthers} more</span><span className="when-open">Show fewer</span><Icon name="chevron-right" size={16}/></summary><ol className="board-list">{hiddenRest.map(rankedRow)}</ol></details>}
+    {/* Unranked people have no position, so they sit apart from the list: your own row stays visible, everyone else folds away. */}
+    {viewerUnranked.length>0&&<ul className="board-list unranked-list">{viewerUnranked.map(unrankedRow)}</ul>}
+    {otherUnranked.length>0&&<details className="unranked-group" open={table.ranked.length===0}><summary>Not ranked yet <span className="count">{otherUnranked.length}</span><Icon name="chevron-right" size={16}/></summary><ul className="board-list unranked-list">{otherUnranked.map(unrankedRow)}</ul></details>}
     {table.ranked.length===0&&table.unranked.length===0&&<p className="empty-state">No one is on the board yet.</p>}
     <p className="board-foot"><span><Icon name="verified" size={16}/>Every scored marker backed by an import or a report</span>{activeCount>1&&<span>{activeCount-1}/{activeCount} means a marker is missing. Scores use the markers that are in.</span>}</p>
-    {categoryAwards.length>0&&<section className="category-awards" aria-labelledby="awards-heading"><p className="section-lead">{awardsFinal?"Final":"Current holders"}</p><h2 id="awards-heading">Awards</h2><div className="award-list">{categoryAwards.map(award=>{const mine=award.winners.some(winner=>winner.participantId===viewer);return <article className={`award-card${mine?" is-mine":""}`} key={award.key}><span aria-hidden="true"><Icon name="award" size={18}/></span><div><strong>{award.title}</strong><p>{award.winners.map((winner,index)=><span key={winner.participantId}>{index>0&&" · "}<Link href={`/participants/${winner.participantId}`}>{winner.participantId===viewer?"You":winner.alias}</Link></span>)}</p></div></article>;})}</div></section>}
+    {categoryAwards.length>0&&<section className="category-awards" aria-labelledby="awards-heading"><p className="section-lead">{awardsFinal?"Final":"Current holders"}</p><h2 id="awards-heading">Awards</h2><div className="award-list">{awards.map(award=>{const mine=award.winners.some(winner=>winner.participantId===viewer);return <article className={`award-card${mine?" is-mine":""}`} key={award.key}><span aria-hidden="true"><Icon name="award" size={18}/></span><div><strong>{award.title}</strong><p>{award.winners.map((winner,index)=><span key={winner.participantId}>{index>0&&" · "}<Link href={`/participants/${winner.participantId}`}>{winner.participantId===viewer?"You":winner.alias}</Link></span>)}</p></div></article>;})}</div></section>}
   </main></>;
 }

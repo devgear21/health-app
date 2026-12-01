@@ -11,21 +11,11 @@ import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups, measurements, memberships, participants, publications, roleGrants, scoreSnapshots, scoringProfiles, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
+import { adminSectionsForRoles } from "@/server/services/admin-sections";
 
 import { ProfileSettings } from "./profile-settings";
 
 const successor = alias(measurements, "successor");
-
-/** Admin pages and the roles each one accepts, matching the checks on the pages themselves. */
-const adminPages = [
-  { href: "/admin/members", label: "Members & invitations", roles: ["competition_admin"] },
-  { href: "/admin/seasons", label: "Seasons", roles: ["competition_admin", "product_owner"] },
-  { href: "/review/evidence", label: "Review readings", roles: ["reviewer"] },
-  { href: "/admin/disputes", label: "Disputes", roles: ["reviewer", "competition_admin"] },
-  { href: "/admin/imports", label: "Imports", roles: ["competition_admin"] },
-  { href: "/admin/operations", label: "Operations", roles: ["competition_admin"] },
-  { href: "/admin/data-rights", label: "Data rights", roles: ["competition_admin", "product_owner"] },
-] as const;
 
 export default async function ProfileSettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -115,7 +105,7 @@ export default async function ProfileSettingsPage() {
       .where(and(eq(roleGrants.groupId, profile.groupId), eq(roleGrants.userId, session.user.id), isNull(roleGrants.revokedAt))),
   ]);
   const roles = new Set<string>(roleRows.map(({ role }) => role));
-  const adminLinks = adminPages.filter((page) => page.roles.some((role) => roles.has(role))).map(({ href, label }) => ({ href, label }));
+  const adminLinks = adminSectionsForRoles(roles);
 
   const decisions = latestConsentDecisions(events);
   const scoring = currentScoringProfile[0];

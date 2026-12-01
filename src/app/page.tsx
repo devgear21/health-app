@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { env } from "@/server/env";
 import { BrandMark, Icon } from "@/ui/icons";
 import { landingFaces, portraitUri } from "@/ui/portrait";
+import { ThemeToggle } from "@/ui/theme-toggle";
 
 const faceSizes = [56, 76, 116, 76, 56];
 
@@ -12,7 +13,7 @@ export default async function Home() {
   await connection();
   return (
     <main className="landing-shell">
-      <nav aria-label="Health Leaderboard"><span className="brand"><BrandMark />Health Leaderboard</span></nav>
+      <nav aria-label="Health Leaderboard"><span className="brand"><BrandMark />Health Leaderboard</span><ThemeToggle /></nav>
       <section className="landing-hero" aria-labelledby="landing-title">
         <p className="lead">A health league for friends</p>
         <h1 id="landing-title">Progress you can measure. Privacy you can trust.</h1>
