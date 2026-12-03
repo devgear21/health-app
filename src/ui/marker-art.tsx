@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 
 import type { MarkerKey } from "@/domain/policies/config";
 
@@ -63,16 +63,18 @@ const glyphs: Record<ArtName, ReactNode> = {
   </>,
 };
 
+/** Colours come from CSS variables (`.marker-art` in globals.css) so the light theme can swap the pale glyph for the tone's ink and strengthen the wash. */
 export function MarkerArt({ name, size = 72, label }: { name: ArtName; size?: number; label?: string }) {
   const id = useId().replace(/:/g, "");
   const tone = markerTone[name];
-  return <svg className="marker-art" viewBox="0 0 48 48" width={size} height={size} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+  const vars = { "--art-tint": tone.tint, "--art-ink": tone.ink, "--art-a": tone.a } as CSSProperties;
+  return <svg className="marker-art" style={vars} viewBox="0 0 48 48" width={size} height={size} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
     <defs>
-      <radialGradient id={`w${id}`} cx="30%" cy="22%" r="85%"><stop offset="0" stopColor={tone.a} stopOpacity=".34" /><stop offset=".6" stopColor={tone.a} stopOpacity=".1" /><stop offset="1" stopColor={tone.a} stopOpacity=".04" /></radialGradient>
-      <linearGradient id={`e${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".22" /><stop offset="1" stopColor="#fff" stopOpacity=".06" /></linearGradient>
+      <radialGradient id={`w${id}`} cx="30%" cy="22%" r="85%"><stop offset="0" style={{ stopColor: tone.a, stopOpacity: "var(--art-wash-0)" }} /><stop offset=".6" style={{ stopColor: tone.a, stopOpacity: "var(--art-wash-1)" }} /><stop offset="1" style={{ stopColor: tone.a, stopOpacity: "var(--art-wash-2)" }} /></radialGradient>
+      <linearGradient id={`e${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: "var(--art-rim)", stopOpacity: "var(--art-rim-0)" }} /><stop offset="1" style={{ stopColor: "var(--art-rim)", stopOpacity: "var(--art-rim-1)" }} /></linearGradient>
     </defs>
-    <circle cx="24" cy="24" r="23.25" fill="rgb(255 255 255 / .04)" />
+    <circle cx="24" cy="24" r="23.25" style={{ fill: "var(--art-glass)" }} />
     <circle cx="24" cy="24" r="23.25" fill={`url(#w${id})`} stroke={`url(#e${id})`} strokeWidth=".75" />
-    <g transform="translate(12 12)" fill="none" stroke={tone.tint} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{glyphs[name]}</g>
+    <g transform="translate(12 12)" fill="none" style={{ stroke: "var(--art-glyph)" }} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{glyphs[name]}</g>
   </svg>;
 }

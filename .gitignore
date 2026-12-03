@@ -8,3 +8,7 @@ test-results/
 data/
 *.log
 *.tsbuildinfo
+dist/
+.playwright-mcp/
+scripts/snapshot/shots/
+scripts/snapshot/capture.json

@@ -19,6 +19,17 @@ describe("markers expiring soon", () => {
   it("leaves out markers that have already expired or have no expiry date", () => {
     expect(expiringSoon({ trace: traceExpiring, today: "2026-11-21", activeMarkers: ["waist_height", "body_fat"] })).toEqual([]);
   });
+  it("lists short-window markers only in their last three days, like their warning", () => {
+    const trace = { evidence: { current: {
+      body_fat: { eligibility: "eligible", expiresOn: "2026-11-26", expiryWindowDays: 14 },
+      resting_heart_rate: { eligibility: "eligible", expiresOn: "2026-11-24", expiryWindowDays: 14 },
+      hba1c: { eligibility: "eligible", expiresOn: "2026-11-27", expiryWindowDays: 90 },
+    } } };
+    expect(expiringSoon({ trace, today: "2026-11-21", activeMarkers: ["body_fat", "resting_heart_rate", "hba1c"] })).toEqual([
+      { marker: "resting_heart_rate", expiresOn: "2026-11-24" },
+      { marker: "hba1c", expiresOn: "2026-11-27" },
+    ]);
+  });
   it("includes a marker expiring today, from an update made before today", () => {
     expect(expiringSoon({ trace: traceExpiring, today: "2026-11-25", activeMarkers: ["hba1c"] })).toEqual([{ marker: "hba1c", expiresOn: "2026-11-25" }]);
   });

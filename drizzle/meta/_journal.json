@@ -218,6 +218,13 @@
       "when": 1795277253351,
       "tag": "0030_expiry_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796106529044,
+      "tag": "0031_expiry_notice_resolution",
+      "breakpoints": true
     }
   ]
 }

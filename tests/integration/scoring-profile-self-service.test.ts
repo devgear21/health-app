@@ -52,6 +52,14 @@ run.sequential("participant self-declared scoring profile", () => {
     expect(audit.rows).toEqual([{ action: "scoring_profile.self_declared" }]);
   });
 
+  it("refuses a date of birth outside the ages the competition scores, and stores nothing", async () => {
+    const { declareOwnScoringProfile } = await import("@/server/services/scoring-profiles");
+    await expect(declareOwnScoringProfile(userId, { ...input, dateOfBirth: "2026-10-30", correlationId: randomUUID() }, new Date("2026-11-13T11:00:00Z")))
+      .rejects.toMatchObject({ code: "invalid_date_of_birth" });
+    const stored = await pool.query(`select version from scoring_profiles where participant_id = $1`, [participantId]);
+    expect(stored.rows).toEqual([{ version: 1 }]);
+  });
+
   it("lets the participant change it before the season starts and keeps the earlier version", async () => {
     const { declareOwnScoringProfile } = await import("@/server/services/scoring-profiles");
     const result = await declareOwnScoringProfile(userId, { ...input, heightCm: "169", correlationId: randomUUID() }, new Date("2026-11-14T10:00:00Z"));

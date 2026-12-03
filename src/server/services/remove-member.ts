@@ -16,7 +16,7 @@ const removeMemberInput = z.object({
 });
 
 export class MembershipRemovalError extends Error {
-  constructor(readonly code: "not_found" | "already_removed") {
+  constructor(readonly code: "not_found" | "already_removed" | "self_removal") {
     super(code);
     this.name = "MembershipRemovalError";
   }
@@ -24,6 +24,8 @@ export class MembershipRemovalError extends Error {
 
 export async function removeMember(actorId: string, rawInput: z.input<typeof removeMemberInput>, now = new Date()) {
   const input = removeMemberInput.parse(rawInput);
+  // An admin removing themselves locks them out with no way back in; another admin has to do it.
+  if (input.userId === actorId) throw new MembershipRemovalError("self_removal");
   await requireActorGroupAction(actorId, input.groupId, "manage_members");
   return db.transaction(async (tx) => {
     const [membership] = await tx.select().from(memberships).where(and(

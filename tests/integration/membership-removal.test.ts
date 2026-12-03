@@ -47,6 +47,24 @@ run("membership removal", () => {
     await pool.end();
   });
 
+  it("refuses to let an admin remove themselves and changes nothing", async () => {
+    const { removeMember } = await import("@/server/services/remove-member");
+    await expect(removeMember(adminId, {
+      groupId,
+      userId: adminId,
+      reason: "synthetic self-removal test",
+      correlationId: randomUUID(),
+    })).rejects.toMatchObject({ name: "MembershipRemovalError", code: "self_removal" });
+
+    const result = await pool.query(
+      `select
+       (select status from memberships where group_id = $1 and user_id = $2) as membership_status,
+       (select count(*) from role_grants where group_id = $1 and user_id = $2 and revoked_at is null) as active_roles`,
+      [groupId, adminId],
+    );
+    expect(result.rows[0]).toEqual({ membership_status: "active", active_roles: "1" });
+  });
+
   it("removes access, revokes roles and sessions, and preserves audited records", async () => {
     const { removeMember } = await import("@/server/services/remove-member");
     await removeMember(adminId, {

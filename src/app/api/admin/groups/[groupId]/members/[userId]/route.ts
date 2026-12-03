@@ -28,6 +28,9 @@ export async function DELETE(request: Request, context: { params: Promise<{ grou
     if (error instanceof AccessError) {
       return NextResponse.json({ error: error.code }, { status: error.code === "unauthenticated" ? 401 : 403 });
     }
+    if (error instanceof MembershipRemovalError && error.code === "self_removal") {
+      return NextResponse.json({ error: "self_removal" }, { status: 400 });
+    }
     if (error instanceof z.ZodError || error instanceof MembershipRemovalError) {
       return NextResponse.json({ error: "invalid_request" }, { status: 400 });
     }

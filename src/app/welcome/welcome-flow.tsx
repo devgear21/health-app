@@ -7,7 +7,7 @@ type Step = "consent" | "scoring_profile";
 
 const errorCopy: Record<string, string> = {
   consent_required: "Please accept the privacy note first.",
-  invalid_date_of_birth: "That date of birth doesn't look right.",
+  invalid_date_of_birth: "Check your date of birth. Scores can only be worked out for ages 20 to 79.",
   locked_during_season: "Your details are locked while a season is running. Ask an admin to correct them.",
   invalid_request: "Check the values and try again.",
 };

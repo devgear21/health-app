@@ -1,25 +1,25 @@
 # Health Leaderboard: the simple version
 
-*Last updated: 27 November 2026.*
+*Last updated: 3 December 2026.*
 
 ## The app in one breath
 
 It's a friendly health competition for a small group of invited friends. Everyone gets a score out of 100. You get points for being healthy now, and extra points for getting healthier over time. There's a table that shows who's ahead, and it updates itself every day of the season.
 
-**Where we are:** nearly everything the brief asked for is working, including live daily standings, graphs and streaks, and every automatic test passes. What's left before friends start: fix one known problem (too many expiry warnings, section 6), move the app onto its own server (step by step in `docs/go-live-guide.md`), and get the client's answer on two scoring questions (section 5). The main feature still missing is linking to fitness watches.
+**Where we are:** nearly everything the brief asked for is working, including live daily standings, graphs and streaks, and every automatic test passes. The one known problem that had to be fixed before friends start (too many expiry warnings) was fixed on 1 December, and the screens have now been checked on a real phone. What's left: move the app onto its own server (step by step in `docs/go-live-guide.md`) and get the client's answer on two scoring questions (section 5). The main feature still missing is linking to fitness watches.
 
 ---
 
 ## 1. What a friend can do
 
-- Join from an invite link and enter their date of birth, sex and height once.
+- Join from an invite link and enter their date of birth, sex and height once. The app checks the date of birth straight away: scores can only be worked out for ages 20 to 79, so a typo is caught there rather than leaving someone without a score.
 - Type in their health numbers using one simple form.
 - See their score, their place in the table, and what to work on next.
 - See the table of everyone, and sort it different ways. It updates by itself every morning, with arrows showing how many places each person moved this week.
 - See how much they've improved since the start.
 - See a graph for each check and for their overall score, over 30 days, 90 days, 6 months, 12 months or all time.
 - Keep a weekly streak going by logging at least one reading every week.
-- Get a warning, in the app and by one email, a week before a reading stops counting.
+- Get one warning, in the app and by one email, before a reading stops counting: a week ahead for slow tests like HbA1c, three days ahead for checks logged every couple of weeks. The warning stays put until the check is safe again or expires, so someone who keeps logging isn't warned again and again.
 - Look at friends' pages, but only what each friend agreed to share. A friend's reading graphs show only readings that count, from this season, and nothing at all if they've withdrawn consent.
 - Attach a lab report to a number, which gives it a "verified" tick.
 - Choose how much of their own information others can see.
@@ -28,7 +28,7 @@ It's a friendly health competition for a small group of invited friends. Everyon
 
 ## 2. What the person running it can do
 
-- Invite people and remove people.
+- Invite people and remove people (but not themselves, so they can't lock themselves out by mistake).
 - Change how points are shared out, and how many readings each check needs and for how long they count, using a form.
 - Create a season: its first and last day and its start (baseline) window.
 - Nothing else is needed during a season: the scores are worked out and shown to everyone automatically every day. The admin can still work them out by hand and withdraw a bad update. After a withdrawal the automatic updates pause until the admin publishes again by hand, so a bad update can't quietly come back the next morning.
@@ -83,7 +83,7 @@ Season start ── [ baseline window ] ── live standings, updated every day
 - **Improvement** compares your current mark with your baseline.
 - If you have several qualifying readings, the **latest** is used.
 - If the same HbA1c test is both your baseline and your current reading, and you're in the healthy band, you still get the "stayed healthy" credit (4.5).
-- **Readings expire.** When a reading falls out of its window it stops counting (it stays in your history), and that check becomes missing until you log a new one. You're warned in the app and by one email seven days before, and told in the app on the day. The email never names the check or the value. Friends see "HbA1c expired" next to your name on the table, never the number.
+- **Readings expire.** When a reading falls out of its window it stops counting (it stays in your history), and that check becomes missing until you log a new one. You're warned once in the app and by one email: seven days before for checks with a 90-day window, three days before for checks with a 14-day window. (A week's notice on a 14-day window would email someone logging weekly every single week, even though they're on track.) You're told in the app on the day. The email never names the check or the value. Friends see "HbA1c expired" next to your name on the table, never the number.
 - **Daily update.** Every night at 02:00 UK time the app works out everyone's scores and publishes them, with no admin action. The first update is the day after the baseline window closes; until then everyone sees a "Season starting" checklist of what they still need to record. The update on the season's last day is the **final standings**; awards are decided on it.
 - There's no daily email about updates; only the final standings send one.
 - If the admin ends the season on its last day, the final standings are still worked out the next morning.
@@ -364,7 +364,7 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 
 ## 6. How we know it works
 
-- **Automatic checks:** 504 small tests that check the scoring maths, the rolling windows and expiry, the daily schedule, the table and its arrows, the awards, streaks, graphs and privacy. They all pass (27 November).
+- **Automatic checks:** 514 small tests that check the scoring maths, the rolling windows and expiry, the expiry warnings, the daily schedule, the table and its arrows, the awards, streaks, graphs and privacy. They all pass (3 December).
 - **Bigger tests against a real database:** 57 tests that go through the app's real database: invitations and joining, saving readings, consent, evidence files and their review, requests for fixes, data deletion and the daily update. They all pass (27 November).
 - **Every screen loads:** an automated browser signed in as the tester and opened all 200 pages it could reach (home, table, every friend's page, progress, history, forms, admin), with no errors.
 - **The documents' own sums:** every worked example in the brief and the "Tom" example in the Scoring Methods Comparison are written into tests, and give the same answers.
@@ -379,22 +379,23 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
   - Season and sleep dates must be real calendar dates.
   - The 6- and 12-month graphs no longer break at the end of a short month.
 - **Guard rails:** every commit now runs the type checks, the style checks and the small tests first, so a broken change can't be saved by accident.
-- **Still a problem: too many expiry warnings.** Found when the pretend season was loaded, and **not fixed yet**. Warnings go out far too often for checks people log regularly (sleep, body fat, waist, heart rate, watch VO₂ max). Each new reading pushes the expiry date on, and the app treats that as a new warning, so a daily logger is warned almost every day. The pretend season made 688 warnings for 30 people in 10 days. HbA1c and other slow tests are fine. This must be fixed before friends start (section 7).
-- **Not checked yet:** emails reaching real inboxes (so far they've only been caught by a local test mailbox), and the screens checked by eye on a real phone. Both are part of the go-live check in `docs/go-live-guide.md`.
+- **Fixed: too many expiry warnings (1 December).** Found when the pretend season was loaded. Each new reading used to count as a new warning, so someone logging daily was warned almost every day. Now each check has at most one warning, which stays until the check is safe again or expires. In the pretend season, warnings for 30 people over 10 days went from 748 to 60, and the tester's home screen from about 25 notices to 3.
+- **Checked on a real phone (2 December).** An iPhone test found two layout problems, both fixed: the admin screens ran off the right edge, and the check icons and member initials were almost invisible in the light theme.
+- **Two small safety catches added:** an admin can't remove themselves, and a date of birth outside the ages the scoring tables cover (20 to 79) is refused when it's entered.
+- **Not checked yet:** emails reaching real inboxes (so far they've only been caught by a local test mailbox). That's part of the go-live check in `docs/go-live-guide.md`.
 
 ## 7. Still to do
 
 **Before friends start:**
 
-1. Fix the too-frequent expiry warnings: one warning per check, until it actually expires or is safe again.
-2. A decision from the client on the two disagreements in section 5. If none arrives, the app starts with the Brief's numbers, and we say so.
-3. Move the app onto its own server with a proper web address and secure connection, take a backup and prove it restores, then send a real invite and check the email arrives. Every step is in `docs/go-live-guide.md`.
-4. Decide on three small open issues found by the bug hunt and the test runs. Each is either fixed first or left for after launch.
+1. A decision from the client on the two disagreements in section 5. If none arrives, the app starts with the Brief's numbers, and we say so.
+2. Move the app onto its own server with a proper web address and secure connection, take a backup and prove it restores, then send a real invite and check the email arrives. Every step is in `docs/go-live-guide.md` (your own server), `docs/render-brevo-guide.md` (Render), `docs/oracle-cloud-guide.md` (Oracle Cloud's free tier) or `docs/google-cloud-guide.md` (Google Cloud).
+3. Decide on three small open issues found by the bug hunt and the test runs. Each is either fixed first or left for after launch.
 
 **After launch:**
 
-5. Linking fitness watches and apps.
-6. Changing goalposts and healthy ranges from the admin screen.
+4. Linking fitness watches and apps. `docs/wearable-integration-guide.md` plans how WHOOP and Apple Watch could be linked; none of it is built yet.
+5. Changing goalposts and healthy ranges from the admin screen.
 
 ---
 
@@ -425,7 +426,7 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 > Nobody. Every night at 02:00 the app works everyone's scores out and publishes them. The table says when it was last updated, and arrows show who moved this week. The update on the last day is the final result. If an update is ever wrong, the admin can withdraw it, and the automatic updates pause until they publish again by hand.
 
 **Q: What happens if I stop logging?**
-> Each reading counts for its window, then expires. A week before, you get a notice in the app and one email telling you to sign in; the email never says which check or the number. If it expires, that check is missing until you log again, and your friends see, say, "HbA1c expired" next to your name, never your value.
+> Each reading counts for its window, then expires. A few days before (a week for slow tests like HbA1c), you get one notice in the app and one email telling you to sign in; the email never says which check or the number. If it expires, that check is missing until you log again, and your friends see, say, "HbA1c expired" next to your name, never your value.
 
 **Q: Do I need a blood test every two weeks?**
 > No. HbA1c and lab or treadmill fitness tests count for 90 days, so one test lasts most of a season. One taken shortly before the season can even be your starting point.
@@ -514,7 +515,7 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 > We put every worked example from the brief and the Tom example from the comparison document into automatic tests, and they all give the same answers. Over 550 automatic tests pass, including ones that go through the real database. We also ran a full pretend season with 30 pretend people, opened every screen automatically, and ran a bug hunt that found and fixed 20 problems before anyone used it.
 
 **Q: Where does it run?**
-> On its own small rented server, with its own web address and a secure connection. That's cheap and plenty for a small group of friends. There's a written step-by-step guide for setting it up and running it.
+> On its own small rented server, with its own web address and a secure connection. That's cheap and plenty for a small group of friends. There are written step-by-step guides for setting it up on a rented server, on Render, or on Oracle Cloud's free tier.
 
 **Q: What if the server breaks?**
 > The data is backed up, encrypted, every night. Before friends start, we take a backup and prove it restores properly; the app won't even switch on for real data until that check has been recorded.

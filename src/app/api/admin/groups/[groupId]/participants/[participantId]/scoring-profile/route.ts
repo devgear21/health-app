@@ -3,13 +3,14 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { DECLARABLE_AGE_BANDS } from "@/domain/profiles/scoring-attributes";
 import { requireSessionGroupAction } from "@/server/auth/require-session-action";
 import { AccessError } from "@/server/auth/session-authorization";
 import { isJsonRequest, isSameOrigin } from "@/server/security/request";
 import { createScoringProfile, ScoringProfileError } from "@/server/services/scoring-profiles";
 
 const input = z.object({
-  ageBand: z.enum(["20-29", "30-39", "40-49", "50-59", "60-69", "70-79"]),
+  ageBand: z.enum(DECLARABLE_AGE_BANDS),
   referenceCategory: z.enum(["Male", "Female"]),
   verifiedHeightCm: z.string(),
   correctionOfId: z.string().uuid().optional(),

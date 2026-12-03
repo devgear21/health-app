@@ -112,7 +112,10 @@ export function ProfileSettings(props: {
     });
     setPending(null);
     if (!response.ok) {
-      setMessage(response.status === 409 ? "Your details are locked while a season is running. Request a correction instead." : "Your details could not be saved. Check the values and try again.");
+      const code = response.status === 400 ? ((await response.json().catch(() => null)) as { error?: string } | null)?.error : undefined;
+      setMessage(response.status === 409 ? "Your details are locked while a season is running. Request a correction instead."
+        : code === "invalid_date_of_birth" ? "Check your date of birth. Scores can only be worked out for ages 20 to 79."
+        : "Your details could not be saved. Check the values and try again.");
       return;
     }
     setMessage("Your details were saved. The earlier version is kept in your history.");

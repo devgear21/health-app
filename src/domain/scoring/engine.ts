@@ -14,6 +14,8 @@ export type MarkerEvidence = {
    * the first as-of date at which the marker would no longer qualify. On an expired marker, the date it expired.
    */
   expiresOn?: string;
+  /** The scoring window length (days) of the evidence that leaves on `expiresOn`; it sets how early the warning comes. */
+  expiryWindowDays?: number;
 };
 export type EngineInput = { config: ScoringConfig; baseline: Partial<Record<MarkerKey, MarkerEvidence>>; current: Partial<Record<MarkerKey, MarkerEvidence>> };
 

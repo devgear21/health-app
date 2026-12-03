@@ -1,0 +1,1 @@
+ALTER TABLE "participant_notices" ADD COLUMN "resolved_at" timestamp with time zone;

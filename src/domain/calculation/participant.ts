@@ -220,13 +220,21 @@ function evaluateVo2(own: CalculationMeasurement[], endExclusive: string, input:
 
 const qualifies = (result: Reduced) => result.eligibility !== "provisional";
 
-/** The first as-of date after `asOf` on which the marker stops qualifying if no new evidence arrives. */
-function expiryDate(marker: MarkerKey, known: CalculationMeasurement[], asOf: string, input: ParticipantCalculationInput): string | undefined {
+/**
+ * The first as-of date after `asOf` on which the marker stops qualifying if no new evidence arrives, with the window
+ * length of the evidence leaving that day (the longest, if readings with different windows leave together).
+ */
+function expiryDate(marker: MarkerKey, known: CalculationMeasurement[], asOf: string, input: ParticipantCalculationInput): { expiresOn: string; expiryWindowDays: number } | undefined {
   const own = known.filter((measurement) => measurement.marker === sourceMarkers[marker] && measurement.reviewEligible && !measurement.superseded);
   // A measurement leaves its window its window length after its capture day; only those days can change the result.
-  const exits = [...new Set(own.map((measurement) => addDays(utcDay(measurement.capturedAt), windowDaysFor(marker, measurement, input.evidenceRules))))]
-    .filter((day) => day > asOf).sort();
-  return exits.find((day) => !qualifies(evaluateMarker(marker, known, endOf(day), input)));
+  const leaving = new Map<string, number>();
+  for (const measurement of own) {
+    const windowDays = windowDaysFor(marker, measurement, input.evidenceRules);
+    const day = addDays(utcDay(measurement.capturedAt), windowDays);
+    leaving.set(day, Math.max(leaving.get(day) ?? 0, windowDays));
+  }
+  const expiresOn = [...leaving.keys()].filter((day) => day > asOf).sort().find((day) => !qualifies(evaluateMarker(marker, known, endOf(day), input)));
+  return expiresOn ? { expiresOn, expiryWindowDays: leaving.get(expiresOn)! } : undefined;
 }
 
 /** The marker evaluated over its Scoring Window as of `input.asOf`, with when it expires (or expired). */
@@ -235,16 +243,16 @@ function evaluateScoringWindow(marker: MarkerKey, input: ParticipantCalculationI
   const known = input.measurements.filter((measurement) => Date.parse(measurement.capturedAt) < Date.parse(endExclusive));
   const result = evaluateMarker(marker, known, endExclusive, input);
   if (qualifies(result)) {
-    const expiresOn = expiryDate(marker, known, input.asOf, input);
-    return expiresOn ? { ...result, expiresOn } : result;
+    const expiry = expiryDate(marker, known, input.asOf, input);
+    return expiry ? { ...result, ...expiry } : result;
   }
   // Expired: the marker qualified as of its latest evidence, but that evidence has since left its scoring window.
   const latest = selectEvidenceInWindow(known.filter((measurement) => measurement.marker === sourceMarkers[marker]), "1970-01-01T00:00:00Z", endExclusive).at(-1);
   if (!latest) return result;
   const latestDay = utcDay(latest.capturedAt);
   if (!qualifies(evaluateMarker(marker, known, endOf(latestDay), input))) return result;
-  const expiredOn = expiryDate(marker, known, latestDay, input);
-  return expiredOn && expiredOn <= input.asOf ? { ...provisional(`${marker}_evidence_expired`), expiresOn: expiredOn } : result;
+  const expiry = expiryDate(marker, known, latestDay, input);
+  return expiry && expiry.expiresOn <= input.asOf ? { ...provisional(`${marker}_evidence_expired`), ...expiry } : result;
 }
 
 export function calculateParticipant(input: ParticipantCalculationInput): ParticipantCalculation {

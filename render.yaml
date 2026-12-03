@@ -1,0 +1,97 @@
+# Render Blueprint: the whole app on Render. See docs/render-brevo-guide.md.
+# Creates a Postgres database and one web service (web app + job worker) with a disk for evidence photos.
+# Values marked `sync: false` are asked for when you create the Blueprint, and are never stored in git.
+
+databases:
+  - name: health-db
+    databaseName: health_app
+    plan: basic-256mb
+    region: frankfurt
+    postgresMajorVersion: "17"
+    ipAllowList: [] # no access from outside Render
+
+services:
+  - type: web
+    name: health-leaderboard
+    runtime: node
+    plan: starter # not free: free blocks SMTP, sleeps (stopping the worker) and has no disk
+    region: frankfurt
+    buildCommand: npm install -g pnpm@10.20.0 && pnpm install --frozen-lockfile --prod=false && pnpm build
+    startCommand: node scripts/render-start.mjs
+    healthCheckPath: /api/health/ready
+    disk:
+      name: evidence
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DEPLOYMENT_ENVIRONMENT
+        value: production
+      - key: APP_DATA_MODE
+        value: real
+      - key: RENDER_DATABASE_URL # scripts/render-start.mjs turns this into DATABASE_URL with TLS
+        fromDatabase:
+          name: health-db
+          property: connectionString
+      - key: APP_BASE_URL # e.g. https://health-leaderboard.onrender.com, or your own domain
+        sync: false
+      - key: BETTER_AUTH_URL # same as APP_BASE_URL
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER # Brevo SMTP login (xxxx@smtp-brevo.com), not your account email
+        sync: false
+      - key: SMTP_PASSWORD # Brevo SMTP key, not an API key
+        sync: false
+      - key: MAIL_FROM # Health Leaderboard <leaderboard@your-verified-domain>
+        sync: false
+      - key: PRIVACY_NOTICE_VERSION
+        sync: false
+      - key: PRIVATE_STORAGE_ROOT
+        value: /var/data/evidence
+      - key: UPLOAD_MAX_BYTES
+        value: "10485760"
+      - key: LOG_LEVEL
+        value: info
+      - key: OWNER_TIME_ZONE
+        value: Europe/London
+      # Launch gates. Owner self-attests each (docs/policy-register.md); enter true only when it is true.
+      - key: TRUSTED_PROXY_CONFIGURED # Render's proxy always sits in front and sets X-Forwarded-*
+        value: "true"
+      - key: TRANSPORT_SECURITY_VERIFIED # Render serves HTTPS only; the DB URL requires TLS
+        value: "true"
+      - key: STORAGE_ENCRYPTION_VERIFIED
+        sync: false
+      - key: BACKUP_RESTORE_VERIFIED
+        sync: false
+      - key: LEGAL_READINESS_VERIFIED
+        sync: false
+      - key: INCIDENT_RESPONSE_VERIFIED
+        sync: false
+      - key: RETENTION_POLICY_VERIFIED
+        sync: false
+      - key: RETENTION_POLICY_VERSION
+        sync: false
+      - key: PROCESSOR_AGREEMENTS_VERIFIED
+        sync: false
+      - key: OPERATIONAL_OWNERS_VERIFIED
+        sync: false
+      - key: PRIVACY_NOTICE_APPROVED
+        sync: false
+      - key: CLINICAL_REVIEW_VERIFIED
+        sync: false
+      - key: LIVE_PARITY_VERIFIED
+        sync: false
+      - key: POLICY_APPROVALS_VERIFIED
+        sync: false
+      - key: OFFICIAL_ACTIVATION_ENABLED
+        sync: false

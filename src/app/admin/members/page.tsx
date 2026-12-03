@@ -36,6 +36,7 @@ export default async function MembersAdminPage() {
   return <MemberAdmin
     groupId={scope.groupId}
     groupName={scope.groupName}
+    currentUserId={session.user.id}
     initialInvitations={invitationRows.map((row) => ({
       id: row.id,
       email: row.email,

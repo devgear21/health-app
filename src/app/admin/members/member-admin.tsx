@@ -11,6 +11,7 @@ type MemberRow = { userId: string; alias: string; status: string };
 export function MemberAdmin(props: {
   groupId: string;
   groupName: string;
+  currentUserId: string;
   initialInvitations: InvitationRow[];
   initialMembers: MemberRow[];
 }) {
@@ -62,7 +63,11 @@ export function MemberAdmin(props: {
     const response = await fetch(`/api/admin/groups/${props.groupId}/members/${userId}`, {
       method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason }),
     });
-    if (!response.ok) { setMessage("The member could not be removed."); return; }
+    if (!response.ok) {
+      const { error } = await response.json().catch(() => ({ error: "" })) as { error?: string };
+      setMessage(error === "self_removal" ? "You can't remove yourself. Another admin has to do it." : "The member could not be removed.");
+      return;
+    }
     setMembers((current) => current.map((row) => row.userId === userId ? { ...row, status: "removed" } : row));
     setMessage(`${alias} was removed and their sessions were revoked.`);
   }
@@ -90,7 +95,7 @@ export function MemberAdmin(props: {
         <section className="panel" aria-labelledby="member-heading">
           <div className="section-heading"><div><h2 id="member-heading">Members</h2><p className="meta">Current group</p></div><span className="count">{members.length}</span></div>
           <div className="member-list">
-            {members.map((row) => <article className="member-row" key={row.userId}><div className="avatar" aria-hidden="true">{row.alias.slice(0, 2).toUpperCase()}</div><div className="member-copy"><strong>{row.alias}</strong><span className={`status ${row.status}`}>{row.status}</span></div>{row.status === "active" && <button className="text-button danger" onClick={() => remove(row.userId, row.alias)} type="button">Remove</button>}</article>)}
+            {members.map((row) => <article className="member-row" key={row.userId}><div className="mini-avatar" aria-hidden="true">{row.alias.slice(0, 2).toUpperCase()}</div><div className="member-copy"><strong>{row.alias}</strong><span className={`status ${row.status}`}>{row.status}</span></div>{row.status === "active" && row.userId !== props.currentUserId && <button className="text-button danger" onClick={() => remove(row.userId, row.alias)} type="button">Remove</button>}</article>)}
             {members.length === 0 && <p className="empty">No linked members yet.</p>}
           </div>
         </section>

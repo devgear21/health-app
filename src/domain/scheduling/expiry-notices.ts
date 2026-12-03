@@ -4,13 +4,17 @@ import { markerNamesInText } from "@/domain/policies/markers";
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 
-/** Each current marker's expiry date from a stored score snapshot trace (`evidence.current[marker].expiresOn`). */
+/**
+ * Each current marker's expiry date from a stored score snapshot trace (`evidence.current[marker].expiresOn`), with the
+ * window length of the evidence that leaves then. Traces stored before the window length was recorded have none.
+ */
 export function expiriesFromTrace(trace: unknown, scope: { participantId: string; seasonId: string }): DueExpiry[] {
   return Object.entries(record(record(record(trace).evidence).current)).flatMap(([marker, value]): DueExpiry[] => {
     const evidence = record(value);
     if (typeof evidence.expiresOn !== "string") return [];
     const reasons = Array.isArray(evidence.reasons) ? evidence.reasons : [];
-    return [{ ...scope, marker, expiresOn: evidence.expiresOn, expired: reasons.includes(`${marker}_evidence_expired`) }];
+    const expiry: DueExpiry = { ...scope, marker, expiresOn: evidence.expiresOn, expired: reasons.includes(`${marker}_evidence_expired`) };
+    return [typeof evidence.expiryWindowDays === "number" ? { ...expiry, windowDays: evidence.expiryWindowDays } : expiry];
   });
 }
 

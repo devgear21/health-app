@@ -102,7 +102,7 @@ describe("rolling scoring windows", () => {
 
   it("keeps counting an HbA1c result for 90 days and reports the day it expires", () => {
     const result = runHba1c([hba1c("base", "2027-01-05", "5.2"), hba1c("mid", "2027-01-20", "5.3")], "2027-04-19");
-    expect(result.current.hba1c).toMatchObject({ eligibility: "eligible", selectedIds: ["mid"], expiresOn: "2027-04-20" });
+    expect(result.current.hba1c).toMatchObject({ eligibility: "eligible", selectedIds: ["mid"], expiresOn: "2027-04-20", expiryWindowDays: 90 });
   });
 
   it("makes a marker provisional with an expired reason once its only evidence leaves the window", () => {
@@ -119,13 +119,13 @@ describe("rolling scoring windows", () => {
 
   it("needs three wearable VO₂ readings inside the 14-day window and expires when the oldest leaves", () => {
     const measurements = [...baselineVo2, vo2("c1", "2027-02-10", "44"), vo2("c2", "2027-02-15", "45"), vo2("c3", "2027-02-20", "46")];
-    expect(run(measurements, "2027-02-23").current.vo2).toMatchObject({ eligibility: "eligible", expiresOn: "2027-02-24" });
+    expect(run(measurements, "2027-02-23").current.vo2).toMatchObject({ eligibility: "eligible", expiresOn: "2027-02-24", expiryWindowDays: 14 });
     expect(run(measurements, "2027-02-24").current.vo2).toMatchObject({ eligibility: "provisional", reasons: expect.arrayContaining(["vo2_evidence_expired"]), expiresOn: "2027-02-24" });
   });
 
   it("keeps a laboratory VO₂ test for 90 days and lets a newer test replace it", () => {
     const lab = (id: string, date: string, value: string) => vo2(id, date, value, "Laboratory test");
-    expect(run([lab("t1", "2027-01-05", "40"), lab("t2", "2027-03-01", "44")], "2027-03-31").current.vo2).toMatchObject({ eligibility: "eligible", selectedIds: ["t2"], reading: "44", expiresOn: "2027-05-30" });
+    expect(run([lab("t1", "2027-01-05", "40"), lab("t2", "2027-03-01", "44")], "2027-03-31").current.vo2).toMatchObject({ eligibility: "eligible", selectedIds: ["t2"], reading: "44", expiresOn: "2027-05-30", expiryWindowDays: 90 });
     expect(run([lab("t1", "2027-01-05", "40")], "2027-03-31").current.vo2).toMatchObject({ eligibility: "eligible", selectedIds: ["t1"], expiresOn: "2027-04-05" });
   });
 

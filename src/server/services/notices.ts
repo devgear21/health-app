@@ -6,11 +6,11 @@ import { noticeFromRow, type Notice } from "@/domain/scheduling/expiry-notices";
 import { db } from "@/server/db";
 import { participantNotices, participants, seasons } from "@/server/db/schema";
 
-/** A participant's undismissed expiry notices, oldest first, with the text the app shows. */
+/** A participant's open, undismissed expiry notices, oldest first, with the text the app shows. */
 export async function openNotices(participantId: string): Promise<Notice[]> {
   const rows = await db.select({ id: participantNotices.id, kind: participantNotices.kind, marker: participantNotices.marker, expiresOn: participantNotices.expiresOn, mode: seasons.mode })
     .from(participantNotices).innerJoin(seasons, eq(seasons.id, participantNotices.seasonId))
-    .where(and(eq(participantNotices.participantId, participantId), isNull(participantNotices.dismissedAt)))
+    .where(and(eq(participantNotices.participantId, participantId), isNull(participantNotices.dismissedAt), isNull(participantNotices.resolvedAt)))
     .orderBy(asc(participantNotices.createdAt));
   return rows.flatMap((row) => noticeFromRow({ ...row, expiresOn: String(row.expiresOn) }) ?? []);
 }

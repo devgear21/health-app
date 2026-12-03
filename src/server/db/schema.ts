@@ -281,4 +281,6 @@ export const rateLimitBuckets = pgTable("rate_limit_buckets", {
 /** In-app expiry notices: one per participant, marker, expiry date and kind; shown until the participant dismisses it. */
 export const participantNotices = pgTable("participant_notices", {
   id: uuid("id").primaryKey().defaultRandom(), participantId: uuid("participant_id").notNull().references(() => participants.id), seasonId: uuid("season_id").notNull().references(() => seasons.id), kind: text("kind").notNull(), marker: text("marker").notNull(), expiresOn: date("expires_on").notNull(), deduplicationKey: text("deduplication_key").notNull().unique(), createdAt: createdAt(), dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+  // Set by the daily update when the notice no longer applies (the marker is safe again, or its warning gave way to the expired notice).
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
 }, (t) => [index("participant_notice_open_idx").on(t.participantId, t.dismissedAt), check("participant_notice_kind", sql`${t.kind} in ('warning','expired')`)]);

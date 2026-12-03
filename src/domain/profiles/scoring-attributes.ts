@@ -19,6 +19,21 @@ export function ageBandOn(dateOfBirth: string, on: string): string {
   return `${start}-${start + 9}`;
 }
 
+/** The age bands the reference tables cover: the only ones a participant or admin can declare. */
+export const DECLARABLE_AGE_BANDS = ["20-29", "30-39", "40-49", "50-59", "60-69", "70-79"] as const;
+
+/**
+ * The age band for a declaration made on `on`. Unlike `ageBandOn`, it refuses (with a RangeError) a date of birth whose
+ * band no reference table covers, so a mistyped or placeholder date is caught when entered rather than leaving the
+ * participant silently unscored.
+ */
+export function declarableAgeBandOn(dateOfBirth: string, on: string): (typeof DECLARABLE_AGE_BANDS)[number] {
+  const band = ageBandOn(dateOfBirth, on);
+  const declarable = DECLARABLE_AGE_BANDS.find((candidate) => candidate === band);
+  if (!declarable) throw new RangeError(`age band ${band} is outside the reference tables`);
+  return declarable;
+}
+
 // A participant may always make their first declaration; once a season is active, changes go through a correction request instead.
 export function canSelfDeclareScoringProfile(input: { hasProfile: boolean; seasonActive: boolean }): boolean {
   return !input.hasProfile || !input.seasonActive;

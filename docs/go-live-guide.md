@@ -2,6 +2,12 @@
 
 This guide takes Health Leaderboard from a working local app to a live site that the admin runs for their friends. It covers deploying the app, signing off the launch gates, handing it over to the admin, and running it day to day.
 
+Deploying on Render instead of a VPS? Follow `docs/render-brevo-guide.md` instead: it covers the whole go-live on Render.
+
+Deploying on Oracle Cloud's free tier? Follow `docs/oracle-cloud-guide.md`. It covers the Oracle account, network, firewall and backups in full, and points back here for the steps that are the same.
+
+Deploying on Google Cloud (Compute Engine, e.g. on the free trial)? Follow `docs/google-cloud-guide.md`. It covers the Google project, firewall, VM, backups to Cloud Storage and what to do before the trial ends.
+
 `docs/deployment-runbook.md` stays the reference for the backup and restore internals, the health probes and incident handling. This guide is the order to do things in.
 
 **What you end up with:** one small Linux server (a VPS) running PostgreSQL in Docker with TLS (encrypted connections), the app and its background job worker under systemd, and Caddy in front serving HTTPS on your domain. Friends join by invitation only, because public sign-up is off.
@@ -54,7 +60,12 @@ Run this as root on the VPS:
 
 ```bash
 apt update && apt -y upgrade
-apt -y install git curl gnupg ufw debian-keyring debian-archive-keyring apt-transport-https postgresql-client
+apt -y install git curl gnupg ufw debian-keyring debian-archive-keyring apt-transport-https
+
+# PostgreSQL 18 client tools from the PostgreSQL apt repo. Ubuntu's own postgresql-client is version 16,
+# and its pg_dump refuses to back up a version 18 server, so backups would fail.
+apt -y install postgresql-common && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+apt -y install postgresql-client-18
 
 # Firewall: only SSH and web traffic in. The app port (3001) and Postgres stay unreachable.
 ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable

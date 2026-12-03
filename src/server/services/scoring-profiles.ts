@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { latestConsentDecisions } from "@/domain/profiles/consent";
-import { ageBandOn, canSelfDeclareScoringProfile, onboardingStep } from "@/domain/profiles/scoring-attributes";
+import { canSelfDeclareScoringProfile, DECLARABLE_AGE_BANDS, declarableAgeBandOn, onboardingStep } from "@/domain/profiles/scoring-attributes";
 import { requireActorGroupAction } from "@/server/auth/group-access";
 import { AccessError } from "@/server/auth/session-authorization";
 import { db } from "@/server/db";
@@ -13,7 +13,7 @@ import { auditEvents, consentEvents, memberships, participants, roleGrants, scor
 const createScoringProfileInput = z.object({
   groupId: z.string().uuid(),
   participantId: z.string().uuid(),
-  ageBand: z.enum(["20-29", "30-39", "40-49", "50-59", "60-69", "70-79"]),
+  ageBand: z.enum(DECLARABLE_AGE_BANDS),
   referenceCategory: z.enum(["Male", "Female"]),
   verifiedHeightCm: z.string().regex(/^\d{2,3}(?:\.\d{1,3})?$/),
   correctionOfId: z.string().uuid().optional(),
@@ -93,7 +93,7 @@ export async function createScoringProfile(actorId: string, rawInput: z.input<ty
 export async function declareOwnScoringProfile(userId: string, rawInput: z.input<typeof declareOwnScoringProfileInput>, now = new Date()) {
   const input = declareOwnScoringProfileInput.parse(rawInput);
   let ageBand: string;
-  try { ageBand = ageBandOn(input.dateOfBirth, now.toISOString().slice(0, 10)); } catch { throw new ScoringProfileError("invalid_date_of_birth"); }
+  try { ageBand = declarableAgeBandOn(input.dateOfBirth, now.toISOString().slice(0, 10)); } catch { throw new ScoringProfileError("invalid_date_of_birth"); }
   return db.transaction(async (tx) => {
     const [participant] = await tx.select({ id: participants.id, groupId: participants.groupId, membershipStatus: memberships.status })
       .from(participants).innerJoin(memberships, and(eq(memberships.groupId, participants.groupId), eq(memberships.userId, participants.userId)))

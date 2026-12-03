@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, eq, gte, inArray, like, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, like, or } from "drizzle-orm";
 
 import { expiriesFromTrace } from "@/domain/scheduling/expiry-notices";
-import { dailyUpdateDate, FINAL_RUN_CATCH_UP_DAYS, whatsDue, type Due, type DueNotice, type DueSeason } from "@/domain/scheduling/whats-due";
+import { dailyUpdateDate, FINAL_RUN_CATCH_UP_DAYS, whatsDue, type Due, type DueNotice, type DueSeason, type OpenNotice } from "@/domain/scheduling/whats-due";
 import { db } from "@/server/db";
 import { user } from "@/server/db/auth-schema";
 import { calculationRuns, memberships, outbox, participantNotices, participants, publications, scoreSnapshots, seasons } from "@/server/db/schema";
@@ -55,7 +55,7 @@ async function createNotice(notice: DueNotice, email: string | undefined, simula
 
 /**
  * The daily trigger: asks "what's due" and carries out the answer. Runs go onto the existing calculation queue (and
- * publish themselves when they complete); expiry notices are stored for the app, and each warning enqueues one email.
+ * publish themselves when they complete); expiry notices are stored for the app, and each warning enqueues one email. A warning stays open while its marker is at risk, so a participant is emailed once per at-risk period, not once per new reading.
  * A trigger that fires twice does nothing extra, because each due run's and notice's key is already recorded.
  */
 export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; queued: number; notified: number; failed: number }> {
@@ -64,7 +64,7 @@ export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; 
   const recentlyEnded = new Date(now.getTime() - (FINAL_RUN_CATCH_UP_DAYS + 1) * DAY_MS).toISOString().slice(0, 10);
   const candidateSeasons = await db.select({ seasonId: seasons.id, groupId: seasons.groupId, baselineEndsOn: seasons.baselineEndsOn, endsOn: seasons.endsOn, state: seasons.state, endedAt: seasons.endedAt, mode: seasons.mode })
     .from(seasons).where(and(inArray(seasons.mode, [...modes]), or(eq(seasons.state, "active"), and(eq(seasons.state, "ended"), gte(seasons.endsOn, recentlyEnded)))));
-  if (!candidateSeasons.length) return { due: { runs: [], notices: [] }, queued: 0, notified: 0, failed: 0 };
+  if (!candidateSeasons.length) return { due: { runs: [], notices: [], updatedNotices: [], resolvedNoticeIds: [] }, queued: 0, notified: 0, failed: 0 };
   const seasonIds = candidateSeasons.map((season) => season.seasonId);
   const simulationSeasonIds = new Set(candidateSeasons.filter((season) => season.mode === "simulation").map((season) => season.seasonId));
   const activeSeasonIds = candidateSeasons.filter((season) => season.state === "active").map((season) => season.seasonId);
@@ -80,10 +80,13 @@ export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; 
   }));
   const { expiries, emails } = await latestExpiries(activeSeasonIds);
   const participantIds = [...new Set(expiries.map((expiry) => expiry.participantId))];
-  const noticeKeys = participantIds.length
-    ? (await db.select({ key: participantNotices.deduplicationKey }).from(participantNotices).where(inArray(participantNotices.participantId, participantIds))).map((row) => row.key)
+  const openNotices = participantIds.length
+    ? (await db.select({ id: participantNotices.id, participantId: participantNotices.participantId, marker: participantNotices.marker, kind: participantNotices.kind, expiresOn: participantNotices.expiresOn })
+      .from(participantNotices).where(and(inArray(participantNotices.participantId, participantIds), isNull(participantNotices.resolvedAt)))
+      .orderBy(asc(participantNotices.createdAt), asc(participantNotices.id)))
+      .flatMap((row): OpenNotice[] => { const kind = row.kind; return kind === "warning" || kind === "expired" ? [{ ...row, kind, expiresOn: String(row.expiresOn) }] : []; })
     : [];
-  const due = whatsDue({ now, seasons: dueSeasons, expiries, noticeKeys });
+  const due = whatsDue({ now, seasons: dueSeasons, expiries, openNotices });
   let queued = 0;
   let notified = 0;
   let failed = 0;
@@ -95,6 +98,17 @@ export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; 
     } catch {
       failed += 1;
     }
+  }
+  // Close and move notices before raising new ones, so an expired notice never sits beside the warning it replaces.
+  try {
+    if (due.resolvedNoticeIds.length) {
+      await db.update(participantNotices).set({ resolvedAt: now }).where(and(inArray(participantNotices.id, due.resolvedNoticeIds), isNull(participantNotices.resolvedAt)));
+    }
+    for (const update of due.updatedNotices) {
+      await db.update(participantNotices).set({ expiresOn: update.expiresOn }).where(and(eq(participantNotices.id, update.id), isNull(participantNotices.resolvedAt)));
+    }
+  } catch {
+    failed += 1;
   }
   for (const notice of due.notices) {
     try {

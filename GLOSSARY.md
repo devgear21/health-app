@@ -81,6 +81,10 @@ _Avoid_: Test requirement, validation rule
 Evidence that has fallen out of its marker's scoring window and no longer counts. It is kept, but the marker becomes provisional until new evidence arrives.
 _Avoid_: Stale, deleted
 
+**Expiry Warning**:
+The in-app notice, with one email, that a marker's evidence will soon expire: seven days ahead for windows of 30 days or more, three days for shorter ones. A marker has at most one open warning; it closes when the marker expires or is safe again (ADR 0004).
+_Avoid_: Reminder, alert
+
 **Scoring Configuration**:
 The versioned set of marker weights, score split, formulas and policies that applies to a season. It is frozen when the season starts and never edited afterwards.
 _Avoid_: Rules, settings

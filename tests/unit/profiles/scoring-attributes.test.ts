@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { ageBandOn, canSelfDeclareScoringProfile, onboardingStep } from "@/domain/profiles/scoring-attributes";
+import { ageBandOn, canSelfDeclareScoringProfile, declarableAgeBandOn, onboardingStep } from "@/domain/profiles/scoring-attributes";
+
+describe("declarable age band", () => {
+  it("accepts ages the reference tables cover, 20 to 79", () => {
+    expect(declarableAgeBandOn("2006-12-02", "2026-12-02")).toBe("20-29");
+    expect(declarableAgeBandOn("1947-12-03", "2026-12-02")).toBe("70-79");
+  });
+
+  it("refuses a date of birth that makes the person younger than 20 or older than 79", () => {
+    // A placeholder date two weeks ago gave a real participant an "0-9" band that no reference table covers.
+    expect(() => declarableAgeBandOn("2026-11-14", "2026-12-02")).toThrow(RangeError);
+    expect(() => declarableAgeBandOn("2006-12-03", "2026-12-02")).toThrow(RangeError);
+    expect(() => declarableAgeBandOn("1946-12-02", "2026-12-02")).toThrow(RangeError);
+  });
+});
 
 describe("age band from date of birth", () => {
   it("uses completed years on the given date", () => {

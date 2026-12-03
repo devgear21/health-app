@@ -1,6 +1,7 @@
 import type { MarkerKey } from "@/domain/policies/config";
 import { canonical, Decimal } from "@/domain/scoring/decimal";
 import { addDays } from "@/domain/dates";
+import { warningLeadDays } from "@/domain/scheduling/whats-due";
 
 /** One marker on the home screen. Everything is display-ready except the score and contribution, which stay exact. */
 export type HomeMarkerRow = {
@@ -71,13 +72,16 @@ export function buildHomeMarkers(input: { trace: unknown; activeMarkers: MarkerK
 export type ExpiringMarker = { marker: MarkerKey; expiresOn: string };
 
 
-/** Counted markers whose evidence stops counting within the next `days` days (from today, inclusive), soonest first. */
-export function expiringSoon(input: { trace: unknown; today: string; activeMarkers: MarkerKey[]; days?: number }): ExpiringMarker[] {
+/**
+ * Counted markers whose evidence stops counting within their warning lead (from today, inclusive), soonest first: the
+ * same days the expiry warning covers, so the list and the warnings agree.
+ */
+export function expiringSoon(input: { trace: unknown; today: string; activeMarkers: MarkerKey[] }): ExpiringMarker[] {
   const current = record(record(record(input.trace).evidence).current);
-  const until = addDays(input.today, input.days ?? 7);
   return input.activeMarkers.flatMap((marker) => {
     const entry = record(current[marker]);
     const expiresOn = text(entry.expiresOn);
+    const until = addDays(input.today, warningLeadDays(typeof entry.expiryWindowDays === "number" ? entry.expiryWindowDays : undefined));
     return entry.eligibility !== "provisional" && expiresOn && expiresOn >= input.today && expiresOn <= until ? [{ marker, expiresOn }] : [];
   }).sort((left, right) => left.expiresOn.localeCompare(right.expiresOn));
 }
