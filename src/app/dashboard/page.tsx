@@ -24,7 +24,8 @@ import { Avatar } from "@/ui/avatar";
 import { Greeting } from "@/ui/greeting";
 import { InstallCard } from "@/ui/install-card";
 import { ExpiryNotices } from "@/ui/expiry-notices";
-import { openNotices } from "@/server/services/notices";
+import { openNotices, openReplyNotices } from "@/server/services/notices";
+import { ReplyNotices } from "@/ui/reply-notices";
 import { ArrowDisc, Icon } from "@/ui/icons";
 import { MarkerArt } from "@/ui/marker-art";
 import { SeasonStarting } from "@/ui/season-start";
@@ -50,8 +51,8 @@ export default async function DashboardPage(){
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
   const me=<Link href="/profile/settings" aria-label="You"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={40} me/></Link>;
   const now=new Date();
-  const [openNoticeList,submittedAt,published]=await Promise.all([openNotices(scope.participantId),streakSubmissionTimes(scope.participantId),currentStandings(scope.groupId)]);
-  const notices=<ExpiryNotices notices={openNoticeList}/>;
+  const [openNoticeList,replyNoticeList,submittedAt,published]=await Promise.all([openNotices(scope.participantId),openReplyNotices(scope.participantId),streakSubmissionTimes(scope.participantId),currentStandings(scope.groupId)]);
+  const notices=<><ReplyNotices notices={replyNoticeList}/><ExpiryNotices notices={openNoticeList}/></>;
   const streak=weeklyStreak({submittedAt,timeZone:scope.timeZone,asOf:now.toISOString()});
   if(!published){const start=await seasonStartFor(scope.groupId,scope.participantId,now);return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<header className="page-header"><p className="lead">{scope.groupName}</p><h1>{start?`Hello, ${scope.alias}`:"No score yet"}</h1></header>{start?<SeasonStarting start={start}/>:<p className="lede">Keep adding readings. Your score appears here after the first update.</p>}<p className="home-note">{streakText(streak)}</p><div className="actions"><Link className="button primary" href="/measurements/new">Log a reading</Link><Link className="button outline" href="/history">Your readings</Link></div></main></>;}
   const updates=published.history;
@@ -64,7 +65,7 @@ export default async function DashboardPage(){
     // Score and rank are what every member may see of everyone, whatever their sharing choice.
     db.select({participantId:scoreSnapshots.participantId,rank:scoreSnapshots.overallRank,score:scoreSnapshots.overallScore,alias:participants.alias,hasPhoto:participants.photoStorageKey}).from(scoreSnapshots).innerJoin(participants,eq(participants.id,scoreSnapshots.participantId)).where(and(eq(scoreSnapshots.runId,published.runId),isNotNull(scoreSnapshots.overallRank),eq(participants.participationStatus,"active"))).then(rows=>rows.sort((a,b)=>a.rank!-b.rank!)),
   ]);
-  if(!snapshot)return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/><section className="panel empty-state"><h1>You are not in the latest update</h1><p>You joined after it was published. Your score appears after the next update.</p><Link className="button outline" href="/leaderboard">See the standings</Link></section></main></>;
+  if(!snapshot)return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<section className="panel empty-state"><h1>You are not in the latest update</h1><p>You joined after it was published. Your score appears after the next update.</p><Link className="button outline" href="/leaderboard">See the standings</Link></section></main></>;
   const verified=verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified;
   const rules=record(published.rules);const healthShare=typeof rules.healthShare==="string"?rules.healthShare:"70";const improvementShare=typeof rules.improvementShare==="string"?rules.improvementShare:"30";
   const activeMarkers=markerOrder.filter(marker=>strings(rules.activeMarkers).includes(marker));
