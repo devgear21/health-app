@@ -202,6 +202,18 @@ Two measurements of a marker are comparable when they share method, device, unit
 **Evidence Review**:
 A reviewer's reasoned decision about a measurement. Reviews are only ever added, never changed.
 
+**Device Connection**:
+A participant's permission for the app to receive their measurements from one wearable provider, such as WHOOP or Apple Health. It can be connected or disconnected; disconnecting stops new **Synced Measurements** and keeps the ones already received.
+_Avoid_: Integration (for one participant's link), wearable account, sync
+
+**Synced Measurement**:
+A **Measurement** that arrived through a **Device Connection** rather than being typed in or imported from a file. Apart from its source it is an ordinary measurement and can be corrected.
+_Avoid_: Auto reading, wearable entry
+
+**Marker Source**:
+The **Device Connection** a participant has chosen to supply a marker. Synced measurements for that marker from any other connection are ignored, which keeps the marker **Comparable**. Manual entry is always still allowed.
+_Avoid_: Owner, primary device
+
 ## People and privacy
 
 **Participant**:

@@ -2,7 +2,7 @@
 
 How to pull marker readings in automatically from WHOOP and Apple Watch, which APIs that needs, and the least-hassle route for a small private group.
 
-> Status: planning guide only. Nothing here is built yet. Requirements INT-05, INT-06, INT-09 and owner decision OD-12 in `docs/requirements-matrix.md` still apply. Vendor details were checked in December 2026. Check the vendor docs again before building, because these APIs change.
+> Status: planning guide. Nothing here is built yet. The agreed decisions are in `docs/adr/0006-wearable-device-connections.md` and the build plan is in `.scratch/wearable-connections/` (spec and tickets); where this guide and those differ, they win. Requirements INT-05, INT-06 and INT-09 in `docs/requirements-matrix.md` still apply; OD-12 is settled: both providers, Apple first. Vendor details were checked in December 2026. Check the vendor docs again before building, because these APIs change.
 
 ---
 
@@ -42,10 +42,10 @@ Apple has **no web or cloud API** for HealthKit. Data can only leave an iPhone t
 ### 3.1 One-off setup (owner)
 
 1. Sign in at **developer.whoop.com** with a WHOOP account and create an app in the Developer Dashboard.
-2. Set the **redirect URL** to `https://<your-render-domain>/api/integrations/whoop/callback`. Add `http://localhost:3000/...` as well for development.
-3. Set the **webhook URL** to `https://<your-render-domain>/api/integrations/whoop/webhook` and choose **v2** webhooks.
+2. Set the **redirect URL** to `https://<your-caddy-domain>/api/integrations/whoop/callback` (the Oracle VM's Caddy domain). Add `http://localhost:3000/...` as well for development.
+3. Set the **webhook URL** to `https://<your-caddy-domain>/api/integrations/whoop/webhook` and choose **v2** webhooks.
 4. Request these scopes: `read:recovery read:sleep read:profile read:body_measurement offline`. Without `offline` you get no refresh token.
-5. Add `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET` and `WHOOP_REDIRECT_URI` to Render env (`scripts/render-env.sh`).
+5. Add `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`, `WHOOP_REDIRECT_URI`, `WEARABLE_TOKEN_KEY` and `WHOOP_ENABLED` to the Oracle VM's env.
 6. New apps may have a member cap or need review before wider use. Check the dashboard. A friends group should fit inside the development limits.
 
 ### 3.2 APIs used
@@ -66,7 +66,7 @@ Base URL: `https://api.prod.whoop.com`. Access tokens are short-lived, so refres
 - Events: `recovery.updated`, `sleep.updated`, `workout.updated` and their `.deleted` variants. Cycles have no webhooks.
 - The payload is only `{ user_id, id, type, trace_id }`. **You must call the API to fetch the record.** For recovery, `id` is the **sleep UUID**.
 - Verify every request: base64(HMAC-SHA256(`X-WHOOP-Signature-Timestamp` + raw body, client secret)) must equal `X-WHOOP-Signature`. Reject requests with old timestamps.
-- Webhooks sometimes don't arrive. **Also poll the last 3 days for every connection in the daily job** (`src/server/jobs/daily-update.ts`). Idempotency makes the overlap harmless.
+- Webhooks sometimes don't arrive. **Poll the last 3 days for every connection every 6 hours** from the worker; this poll ships first and webhooks are added later as an optimisation. Idempotency makes the overlap harmless.
 
 ### 3.4 Mapping to our measurement contract
 
@@ -90,7 +90,7 @@ method: "Wearable 30-day average", deviceModel: "WHOOP",
 sourceEventId: `whoop:rhr30:${userId}:${localDate}`
 ```
 
-`sourceEventId` must be **stable** so replays are no-ops (DAT-05). If WHOOP later rescores a sleep, the same ID with a different value is rejected as a conflict. Handle that as a **correction** of the earlier row instead of a new row.
+`sourceEventId` must be **stable** so replays are no-ops (DAT-05). If WHOOP later rescores a sleep, the same ID with a different value would be rejected as a conflict. Instead the sync writes a **correction** of the latest measurement in that record's chain.
 
 ---
 
@@ -104,7 +104,7 @@ sourceEventId: `whoop:rhr30:${userId}:${localDate}`
    - URL: `https://<domain>/api/integrations/apple/ingest`
    - Header: `Authorization: Bearer <token>`
    - Format: JSON. Data type: Health Metrics.
-   - Metrics: **VO2 Max, Resting Heart Rate, Sleep Analysis, Body Fat Percentage**
+   - Metrics: **VO2 Max, Resting Heart Rate, Sleep Analysis, Body Fat Percentage, Weight & Body Mass**
    - Period: since last sync, aggregated **by day**, sleep **not** summarised (we need onset and wake times)
    - Schedule: daily
 4. Test it once with "Export now" and check the import in the operations view.
@@ -128,9 +128,10 @@ This is the "proper" route: background delivery, no third-party app, and better 
 | `vo2_max` (ml/kg/min) | `vo2_max`, method `Wearable estimate`, device from the sample source (e.g. "Apple Watch Series 9") | One reading per sample. `sourceEventId = apple:vo2:<user>:<sample date-time>` |
 | `resting_heart_rate` (bpm, daily) | Store the daily values, then **compute the 30-day mean** and submit, as for WHOOP | Same `rhr30` ID pattern |
 | `sleep_analysis` | One `sleep` reading per night: onset = first asleep sample, wake = last; duration = core + deep + REM (exclude awake and in-bed) | Watch sleep tracking must be on. Ignore iPhone-only "in bed" data |
-| `body_fat_percentage` | `body_fat`, method `BIA / smart scale`, device = scale's source name | Ask for `conditionKey` (morning fasted?) once in settings |
+| `body_fat_percentage` | `body_fat`, method `BIA / smart scale`, device = scale's source name | The participant sets the condition once on the Apple card (default "other time") |
+| `weight_body_mass` | `body_weight`, method `Scale`, device = scale's source name | Only when a scale writes it |
 
-**Device name matters.** Our comparability rules compare `deviceModel` exactly. Normalise source names (for example, "Pod's Apple Watch" → "Apple Watch") so an iPhone rename doesn't break someone's baseline.
+**Device name matters.** Our comparability rules compare `deviceModel` exactly. Every Apple Watch source is stored as plain **"Apple Watch"** whatever the model or phone name, so a rename or a watch upgrade doesn't break someone's baseline. The raw source name stays in the stored payload.
 
 ---
 
@@ -162,7 +163,8 @@ src/app/api/integrations/
 **Rules to keep:**
 
 - **Consent:** only ingest while health-processing consent is active. On disconnect or withdrawal, revoke tokens and stop syncing. Keep existing evidence (it is append-only) and follow `docs/retention-erasure-runbook.md` for erasure.
-- **Provenance:** WHOOP data pulled server-to-server can reasonably be `verified_import`. **Apple data is pushed from the user's own phone and could be edited**, so it is the owner's call whether it counts as `verified_import` or `self_reported`. Record that in an ADR.
+- **Provenance:** WHOOP data is `verified_import`; Apple data is `self_reported` because it is pushed from the participant's own phone (ADR 0006). Provenance only drives the Verified badge.
+- **Marker Source:** each participant picks one connection per marker; synced measurements from any other connection are dropped (ADR 0006).
 - **Idempotency:** stable `sourceEventId` per provider record (see above). The existing structured-import dedupe handles replays.
 - **Equivalence tests (INT-09):** for each mapper, feed recorded real payloads in and check that the resulting score equals the score from the same values typed in manually.
 - **Rate limits:** sync each user one at a time in the daily job and back off on 429 responses.
