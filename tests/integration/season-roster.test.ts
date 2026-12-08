@@ -53,6 +53,13 @@ run("season roster", () => {
     await pool.end();
   });
 
+  const competing = async () => {
+    const { db } = await import("@/server/db");
+    const { competesIn } = await import("@/server/db/competing");
+    const { participants } = await import("@/server/db/schema");
+    return (await db.select({ id: participants.id }).from(participants).where(competesIn(seasonId, participants.id))).map((row) => row.id);
+  };
+
   const roster = async () => {
     const { seasonRoster } = await import("@/server/services/season-roster");
     return (await seasonRoster(seasonId)).map((place) => [place.alias, place.state]);
@@ -116,8 +123,7 @@ run("season roster", () => {
   });
 
   it("names only competing, still-active members as competing", async () => {
-    const { competingParticipantIds } = await import("@/server/services/season-roster");
-    expect(await competingParticipantIds(seasonId)).toEqual([people.ana]);
+    expect(await competing()).toEqual([people.ana]);
   });
 
   it("lists a participant's roster places with the replies open to them", async () => {
@@ -137,10 +143,10 @@ run("season roster", () => {
   });
 
   it("lets an admin remove a competing participant, who is then not on the roster at all", async () => {
-    const { competingParticipantIds, participantRosterPlaces, removeFromRoster } = await import("@/server/services/season-roster");
+    const { participantRosterPlaces, removeFromRoster } = await import("@/server/services/season-roster");
     expect(await removeFromRoster(adminUser, { groupId, seasonId, participantId: people.ana, correlationId: randomUUID() }, at)).toMatchObject({ previousState: "competing" });
     expect(await roster()).toEqual([["BEN", "declined"], ["CY", "awaiting_reply"]]);
-    expect(await competingParticipantIds(seasonId)).toEqual([]);
+    expect(await competing()).toEqual([]);
     expect(await participantRosterPlaces(people.ana)).toEqual([]);
     await expect(removeFromRoster(adminUser, { groupId, seasonId, participantId: people.ana, correlationId: randomUUID() }, at)).rejects.toMatchObject({ code: "not_on_roster" });
   });

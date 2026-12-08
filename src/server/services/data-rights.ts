@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull, max, ne } from "drizzle-orm";
 import { z } from "zod";
 
 import { createDeletionRequestInput, executeDeletionRequestInput, resolveDeletionRequestInput } from "@/contracts/data-rights";
+import { deletedParticipantAlias } from "@/domain/profiles/deleted-participant";
 import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
 import { account, session, user } from "@/server/db/auth-schema";
@@ -19,7 +20,7 @@ export class DataRightsError extends Error {
   }
 }
 
-type ErasureSummary = { measurements: number; scoringProfiles: number; snapshots: number; badges: number; disputes: number; evidenceFiles: number; friendships?: number; friendRequests?: number; privateObjectsStaged: number; privateObjectsMissing: number; consentsRetained: number; auditHistoryRetained: true };
+type ErasureSummary = { measurements: number; scoringProfiles: number; snapshots: number; badges: number; disputes: number; evidenceFiles: number; friendships: number; friendRequests: number; privateObjectsStaged: number; privateObjectsMissing: number; consentsRetained: number; auditHistoryRetained: true };
 
 export async function createOwnDeletionRequest(userId: string, rawInput: z.input<typeof createDeletionRequestInput>) {
   const input = createDeletionRequestInput.parse(rawInput);
@@ -144,7 +145,7 @@ export async function executeDeletionRequest(actorId: string, rawInput: z.input<
       await tx.update(invitations).set({ recipientEmail: `deleted+${profile.userId}@example.invalid` }).where(eq(invitations.acceptedBy, profile.userId));
       await tx.update(roleGrants).set({ revokedBy: actorId, revokedAt: now }).where(and(eq(roleGrants.userId, profile.userId), eq(roleGrants.groupId, input.groupId), isNull(roleGrants.revokedAt)));
       await tx.update(memberships).set({ status: "removed", removedAt: now }).where(and(eq(memberships.userId, profile.userId), eq(memberships.groupId, input.groupId)));
-      await tx.update(participants).set({ alias: `Deleted participant ${request.participantId.slice(0, 8)}`, timeZone: "Etc/UTC", privacyPreset: "score_rank", participationStatus: "removed", photoStorageKey: null, photoMediaType: null, photoByteSize: null, photoSha256: null, photoUpdatedAt: now }).where(eq(participants.id, request.participantId));
+      await tx.update(participants).set({ alias: deletedParticipantAlias(request.participantId), timeZone: "Etc/UTC", privacyPreset: "score_rank", participationStatus: "removed", photoStorageKey: null, photoMediaType: null, photoByteSize: null, photoSha256: null, photoUpdatedAt: now }).where(eq(participants.id, request.participantId));
       await tx.update(user).set({ name: "Deleted participant", email: `deleted+${profile.userId}@example.invalid`, emailVerified: false, image: null, updatedAt: now }).where(eq(user.id, profile.userId));
       const summary: ErasureSummary = { measurements: measurementRows.length, scoringProfiles: scoringRows.length, snapshots: snapshotRows.length, badges: badgeRows.length, disputes: disputeRows.length, evidenceFiles: fileRows.length, friendships: friendsDeleted.friendships, friendRequests: friendsDeleted.friendRequests, privateObjectsStaged: stagedDeletion.staged.length, privateObjectsMissing: stagedDeletion.missing, consentsRetained: consentRows.length, auditHistoryRetained: true };
       await tx.update(deletionRequests).set({ reason: "erasure_request_executed", executionPolicyVersion: input.policyVersion, executionCorrelationId: input.correlationId, executionSummary: summary, executedBy: actorId, executedAt: now }).where(eq(deletionRequests.id, request.id));

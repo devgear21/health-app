@@ -1,18 +1,23 @@
 /** The Season Participants view: everyone on a season's roster, in roster-state order, with the viewer's own reply. */
 
+import type { FriendRelation } from "@/domain/friends/decision";
+import { deletedParticipantAlias } from "@/domain/profiles/deleted-participant";
+import type { SeasonState } from "@/domain/rosters/current-season";
+
 import { selfRosterReplies, type RosterState } from "./transition";
 
-export type RosterEntry = { participantId: string; alias: string; hasPhoto: boolean; state: RosterState };
+/** `activeMember` is false once the person was removed from the competition or had their data deleted. */
+export type RosterEntry = { participantId: string; alias: string; hasPhoto: boolean; state: RosterState; activeMember: boolean };
 
 /** The roster reply the viewer's own row offers: Accept (Awaiting Reply or Declined) or Leave season (Competing). */
 export type OwnRosterAction = "accept" | "leave";
 
-export type SeasonParticipantsRow<Friend = never> = RosterEntry & {
+export type RosterRow = RosterEntry & {
   isViewer: boolean;
   /** Only ever set on the viewer's own row, and never once the season has ended. */
   ownAction: OwnRosterAction | null;
-  /** Someone else's friend action (Add friend, Requested, Respond, Friends); null on the viewer's own row or when none is given. */
-  friendAction: Friend | null;
+  /** Someone else's friend action (Add friend, Requested, Respond, Friends); null on the viewer's own row, for former members, or when none is given. */
+  friendAction: FriendRelation | null;
 };
 
 const stateOrder: Record<RosterState, number> = { competing: 0, awaiting_reply: 1, declined: 2, left: 3 };
@@ -24,30 +29,34 @@ function ownActionFor(state: RosterState, seasonEnded: boolean): OwnRosterAction
   return null;
 }
 
+/** Someone who is no longer a member keeps their place in the season's history, but only under the anonymised alias. */
+function anonymisedIfFormer(entry: RosterEntry): RosterEntry {
+  return entry.activeMember ? entry : { ...entry, alias: deletedParticipantAlias(entry.participantId), hasPhoto: false };
+}
+
 /**
- * Rows sorted Competing, Awaiting Reply, Declined, Left, then by alias. `friendAction` gives each other person's
- * friend action; friendships outlast seasons, so it applies whatever the season's state.
+ * The Season Participants view's rows, sorted Competing, Awaiting Reply, Declined, Left, then by alias. `friendAction`
+ * gives each other active member's friend action; friendships outlast seasons, so it applies whatever the season's state.
  */
-export function seasonParticipantsRows<Friend = never>(input: {
+export function rosterRows(input: {
   roster: RosterEntry[];
   viewerId: string | null;
   seasonEnded: boolean;
-  friendAction?: (participantId: string) => Friend;
-}): SeasonParticipantsRow<Friend>[] {
-  return [...input.roster]
+  friendAction?: (participantId: string) => FriendRelation | null;
+}): RosterRow[] {
+  return input.roster.map(anonymisedIfFormer)
     .sort((a, b) => stateOrder[a.state] - stateOrder[b.state] || a.alias.localeCompare(b.alias))
     .map((entry) => {
       const isViewer = entry.participantId === input.viewerId;
       return {
         ...entry,
         isViewer,
-        ownAction: isViewer ? ownActionFor(entry.state, input.seasonEnded) : null,
-        friendAction: !isViewer && input.friendAction ? input.friendAction(entry.participantId) : null,
+        ownAction: isViewer && entry.activeMember ? ownActionFor(entry.state, input.seasonEnded) : null,
+        friendAction: !isViewer && entry.activeMember && input.friendAction ? input.friendAction(entry.participantId) : null,
       };
     });
 }
 
-type SeasonState = "draft" | "approved" | "active" | "ended" | "archived";
 export type PickerSeason = { id: string; name: string; state: SeasonState; mode: "official" | "simulation"; startsOn: string };
 export type SeasonOption = { id: string; name: string; simulation: boolean };
 

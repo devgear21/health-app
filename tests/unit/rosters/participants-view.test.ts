@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { seasonParticipantsRows, seasonPicker } from "@/domain/rosters/participants-view";
+import { rosterRows, seasonPicker } from "@/domain/rosters/participants-view";
+import type { SeasonState } from "@/domain/rosters/current-season";
 import type { RosterState } from "@/domain/rosters/transition";
 
-const person = (participantId: string, alias: string, state: RosterState) => ({ participantId, alias, hasPhoto: false, state });
+const person = (participantId: string, alias: string, state: RosterState) => ({ participantId, alias, hasPhoto: false, state, activeMember: true });
 
 describe("season participants rows", () => {
   it("lists competing, then awaiting a reply, then declined, then left, each by alias", () => {
-    const rows = seasonParticipantsRows({
+    const rows = rosterRows({
       roster: [
         person("p1", "Zed", "left"),
         person("p2", "Bea", "declined"),
@@ -23,7 +24,7 @@ describe("season participants rows", () => {
   });
 
   const ownAction = (state: RosterState, seasonEnded = false) =>
-    seasonParticipantsRows({ roster: [person("me", "Me", state), person("p2", "Other", "competing")], viewerId: "me", seasonEnded })
+    rosterRows({ roster: [person("me", "Me", state), person("p2", "Other", "competing")], viewerId: "me", seasonEnded })
       .map((row) => ({ alias: row.alias, isViewer: row.isViewer, ownAction: row.ownAction }));
 
   it.each(["awaiting_reply", "declined"] as const)("offers Accept on the viewer's own row while they are %s", (state) => {
@@ -47,7 +48,7 @@ describe("season participants rows", () => {
   });
 
   it("carries each other person's friend action, and none on the viewer's own row", () => {
-    const rows = seasonParticipantsRows({
+    const rows = rosterRows({
       roster: [person("me", "Me", "competing"), person("p2", "Bo", "declined"), person("p3", "Al", "left")],
       viewerId: "me",
       seasonEnded: true,
@@ -56,13 +57,18 @@ describe("season participants rows", () => {
     expect(rows.map((row) => [row.alias, row.friendAction])).toEqual([["Me", null], ["Bo", "friends"], ["Al", "add"]]);
   });
 
+  it("shows someone no longer an active member only under the anonymised alias, with no photo and no friend action", () => {
+    const removed = { participantId: "3f2a9c1e-0000-4000-8000-000000000000", alias: "Real Name", hasPhoto: true, state: "left" as const, activeMember: false };
+    const [row] = rosterRows({ roster: [removed], viewerId: "me", seasonEnded: true, friendAction: () => "add" });
+    expect(row).toMatchObject({ alias: "Deleted participant 3f2a9c1e", hasPhoto: false, friendAction: null });
+  });
+
   it("leaves the friend action empty when none is given", () => {
-    const rows = seasonParticipantsRows({ roster: [person("p2", "Bo", "competing")], viewerId: "me", seasonEnded: false });
+    const rows = rosterRows({ roster: [person("p2", "Bo", "competing")], viewerId: "me", seasonEnded: false });
     expect(rows[0]?.friendAction).toBeNull();
   });
 });
 
-type SeasonState = "draft" | "approved" | "active" | "ended" | "archived";
 const season = (id: string, state: SeasonState, startsOn: string, mode: "official" | "simulation" = "official") => ({ id, name: `Season ${id}`, state, mode, startsOn });
 
 describe("season picker", () => {

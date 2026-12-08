@@ -131,4 +131,11 @@ run("membership removal", () => {
     );
     expect(result.rows[0]).toEqual({ friendships: "0", friend_requests: "0", roster_places: "1", others: "2" });
   });
+
+  it("shows the removed participant on the season's roster only under the anonymised alias", async () => {
+    const { seasonRoster } = await import("@/server/services/season-roster");
+    const { rosterRows } = await import("@/domain/rosters/participants-view");
+    const [row] = rosterRows({ roster: await seasonRoster(seasonId), viewerId: friendId, seasonEnded: false, friendAction: () => "add" });
+    expect(row).toMatchObject({ participantId, alias: `Deleted participant ${participantId.slice(0, 8)}`, hasPhoto: false, friendAction: null });
+  });
 });
