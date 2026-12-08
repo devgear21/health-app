@@ -13,6 +13,8 @@ Set `SYNTHETIC_TEST_EMAIL` and `SYNTHETIC_TEST_PASSWORD` to override those local
 
 For the normal environment-driven workflow, copy `.env.example` to `.env.local`, set secrets, run `pnpm db:migrate` and `pnpm db:seed:synthetic`, then run `pnpm dev`.
 
+WHOOP setup: run `bash scripts/setup-whoop.sh` (Git Bash works on Windows). It walks you through creating the WHOOP developer app, writes the WHOOP settings to `.env.local` and the Oracle VM, and finishes with a connect test from your own WHOOP account. It needs `curl`, `node` and SSH access to the VM. Background: `docs/wearable-integration-guide.md` §3.1.
+
 Quality gates: `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`.
 
 `pnpm install` points git at `.githooks/`, whose pre-commit hook runs the typecheck and lint gates and refuses the commit if either fails. It checks the working tree, not just the staged changes, so an unstaged broken file also blocks a commit. The other gates are not run by the hook.
