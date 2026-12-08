@@ -1,6 +1,6 @@
 # Season roster and the admin roster section
 
-Status: ready-for-agent
+Status: resolved
 
 Spec: `../spec.md`: "Roster", user stories 1–8. ADR: `docs/adr/0005-opt-in-season-rosters.md`.
 
@@ -13,3 +13,5 @@ Do:
 This ticket does not change who is scored; that is 02.
 
 ## Comments
+
+Resolved on integration branch `friends-rosters` in 2a412f3; review fixes in d16613d..8d0e3a3. (2026-12-08)

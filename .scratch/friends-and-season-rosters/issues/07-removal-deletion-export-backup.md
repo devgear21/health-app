@@ -1,6 +1,6 @@
 # Removal, deletion, export and backups cover rosters and friends
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01, 05
 
 Spec: `../spec.md`: "Data rights and backups", user story 30.
@@ -12,3 +12,5 @@ Do:
 - Integration tests next to `tests/integration/membership-removal.test.ts` and `data-rights.test.ts`.
 
 ## Comments
+
+Resolved on integration branch `friends-rosters` in b910407; review fixes in d16613d..8d0e3a3. (2026-12-08)

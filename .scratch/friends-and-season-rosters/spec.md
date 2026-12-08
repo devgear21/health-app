@@ -1,6 +1,6 @@
 # Friends and opt-in season rosters
 
-Status: ready-for-agent
+Status: resolved
 
 Vocabulary follows `GLOSSARY.md` (Roster, Accepting the Season, Awaiting Reply, Competing, Declined, Left, Friend, Friend Request, Participant, Competition, Season, Board, Ranked, Unranked, Privacy Preset, Consent). The core decision is recorded in `docs/adr/0005-opt-in-season-rosters.md`.
 

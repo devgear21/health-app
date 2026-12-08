@@ -1,6 +1,6 @@
 # Friend requests and friendships
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 04
 
 Spec: `../spec.md`: "Friends", user stories 21–26 and 29.
@@ -13,3 +13,5 @@ Do:
 - Friendship changes nothing about privacy presets, peer profiles or the boards.
 
 ## Comments
+
+Resolved on integration branch `friends-rosters` in 28fde27; review fixes in d16613d..8d0e3a3. (2026-12-08)

@@ -1,6 +1,6 @@
 # Only competing participants are scored and shown
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 Spec: `../spec.md`: "Who competes", user stories 12 and 14.
@@ -13,3 +13,5 @@ Do:
 - Demo data (`scripts/seed-synthetic.ts`): put the demo participants on the demo season's roster as Competing, plus one each Awaiting Reply, Declined and Left.
 
 ## Comments
+
+Resolved on integration branch `friends-rosters` in e1c1029; review fixes in d16613d..8d0e3a3. (2026-12-08)

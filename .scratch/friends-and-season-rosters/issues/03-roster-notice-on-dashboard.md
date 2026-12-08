@@ -1,6 +1,6 @@
 # Roster notice with Accept and Decline on the dashboard
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 Spec: `../spec.md`: "Notices", user stories 9, 10 and 15.
@@ -12,3 +12,5 @@ Do:
 - Fit the notice into the existing notice area (`src/ui/expiry-notices.tsx`, `src/server/services/notices.ts`) so roster and expiry notices sit together.
 
 ## Comments
+
+Resolved on integration branch `friends-rosters` in e4b8d28; review fixes in d16613d..8d0e3a3. (2026-12-08)
