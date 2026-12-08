@@ -25,7 +25,10 @@ export function DevicesSection({ devices }: { devices: DeviceCard[] }) {
   async function chooseSource(marker: SyncedMarker, provider: Provider) {
     if (!window.confirm(`Take ${syncedMarkerLabels[marker].toLowerCase()} from ${providerLabels[provider]}? Its baseline restarts, because readings from different devices can't be compared.`)) return;
     const response = await post("/api/profile/devices/marker-source", { marker, provider });
-    setMessage(response?.ok ? `${syncedMarkerLabels[marker]} now comes from ${providerLabels[provider]}. Its baseline restarts from here.` : "That source could not be saved. Try again.");
+    if (!response?.ok) { setMessage("That source could not be saved. Try again."); return; }
+    // Apple can't be pulled from the server: the participant re-sends the last 30 days from their phone.
+    const backfill = provider === "apple_hae" ? " In Health Auto Export, run “Export now” for the last 30 days." : "";
+    setMessage(`${syncedMarkerLabels[marker]} now comes from ${providerLabels[provider]}. Its baseline restarts from here.${backfill}`);
   }
 
   return (

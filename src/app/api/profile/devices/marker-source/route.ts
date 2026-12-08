@@ -4,7 +4,7 @@ import { z } from "zod";
 import { setMarkerSourceInput } from "@/contracts/devices";
 import { auth } from "@/server/auth/auth";
 import { isJsonRequest, isSameOrigin } from "@/server/security/request";
-import { DeviceConnectionError, setOwnMarkerSource } from "@/server/services/device-connections";
+import { DeviceConnectionError, deviceConnectionErrorStatus, setOwnMarkerSource } from "@/server/services/device-connections";
 
 /** Sets the signed-in participant's Marker Source: `{ marker, provider }`. Answers `{ baselineRestarts }`. */
 export async function POST(request: Request) {
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     return NextResponse.json(await setOwnMarkerSource(session.user.id, setMarkerSourceInput.parse(await request.json())));
   } catch (error) {
     if (error instanceof z.ZodError) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
-    if (error instanceof DeviceConnectionError) return NextResponse.json({ error: error.code }, { status: error.code === "not_a_member" ? 403 : 409 });
+    if (error instanceof DeviceConnectionError) return NextResponse.json({ error: error.code }, { status: deviceConnectionErrorStatus(error.code) });
     throw error;
   }
 }

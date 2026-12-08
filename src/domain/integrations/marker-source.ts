@@ -69,7 +69,10 @@ function fixedDevice(provider: Provider, marker: SyncedMarker): string | null {
   return provider === "whoop" ? "WHOOP" : "Apple Watch";
 }
 
-/** The server-side method check for synced measurements; manual entry is not checked this way. */
+/**
+ * The server-side method check for synced measurements; manual entry is not checked this way. Adapters must send the
+ * device already normalised: every Apple Watch as plain "Apple Watch" (ADR 0006), keeping the raw name in `sourcePayload`.
+ */
 export function checkSyncedMethod(provider: Provider, marker: string, method: string, deviceModel: string): boolean {
   if (!isSyncedMarker(marker) || !canSupply(provider, marker) || method !== syncedMethods[marker]) return false;
   const device = fixedDevice(provider, marker);

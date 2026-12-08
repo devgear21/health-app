@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { providerInput } from "@/contracts/devices";
 import { auth } from "@/server/auth/auth";
 import { isSameOrigin } from "@/server/security/request";
-import { DeviceConnectionError, disconnectOwnDevice } from "@/server/services/device-connections";
+import { DeviceConnectionError, deviceConnectionErrorStatus, disconnectOwnDevice } from "@/server/services/device-connections";
 
 /** Disconnects the signed-in participant from a provider. Measurements already received are kept. */
 export async function POST(request: Request, context: { params: Promise<{ provider: string }> }) {
@@ -16,7 +16,7 @@ export async function POST(request: Request, context: { params: Promise<{ provid
     await disconnectOwnDevice(session.user.id, provider.data);
     return new NextResponse(null, { status: 204 });
   } catch (error) {
-    if (error instanceof DeviceConnectionError) return NextResponse.json({ error: error.code }, { status: error.code === "not_a_member" ? 403 : 409 });
+    if (error instanceof DeviceConnectionError) return NextResponse.json({ error: error.code }, { status: deviceConnectionErrorStatus(error.code) });
     throw error;
   }
 }

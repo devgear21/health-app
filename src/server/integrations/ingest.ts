@@ -2,14 +2,15 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { measurement as measurementSchema, type MeasurementPayload } from "@/contracts/measurements";
 import { normalizeManualMeasurement, type NormalizedManualMeasurement } from "@/domain/evidence/manual-normalization";
-import { checkSyncedMethod, resolveMarkerSources, type Provider } from "@/domain/integrations/marker-source";
+import { checkSyncedMethod, isSyncedMarker, type Provider } from "@/domain/integrations/marker-source";
 import { db, type Tx } from "@/server/db";
-import { auditEvents, deviceConnections, markerSources, measurements, memberships, participants } from "@/server/db/schema";
+import { auditEvents, deviceConnections, measurements, memberships, participants } from "@/server/db/schema";
+import { liveMarkerSourceState, lockParticipant } from "@/server/integrations/marker-source-state";
 import { currentConsentDecisions } from "@/server/services/consent-state";
 import { largeChangeFlags } from "@/server/services/previous-reading";
 import { hashPayload } from "@/server/services/submit-measurement";
@@ -33,7 +34,8 @@ export type IngestResult = { status: "ok"; results: IngestItemResult[] } | { sta
 const provenanceFor: Record<Provider, "verified_import" | "self_reported"> = { whoop: "verified_import", apple_hae: "self_reported" };
 const isoDateTime = z.string().datetime({ offset: true });
 
-class Halt extends Error {
+/** Stops a whole batch: the connection, membership or consent no longer allows syncing. */
+class IngestHalt extends Error {
   constructor(readonly status: "paused" | "inactive" | "disconnected") { super(status); }
 }
 
@@ -45,28 +47,34 @@ class Halt extends Error {
 export async function ingestSyncedMeasurements(connectionId: string, items: readonly SyncedMeasurement[]): Promise<IngestResult> {
   const results: IngestItemResult[] = [];
   try {
+    // Checked up front too, so an empty batch cannot report a sync that consent or a disconnect forbids.
+    await db.transaction((tx) => syncingAllowed(tx, connectionId));
     for (const item of items) results.push(await db.transaction((tx) => ingestOne(tx, connectionId, item)));
   } catch (error) {
-    if (error instanceof Halt) return { status: error.status };
+    if (error instanceof IngestHalt) return { status: error.status };
     throw error;
   }
   await db.update(deviceConnections).set({ lastSyncedAt: new Date() }).where(eq(deviceConnections.id, connectionId));
   return { status: "ok", results };
 }
 
-async function ingestOne(tx: Tx, connectionId: string, item: SyncedMeasurement): Promise<IngestItemResult> {
-  const result = (outcome: IngestOutcome, measurementId?: string): IngestItemResult => ({ sourceRecordId: item.sourceRecordId, outcome, ...(measurementId ? { measurementId } : {}) });
-
+/** Locks the participant and throws IngestHalt unless the connection is live, the membership active and consent granted. */
+async function syncingAllowed(tx: Tx, connectionId: string) {
   const [connection] = await tx.select({ id: deviceConnections.id, provider: deviceConnections.provider, participantId: deviceConnections.participantId, revokedAt: deviceConnections.revokedAt, bodyFatCondition: deviceConnections.bodyFatCondition })
     .from(deviceConnections).where(eq(deviceConnections.id, connectionId)).limit(1);
-  if (!connection || connection.revokedAt) throw new Halt("disconnected");
-
-  // Locking the participant serialises this with manual entry and Marker Source changes.
+  if (!connection || connection.revokedAt) throw new IngestHalt("disconnected");
+  await lockParticipant(tx, connection.participantId);
   const [profile] = await tx.select({ id: participants.id, groupId: participants.groupId, timeZone: participants.timeZone, membershipStatus: memberships.status })
     .from(participants).innerJoin(memberships, and(eq(memberships.groupId, participants.groupId), eq(memberships.userId, participants.userId)))
-    .where(eq(participants.id, connection.participantId)).for("update", { of: participants }).limit(1);
-  if (!profile || profile.membershipStatus !== "active") throw new Halt("inactive");
-  if ((await currentConsentDecisions(profile.id, tx)).health_data_processing !== "granted") throw new Halt("paused");
+    .where(eq(participants.id, connection.participantId)).limit(1);
+  if (!profile || profile.membershipStatus !== "active") throw new IngestHalt("inactive");
+  if ((await currentConsentDecisions(profile.id, tx)).health_data_processing !== "granted") throw new IngestHalt("paused");
+  return { connection, profile };
+}
+
+async function ingestOne(tx: Tx, connectionId: string, item: SyncedMeasurement): Promise<IngestItemResult> {
+  const result = (outcome: IngestOutcome, measurementId?: string): IngestItemResult => ({ sourceRecordId: item.sourceRecordId, outcome, ...(measurementId ? { measurementId } : {}) });
+  const { connection, profile } = await syncingAllowed(tx, connectionId);
 
   const parsed = measurementSchema.safeParse(item.measurement);
   if (!parsed.success || !isoDateTime.safeParse(item.capturedAt).success) return result("invalid");
@@ -74,13 +82,8 @@ async function ingestOne(tx: Tx, connectionId: string, item: SyncedMeasurement):
   const payload: MeasurementPayload = parsed.data.marker === "body_fat" ? { ...parsed.data, conditionKey: parsed.data.conditionKey ?? connection.bodyFatCondition } : parsed.data;
   const marker = payload.marker;
 
-  const [live, choices] = await Promise.all([
-    tx.select({ id: deviceConnections.id, provider: deviceConnections.provider }).from(deviceConnections)
-      .where(and(eq(deviceConnections.participantId, profile.id), isNull(deviceConnections.revokedAt))),
-    tx.select({ marker: markerSources.marker, connectionId: markerSources.connectionId }).from(markerSources).where(eq(markerSources.participantId, profile.id)),
-  ]);
-  const sources: Partial<Record<string, string>> = resolveMarkerSources(live, choices);
-  if (sources[marker] !== connection.id) return result("not_marker_source");
+  const { sources } = await liveMarkerSourceState(tx, profile.id);
+  if (!isSyncedMarker(marker) || sources[marker] !== connection.id) return result("not_marker_source");
   if (!checkSyncedMethod(connection.provider, marker, item.method, item.deviceModel)) return result("method_rejected");
 
   let normalized: NormalizedManualMeasurement;

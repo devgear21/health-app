@@ -54,7 +54,7 @@ export function MeasurementForm({ initialTimeZone, marker, source }: { initialTi
   return (
     <form className="form-stack" onSubmit={submit}>
       <p className="submission-note"><span>{guidance[marker]}</span></p>
-      {source && <p className="quiet">Method and device match your {source.name} readings, so this one compares with them.</p>}
+      {source && !breaksComparability && <p className="quiet">Method and device match your {source.name} readings, so this one compares with them.</p>}
       {methods.length > 1 && <label>How was it measured?<select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>{methods.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>}
       {methods.length === 1 && <input type="hidden" name="method" value={methods[0]} />}
 

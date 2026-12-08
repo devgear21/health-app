@@ -2,23 +2,30 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { providerInput, setMarkerSourceInput } from "@/contracts/devices";
-import { manualPrefill, resolveMarkerSources, switchMarkerSource, syncedMarkers, type ManualPrefill, type Provider, type SyncedMarker } from "@/domain/integrations/marker-source";
-import { db, type Tx } from "@/server/db";
+import { manualPrefill, switchMarkerSource, syncedMarkers, type ManualPrefill, type Provider, type SyncedMarker } from "@/domain/integrations/marker-source";
+import { db } from "@/server/db";
 import { activeMemberScope } from "@/server/db/active-member";
 import { recordAuditEvent } from "@/server/db/audit";
-import { deviceConnections, markerSources, measurements, participants } from "@/server/db/schema";
+import { superseded } from "@/server/db/measurement-status";
+import { deviceConnections, markerSources, measurements } from "@/server/db/schema";
+import { liveMarkerSourceState, lockParticipant } from "@/server/integrations/marker-source-state";
 
-type Reader = Tx | typeof db;
+export type DeviceConnectionErrorCode = "not_a_member" | "not_connected" | "cannot_supply";
 
 export class DeviceConnectionError extends Error {
-  constructor(readonly code: "not_a_member" | "not_connected" | "cannot_supply") {
+  constructor(readonly code: DeviceConnectionErrorCode) {
     super(code);
     this.name = "DeviceConnectionError";
   }
+}
+
+/** The HTTP status a route answers a device refusal with. */
+export function deviceConnectionErrorStatus(code: DeviceConnectionErrorCode): number {
+  return code === "not_a_member" ? 403 : 409;
 }
 
 export type OwnDevice = {
@@ -34,19 +41,10 @@ async function scopeOf(userId: string) {
   return scope;
 }
 
-async function liveState(reader: Reader, participantId: string) {
-  const [live, choices] = await Promise.all([
-    reader.select({ id: deviceConnections.id, provider: deviceConnections.provider, connectedAt: deviceConnections.connectedAt, lastSyncedAt: deviceConnections.lastSyncedAt, bodyFatCondition: deviceConnections.bodyFatCondition })
-      .from(deviceConnections).where(and(eq(deviceConnections.participantId, participantId), isNull(deviceConnections.revokedAt))),
-    reader.select({ marker: markerSources.marker, connectionId: markerSources.connectionId }).from(markerSources).where(eq(markerSources.participantId, participantId)),
-  ]);
-  return { live, choices, sources: resolveMarkerSources(live, choices) };
-}
-
 /** One entry per enabled provider, in the order given: its live connection (if any) and the markers it supplies. */
 export async function ownDevices(userId: string, enabled: readonly Provider[]): Promise<OwnDevice[]> {
   const { participantId } = await scopeOf(userId);
-  const { live, sources } = await liveState(db, participantId);
+  const { live, sources } = await liveMarkerSourceState(db, participantId);
   return enabled.map((provider) => {
     const connection = live.find((row) => row.provider === provider);
     return {
@@ -62,9 +60,8 @@ export async function setOwnMarkerSource(userId: string, rawInput: z.input<typeo
   const input = setMarkerSourceInput.parse(rawInput);
   const { participantId } = await scopeOf(userId);
   return db.transaction(async (tx) => {
-    // Same lock as the synced intake, so a sync never sees half a switch.
-    await tx.select({ id: participants.id }).from(participants).where(eq(participants.id, participantId)).for("update");
-    const { live, choices } = await liveState(tx, participantId);
+    await lockParticipant(tx, participantId);
+    const { live, choices } = await liveMarkerSourceState(tx, participantId);
     const target = live.find((connection) => connection.provider === input.provider);
     const decision = switchMarkerSource(live, choices, input.marker, target?.id ?? "");
     if (!decision.ok) throw new DeviceConnectionError(decision.reason);
@@ -84,11 +81,11 @@ export async function setOwnMarkerSource(userId: string, rawInput: z.input<typeo
  * Disconnects a provider: no new Synced Measurements arrive and its credentials are cleared. Measurements already
  * received are kept. Revoking the token at the provider itself belongs to that provider's adapter.
  */
-export async function disconnectOwnDevice(userId: string, rawProvider: Provider): Promise<void> {
-  const provider = providerInput.parse(rawProvider);
+export async function disconnectOwnDevice(userId: string, requestedProvider: string): Promise<void> {
+  const provider = providerInput.parse(requestedProvider);
   const { participantId } = await scopeOf(userId);
   await db.transaction(async (tx) => {
-    await tx.select({ id: participants.id }).from(participants).where(eq(participants.id, participantId)).for("update");
+    await lockParticipant(tx, participantId);
     const [connection] = await tx.update(deviceConnections).set({
       revokedAt: new Date(), accessTokenCiphertext: null, refreshTokenCiphertext: null, accessTokenExpiresAt: null, appleIngestTokenHash: null,
     }).where(and(eq(deviceConnections.participantId, participantId), eq(deviceConnections.provider, provider), isNull(deviceConnections.revokedAt)))
@@ -102,13 +99,16 @@ export async function disconnectOwnDevice(userId: string, rawProvider: Provider)
   });
 }
 
-/** What the manual form pre-fills for a marker that has a Marker Source, or null when no connection supplies it. */
+/**
+ * What the manual form pre-fills for a marker that has a Marker Source, or null when no connection supplies it.
+ * Takes the participant id because the measurement page has already scoped the signed-in member.
+ */
 export async function markerSourcePrefill(participantId: string, marker: SyncedMarker): Promise<{ provider: Provider; prefill: ManualPrefill } | null> {
-  const { live, sources } = await liveState(db, participantId);
+  const { live, sources } = await liveMarkerSourceState(db, participantId);
   const provider = live.find((connection) => connection.id === sources[marker])?.provider;
   if (!provider) return null;
   const [latest] = await db.select({ deviceModel: measurements.deviceModel }).from(measurements)
-    .where(and(eq(measurements.participantId, participantId), eq(measurements.marker, marker), eq(measurements.source, provider)))
+    .where(and(eq(measurements.participantId, participantId), eq(measurements.marker, marker), eq(measurements.source, provider), sql`not ${superseded(measurements.id)}`))
     .orderBy(desc(measurements.capturedAt)).limit(1);
   return { provider, prefill: manualPrefill(provider, marker, latest?.deviceModel ?? null) };
 }
