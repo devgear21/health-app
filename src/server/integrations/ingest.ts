@@ -58,6 +58,14 @@ export async function ingestSyncedMeasurements(connectionId: string, items: read
   });
 }
 
+/**
+ * One measurement we computed from a connection's stored values (the resting heart rate 30-day average), through the
+ * same intake. Unlike a sync it leaves `lastSyncedAt` alone: nothing new arrived from the provider.
+ */
+export async function ingestComputedMeasurement(connectionId: string, item: SyncedMeasurement): Promise<IngestItemResult | { status: IngestHaltStatus }> {
+  return haltsAsStatus(() => db.transaction((tx) => ingestOne(tx, connectionId, item)));
+}
+
 /** Whether a connection may sync now. Checked before calling a provider, so a paused or ended sync spends no API calls. */
 export async function syncingStatus(connectionId: string): Promise<"ok" | IngestHaltStatus> {
   return (await haltsAsStatus(async () => {
