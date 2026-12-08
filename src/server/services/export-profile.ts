@@ -4,7 +4,9 @@ import { and, asc, eq, max } from "drizzle-orm";
 
 import { db } from "@/server/db";
 import { auditEvents, badgeAwards, consentEvents, disputeEvents, disputes, evidenceFiles, evidenceReviews, measurements, memberships, participants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
+import { friendsOf, incomingFriendRequests, sentFriendRequests } from "@/server/services/friends";
 import { ProfileSettingsError } from "@/server/services/profile-settings";
+import { participantRosterPlaces } from "@/server/services/season-roster";
 
 export async function exportOwnProfile(userId: string, correlationId: string, exportedAt = new Date()) {
   return db.transaction(async (tx) => {
@@ -99,6 +101,19 @@ export async function exportOwnProfile(userId: string, correlationId: string, ex
         .where(eq(disputes.participantId, profile.id)).orderBy(asc(disputeEvents.createdAt)),
     ]);
 
+    const [rosterRows, friendRows, incomingRows, sentRows] = await Promise.all([
+      participantRosterPlaces(profile.id), friendsOf(profile.id), incomingFriendRequests(profile.id), sentFriendRequests(profile.id),
+    ]);
+    // Other people appear only by alias: no ids, photos or anything else of theirs.
+    const rosterPlaces = rosterRows.map((place) => ({
+      seasonName: place.seasonName, mode: place.mode, startsOn: place.startsOn, endsOn: place.endsOn, state: place.state, stateChangedAt: place.stateChangedAt,
+    }));
+    const friends = friendRows.map((friend) => ({ alias: friend.alias, since: friend.since }));
+    const friendRequests = {
+      incoming: incomingRows.map((request) => ({ alias: request.alias, sentAt: request.sentAt })),
+      sent: sentRows.map((request) => ({ alias: request.alias, sentAt: request.sentAt })),
+    };
+
     const [revision] = await tx.select({ value: max(auditEvents.revision) }).from(auditEvents).where(and(
       eq(auditEvents.entityType, "participant"), eq(auditEvents.entityId, profile.id),
     ));
@@ -119,6 +134,9 @@ export async function exportOwnProfile(userId: string, correlationId: string, ex
         consentEventCount: consents.length,
         evidenceFileCount: fileRows.length,
         disputeCount: disputeRows.length,
+        rosterPlaceCount: rosterPlaces.length,
+        friendCount: friends.length,
+        openFriendRequestCount: friendRequests.incoming.length + friendRequests.sent.length,
       },
     });
 
@@ -148,6 +166,9 @@ export async function exportOwnProfile(userId: string, correlationId: string, ex
           id: event.id, action: event.action, message: event.message, createdAt: event.createdAt,
         })),
       })),
+      rosterPlaces,
+      friends,
+      friendRequests,
     };
   });
 }

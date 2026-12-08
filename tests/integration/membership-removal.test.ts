@@ -12,15 +12,22 @@ run("membership removal", () => {
   const targetId = randomUUID();
   const participantId = randomUUID();
   const sessionId = randomUUID();
+  const friendUserId = randomUUID();
+  const friendId = randomUUID();
+  const strangerUserId = randomUUID();
+  const strangerId = randomUUID();
+  const configId = randomUUID();
+  const seasonId = randomUUID();
 
   beforeAll(async () => {
     await pool.query(
       `insert into "user" (id, name, email, email_verified) values
-       ($1, 'Synthetic Admin', $2, true), ($3, 'Synthetic Removed', $4, true)`,
-      [adminId, `admin-${randomUUID()}@example.invalid`, targetId, `removed-${randomUUID()}@example.invalid`],
+       ($1, 'Synthetic Admin', $2, true), ($3, 'Synthetic Removed', $4, true), ($5, 'Synthetic Friend', $6, true), ($7, 'Synthetic Stranger', $8, true)`,
+      [adminId, `admin-${randomUUID()}@example.invalid`, targetId, `removed-${randomUUID()}@example.invalid`,
+        friendUserId, `friend-${randomUUID()}@example.invalid`, strangerUserId, `stranger-${randomUUID()}@example.invalid`],
     );
     await pool.query(`insert into groups (id, name, policy_version) values ($1, 'Removal Test', 'draft-test')`, [groupId]);
-    await pool.query(`insert into memberships (group_id, user_id) values ($1, $2), ($1, $3)`, [groupId, adminId, targetId]);
+    await pool.query(`insert into memberships (group_id, user_id) values ($1, $2), ($1, $3), ($1, $4), ($1, $5)`, [groupId, adminId, targetId, friendUserId, strangerUserId]);
     await pool.query(
       `insert into role_grants (group_id, user_id, role, granted_by) values
        ($1, $2, 'competition_admin', $2), ($1, $3, 'participant', $2)`,
@@ -31,6 +38,24 @@ run("membership removal", () => {
       [participantId, groupId, targetId],
     );
     await pool.query(
+      `insert into participants (id, group_id, user_id, alias, time_zone) values ($1, $2, $3, 'Synthetic Friend', 'Etc/UTC'), ($4, $2, $5, 'Synthetic Stranger', 'Etc/UTC')`,
+      [friendId, groupId, friendUserId, strangerId, strangerUserId],
+    );
+    const [low, high] = [participantId, friendId].sort();
+    await pool.query(`insert into friendships (group_id, participant_low_id, participant_high_id) values ($1, $2, $3)`, [groupId, low, high]);
+    await pool.query(
+      `insert into friend_requests (group_id, sender_id, recipient_id, state, state_changed_at) values
+       ($1, $2, $3, 'accepted', now()), ($1, $4, $2, 'open', now())`,
+      [groupId, participantId, friendId, strangerId],
+    );
+    await pool.query(`insert into scoring_configs (id, group_id, version, state, rules, rationale, content_hash, approvals) values ($1, $2, 'removal-v1', 'draft', '{}', 'Synthetic', $3, '[]')`, [configId, groupId, "d".repeat(64)]);
+    await pool.query(
+      `insert into seasons (id, group_id, name, mode, starts_on, ends_on, baseline_starts_on, baseline_ends_on, state, config_id) values
+       ($1, $2, 'Removal season', 'simulation', '2026-01-01', '2026-04-01', '2026-01-01', '2026-01-07', 'draft', $3)`,
+      [seasonId, groupId, configId],
+    );
+    await pool.query(`insert into roster_places (season_id, participant_id, state, added_by, added_at, state_changed_at) values ($1, $2, 'competing', $3, now(), now())`, [seasonId, participantId, adminId]);
+    await pool.query(
       `insert into session (id, expires_at, token, updated_at, user_id) values ($1, now() + interval '1 day', $2, now(), $3)`,
       [sessionId, `synthetic-session-${randomUUID()}`, targetId],
     );
@@ -40,10 +65,15 @@ run("membership removal", () => {
     await pool.query(`delete from audit_events where entity_type = 'membership' and metadata->>'userId' = $1`, [targetId]);
     await pool.query(`delete from session where user_id in ($1, $2)`, [adminId, targetId]);
     await pool.query(`delete from role_grants where group_id = $1`, [groupId]);
+    await pool.query(`delete from roster_places where season_id = $1`, [seasonId]);
+    await pool.query(`delete from seasons where id = $1`, [seasonId]);
+    await pool.query(`delete from scoring_configs where id = $1`, [configId]);
+    await pool.query(`delete from friend_requests where group_id = $1`, [groupId]);
+    await pool.query(`delete from friendships where group_id = $1`, [groupId]);
     await pool.query(`delete from participants where group_id = $1`, [groupId]);
     await pool.query(`delete from memberships where group_id = $1`, [groupId]);
     await pool.query(`delete from groups where id = $1`, [groupId]);
-    await pool.query(`delete from "user" where id in ($1, $2)`, [adminId, targetId]);
+    await pool.query(`delete from "user" where id in ($1, $2, $3, $4)`, [adminId, targetId, friendUserId, strangerUserId]);
     await pool.end();
   });
 
@@ -88,5 +118,17 @@ run("membership removal", () => {
       membership_status: "removed", removed: true, active_roles: "0", sessions: "0",
       participation_status: "removed", audits: "1",
     });
+  });
+
+  it("deletes the removed participant's friendships and friend requests but keeps their roster places", async () => {
+    const result = await pool.query(
+      `select
+       (select count(*) from friendships where participant_low_id = $1 or participant_high_id = $1) as friendships,
+       (select count(*) from friend_requests where sender_id = $1 or recipient_id = $1) as friend_requests,
+       (select count(*) from roster_places where participant_id = $1) as roster_places,
+       (select count(*) from participants where id in ($2, $3)) as others`,
+      [participantId, friendId, strangerId],
+    );
+    expect(result.rows[0]).toEqual({ friendships: "0", friend_requests: "0", roster_places: "1", others: "2" });
   });
 });

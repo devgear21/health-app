@@ -7,6 +7,7 @@ import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
 import { session } from "@/server/db/auth-schema";
 import { auditEvents, memberships, participants, roleGrants } from "@/server/db/schema";
+import { deleteFriendshipsAndRequestsOf } from "@/server/services/friends";
 
 const removeMemberInput = z.object({
   groupId: z.string().uuid(),
@@ -41,10 +42,12 @@ export async function removeMember(actorId: string, rawInput: z.input<typeof rem
       eq(roleGrants.userId, input.userId),
       isNull(roleGrants.revokedAt),
     ));
-    await tx.update(participants).set({ participationStatus: "removed" }).where(and(
+    const [participant] = await tx.update(participants).set({ participationStatus: "removed" }).where(and(
       eq(participants.groupId, input.groupId),
       eq(participants.userId, input.userId),
-    ));
+    )).returning({ id: participants.id });
+    // Friendships and friend requests go with the membership; roster places stay as season history.
+    const friendsDeleted = participant ? await deleteFriendshipsAndRequestsOf(tx, participant.id) : { friendships: 0, friendRequests: 0 };
     await tx.delete(session).where(eq(session.userId, input.userId));
     await tx.insert(auditEvents).values({
       actorId,
@@ -54,7 +57,7 @@ export async function removeMember(actorId: string, rawInput: z.input<typeof rem
       revision: 1,
       reason: input.reason,
       correlationId: input.correlationId,
-      metadata: { groupId: input.groupId, userId: input.userId },
+      metadata: { groupId: input.groupId, userId: input.userId, friendshipsDeleted: friendsDeleted.friendships, friendRequestsDeleted: friendsDeleted.friendRequests },
     });
     return { membershipId: membership.id, removedAt: now };
   });
