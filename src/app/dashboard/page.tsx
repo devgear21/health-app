@@ -17,7 +17,9 @@ import { seasonStartFor } from "@/server/services/season-start";
 import { currentStandings } from "@/server/services/standings";
 import { streakSubmissionTimes } from "@/server/services/streak";
 import { verifiedMeasurementIds } from "@/server/services/verification";
+import { activeSeason, participantRosterPlaces } from "@/server/services/season-roster";
 import { db } from "@/server/db";
+import { competesIn } from "@/server/db/competing";
 import { badgeAwards, consentEvents, groups, memberships, participants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
 import { AppBar } from "@/ui/app-bar";
 import { Avatar } from "@/ui/avatar";
@@ -27,6 +29,7 @@ import { ExpiryNotices } from "@/ui/expiry-notices";
 import { openNotices } from "@/server/services/notices";
 import { ArrowDisc, Icon } from "@/ui/icons";
 import { MarkerArt } from "@/ui/marker-art";
+import { NotCompeting } from "@/ui/not-competing";
 import { SeasonStarting } from "@/ui/season-start";
 import { isMarkerKey, logReadingHref, markerLabels, markerOrder } from "@/domain/policies/markers";
 import { DAY_MS, localDate, safeTimeZone } from "@/domain/dates";
@@ -50,9 +53,13 @@ export default async function DashboardPage(){
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
   const me=<Link href="/profile/settings" aria-label="You"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={40} me/></Link>;
   const now=new Date();
-  const [openNoticeList,submittedAt,published]=await Promise.all([openNotices(scope.participantId),streakSubmissionTimes(scope.participantId),currentStandings(scope.groupId)]);
+  const [openNoticeList,submittedAt,published,rosterPlaces]=await Promise.all([openNotices(scope.participantId),streakSubmissionTimes(scope.participantId),currentStandings(scope.groupId),participantRosterPlaces(scope.participantId)]);
   const notices=<ExpiryNotices notices={openNoticeList}/>;
   const streak=weeklyStreak({submittedAt,timeZone:scope.timeZone,asOf:now.toISOString()});
+  // Only competing players have standings: anyone else in the current season sees why, and can accept if their place allows it.
+  const currentSeason=published?{id:published.seasonId,name:published.seasonName}:await activeSeason(scope.groupId);
+  const place=currentSeason?rosterPlaces.find(candidate=>candidate.seasonId===currentSeason.id):undefined;
+  if(currentSeason&&place?.state!=="competing")return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<NotCompeting seasonId={currentSeason.id} seasonName={currentSeason.name} canAccept={place?.replies.includes("accept")??false}/></main></>;
   if(!published){const start=await seasonStartFor(scope.groupId,scope.participantId,now);return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<header className="page-header"><p className="lead">{scope.groupName}</p><h1>{start?`Hello, ${scope.alias}`:"No score yet"}</h1></header>{start?<SeasonStarting start={start}/>:<p className="lede">Keep adding readings. Your score appears here after the first update.</p>}<p className="home-note">{streakText(streak)}</p><div className="actions"><Link className="button primary" href="/measurements/new">Log a reading</Link><Link className="button outline" href="/history">Your readings</Link></div></main></>;}
   const updates=published.history;
   const previousPublication=published.previous;
@@ -62,7 +69,7 @@ export default async function DashboardPage(){
     previousPublication?db.select({overallRank:scoreSnapshots.overallRank}).from(scoreSnapshots).where(and(eq(scoreSnapshots.runId,previousPublication.runId),eq(scoreSnapshots.participantId,scope.participantId))).limit(1).then(rows=>rows[0]):undefined,
     categoryAwardsForRun(published.runId,published.rules),
     // Score and rank are what every member may see of everyone, whatever their sharing choice.
-    db.select({participantId:scoreSnapshots.participantId,rank:scoreSnapshots.overallRank,score:scoreSnapshots.overallScore,alias:participants.alias,hasPhoto:participants.photoStorageKey}).from(scoreSnapshots).innerJoin(participants,eq(participants.id,scoreSnapshots.participantId)).where(and(eq(scoreSnapshots.runId,published.runId),isNotNull(scoreSnapshots.overallRank),eq(participants.participationStatus,"active"))).then(rows=>rows.sort((a,b)=>a.rank!-b.rank!)),
+    db.select({participantId:scoreSnapshots.participantId,rank:scoreSnapshots.overallRank,score:scoreSnapshots.overallScore,alias:participants.alias,hasPhoto:participants.photoStorageKey}).from(scoreSnapshots).innerJoin(participants,eq(participants.id,scoreSnapshots.participantId)).where(and(eq(scoreSnapshots.runId,published.runId),isNotNull(scoreSnapshots.overallRank),competesIn(published.seasonId,participants.id))).then(rows=>rows.sort((a,b)=>a.rank!-b.rank!)),
   ]);
   if(!snapshot)return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/><section className="panel empty-state"><h1>You are not in the latest update</h1><p>You joined after it was published. Your score appears after the next update.</p><Link className="button outline" href="/leaderboard">See the standings</Link></section></main></>;
   const verified=verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified;

@@ -51,6 +51,7 @@ run.sequential("official season with owner-attested launch gates", () => {
     await pool.query(`delete from outbox where deduplication_key like 'publication%:participant:' || $1::text`, [participantId]);
     await pool.query(`delete from publications where season_id in (${seasonIds})`, [groupId]);
     await pool.query(`delete from calculation_runs where season_id in (${seasonIds})`, [groupId]);
+    await pool.query(`delete from roster_places where season_id in (select id from seasons where group_id = $1)`, [groupId]);
     await pool.query(`delete from seasons where group_id = $1`, [groupId]);
     await pool.query(`delete from scoring_configs where group_id = $1`, [groupId]);
     await pool.query(`delete from participants where id = $1`, [participantId]);
@@ -78,6 +79,8 @@ run.sequential("official season with owner-attested launch gates", () => {
       baselineStartsOn: "2027-01-01", baselineEndsOn: "2027-01-14", correlationId: randomUUID(),
     });
     expect(season.mode).toBe("official");
+    // Only competing roster members are scored.
+    await pool.query(`insert into roster_places (season_id,participant_id,state,added_by,added_at,state_changed_at) values ($1,$2,'competing',$3,now(),now())`, [season.id, participantId, ownerId]);
     await activateSeason(ownerId, { groupId, seasonId: season.id, reason: "Start", correlationId: randomUUID() }, new Date("2027-01-01T00:00:00Z"));
 
     const calculation = await requestSeasonCalculation(ownerId, { groupId, seasonId: season.id, cutoffAt: new Date("2027-04-01T00:00:00Z"), correlationId: randomUUID() }, new Date("2027-04-01T00:00:00Z"));

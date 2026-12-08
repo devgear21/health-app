@@ -11,6 +11,7 @@ import { seasonStartFor } from "@/server/services/season-start";
 import { currentStandings } from "@/server/services/standings";
 import { verifiedMeasurementIds } from "@/server/services/verification";
 import { db } from "@/server/db";
+import { competesIn } from "@/server/db/competing";
 import { groups, memberships, participants, scoreSnapshots } from "@/server/db/schema";
 import { AppBar } from "@/ui/app-bar";
 import { Avatar } from "@/ui/avatar";
@@ -42,8 +43,9 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
   const published=await currentStandings(scope.groupId);
   if(!published){const start=await seasonStartFor(scope.groupId,scope.viewerParticipantId);return <><AppBar active="board" title="Standings"/><main className="settings-shell leaderboard-shell"><header className="page-header"><p className="lead">{scope.groupName}</p><h1>{start?"Season starting":"No scores yet"}</h1></header>{start?<SeasonStarting start={start}/>:<section className="panel empty-state"><p>Scores appear here after the first update.</p></section>}</main></>;}
   const previous=published.previous;
+  // Only the season's competing players are on the board: someone who left or was removed drops off before the next update.
   const [people,currentRows,previousRows]=await Promise.all([
-    db.select({id:participants.id,alias:participants.alias,privacyPreset:participants.privacyPreset,hasPhoto:participants.photoStorageKey}).from(participants).where(and(eq(participants.groupId,scope.groupId),eq(participants.participationStatus,"active"))).orderBy(participants.alias).then(rows=>rows.map(row=>({...row,hasPhoto:Boolean(row.hasPhoto)}))),
+    db.select({id:participants.id,alias:participants.alias,privacyPreset:participants.privacyPreset,hasPhoto:participants.photoStorageKey}).from(participants).where(and(eq(participants.groupId,scope.groupId),competesIn(published.seasonId,participants.id))).orderBy(participants.alias).then(rows=>rows.map(row=>({...row,hasPhoto:Boolean(row.hasPhoto)}))),
     db.select({participantId:scoreSnapshots.participantId,eligibility:scoreSnapshots.eligibility,healthScore:scoreSnapshots.healthScore,improvementScore:scoreSnapshots.improvementScore,overallScore:scoreSnapshots.overallScore,healthRank:scoreSnapshots.healthRank,improvementRank:scoreSnapshots.improvementRank,overallRank:scoreSnapshots.overallRank,trace:scoreSnapshots.trace,reasonCodes:scoreSnapshots.reasonCodes}).from(scoreSnapshots).where(eq(scoreSnapshots.runId,published.runId)),
     previous?db.select({participantId:scoreSnapshots.participantId,eligibility:scoreSnapshots.eligibility,healthScore:scoreSnapshots.healthScore,improvementScore:scoreSnapshots.improvementScore,overallScore:scoreSnapshots.overallScore,healthRank:scoreSnapshots.healthRank,improvementRank:scoreSnapshots.improvementRank,overallRank:scoreSnapshots.overallRank,trace:scoreSnapshots.trace,reasonCodes:scoreSnapshots.reasonCodes}).from(scoreSnapshots).where(eq(scoreSnapshots.runId,previous.runId)):Promise.resolve([]),
   ]);
