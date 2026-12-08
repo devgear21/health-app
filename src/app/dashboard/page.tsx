@@ -26,7 +26,8 @@ import { Avatar } from "@/ui/avatar";
 import { Greeting } from "@/ui/greeting";
 import { InstallCard } from "@/ui/install-card";
 import { ExpiryNotices } from "@/ui/expiry-notices";
-import { openNotices } from "@/server/services/notices";
+import { openNotices, openReplyNotices } from "@/server/services/notices";
+import { ReplyNotices } from "@/ui/reply-notices";
 import { ArrowDisc, Icon } from "@/ui/icons";
 import { MarkerArt } from "@/ui/marker-art";
 import { NotCompeting } from "@/ui/not-competing";
@@ -53,8 +54,8 @@ export default async function DashboardPage(){
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
   const me=<Link href="/profile/settings" aria-label="You"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={40} me/></Link>;
   const now=new Date();
-  const [openNoticeList,submittedAt,published,rosterPlaces]=await Promise.all([openNotices(scope.participantId),streakSubmissionTimes(scope.participantId),currentStandings(scope.groupId),participantRosterPlaces(scope.participantId)]);
-  const notices=<ExpiryNotices notices={openNoticeList}/>;
+  const [openNoticeList,replyNoticeList,submittedAt,published,rosterPlaces]=await Promise.all([openNotices(scope.participantId),openReplyNotices(scope.participantId),streakSubmissionTimes(scope.participantId),currentStandings(scope.groupId),participantRosterPlaces(scope.participantId)]);
+  const notices=<><ReplyNotices notices={replyNoticeList}/><ExpiryNotices notices={openNoticeList}/></>;
   const streak=weeklyStreak({submittedAt,timeZone:scope.timeZone,asOf:now.toISOString()});
   // Only competing players have standings: anyone else in the current season sees why, and can accept if their place allows it.
   const currentSeason=published?{id:published.seasonId,name:published.seasonName}:await activeSeason(scope.groupId);
@@ -71,7 +72,7 @@ export default async function DashboardPage(){
     // Score and rank are what every member may see of everyone, whatever their sharing choice.
     db.select({participantId:scoreSnapshots.participantId,rank:scoreSnapshots.overallRank,score:scoreSnapshots.overallScore,alias:participants.alias,hasPhoto:participants.photoStorageKey}).from(scoreSnapshots).innerJoin(participants,eq(participants.id,scoreSnapshots.participantId)).where(and(eq(scoreSnapshots.runId,published.runId),isNotNull(scoreSnapshots.overallRank),competesIn(published.seasonId,participants.id))).then(rows=>rows.sort((a,b)=>a.rank!-b.rank!)),
   ]);
-  if(!snapshot)return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/><section className="panel empty-state"><h1>You are not in the latest update</h1><p>You joined after it was published. Your score appears after the next update.</p><Link className="button outline" href="/leaderboard">See the standings</Link></section></main></>;
+  if(!snapshot)return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<section className="panel empty-state"><h1>You are not in the latest update</h1><p>You joined after it was published. Your score appears after the next update.</p><Link className="button outline" href="/leaderboard">See the standings</Link></section></main></>;
   const verified=verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified;
   const rules=record(published.rules);const healthShare=typeof rules.healthShare==="string"?rules.healthShare:"70";const improvementShare=typeof rules.improvementShare==="string"?rules.improvementShare:"30";
   const activeMarkers=markerOrder.filter(marker=>strings(rules.activeMarkers).includes(marker));
@@ -117,6 +118,7 @@ export default async function DashboardPage(){
       <div className="season-card-ends"><span>{shortDate(seasonStart)}</span><strong>{published.seasonName}</strong><span>{shortDate(seasonEnd)}</span></div>
       <div className="season-bar" aria-hidden="true"><div className="season-bar-fill" style={{width:`${(along*100).toFixed(1)}%`}}/>{!published.endedAt&&now.getTime()<=seasonEnd&&<span className="season-bar-now" style={{left:`${(along*100).toFixed(1)}%`}}/>}</div>
       {record(rules.badgePolicy).weeklyStreak!==false&&<p className="season-card-note"><Icon name="clock" size={18}/><span>{streakText(streak)}</span></p>}
+      <p className="season-card-note"><Link href={`/seasons/${published.seasonId}/participants`}>See everyone in this season</Link></p>
     </section>
     {expiring.length>0&&<div className="home-note expiring-soon" style={{marginTop:".75rem"}}><strong>Expiring soon</strong><ul>{expiring.map(item=><li key={item.marker}>{markerLabels[item.marker]} stops counting {item.expiresOn===today?"today":`on ${longDay(item.expiresOn)}`}. <Link href={logReadingHref(item.marker)}>Log a new reading</Link></li>)}</ul></div>}
     {!ranked&&<p className="home-note" style={{marginTop:".75rem"}}>You are not on the board yet: {unrankedReason(snapshot.trace).toLowerCase()}. <Link href="/measurements/new">Log a reading</Link></p>}

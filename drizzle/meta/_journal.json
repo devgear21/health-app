@@ -232,6 +232,13 @@
       "when": 1796707369936,
       "tag": "0032_season_rosters",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796708464863,
+      "tag": "0033_friends",
+      "breakpoints": true
     }
   ]
 }

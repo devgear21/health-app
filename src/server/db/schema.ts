@@ -116,6 +116,43 @@ export const rosterPlaces = pgTable("roster_places", {
   check("roster_place_state", sql`${t.state} in ('awaiting_reply','competing','declined','left')`),
 ]);
 
+/**
+ * A friendship: an unordered pair of participants, stored low id first so each pair has one row.
+ * Both participants must be in the friendship's competition (composite foreign keys on group and participant).
+ */
+export const friendships = pgTable("friendships", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  groupId: uuid("group_id").notNull().references(() => groups.id),
+  participantLowId: uuid("participant_low_id").notNull(),
+  participantHighId: uuid("participant_high_id").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  unique("friendship_pair").on(t.participantLowId, t.participantHighId),
+  index("friendship_high_idx").on(t.participantHighId),
+  check("friendship_pair_order", sql`${t.participantLowId} < ${t.participantHighId}`),
+  foreignKey({ name: "friendship_low_participant_fk", columns: [t.groupId, t.participantLowId], foreignColumns: [participants.groupId, participants.id] }),
+  foreignKey({ name: "friendship_high_participant_fk", columns: [t.groupId, t.participantHighId], foreignColumns: [participants.groupId, participants.id] }),
+]);
+
+/** A friend request from one participant to another in the same competition. A pair has at most one open request. */
+export const friendRequests = pgTable("friend_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  groupId: uuid("group_id").notNull().references(() => groups.id),
+  senderId: uuid("sender_id").notNull(),
+  recipientId: uuid("recipient_id").notNull(),
+  state: text("state").notNull().default("open"),
+  createdAt: createdAt(),
+  stateChangedAt: timestamp("state_changed_at", { withTimezone: true }).notNull(),
+}, (t) => [
+  uniqueIndex("friend_request_open_pair").on(sql`least(${t.senderId}, ${t.recipientId})`, sql`greatest(${t.senderId}, ${t.recipientId})`).where(sql`${t.state} = 'open'`),
+  index("friend_request_recipient_idx").on(t.recipientId, t.state),
+  index("friend_request_sender_idx").on(t.senderId, t.state),
+  check("friend_request_state", sql`${t.state} in ('open','accepted','declined','cancelled')`),
+  check("friend_request_not_self", sql`${t.senderId} <> ${t.recipientId}`),
+  foreignKey({ name: "friend_request_sender_fk", columns: [t.groupId, t.senderId], foreignColumns: [participants.groupId, participants.id] }),
+  foreignKey({ name: "friend_request_recipient_fk", columns: [t.groupId, t.recipientId], foreignColumns: [participants.groupId, participants.id] }),
+]);
+
 export const measurements = pgTable("measurements", {
   id: uuid("id").primaryKey().defaultRandom(), groupId: uuid("group_id").notNull().references(() => groups.id), participantId: uuid("participant_id").notNull().references(() => participants.id), marker: text("marker").notNull(), source: text("source").notNull(), sourceEventId: text("source_event_id").notNull(), payloadHash: text("payload_hash").notNull(), originalPayload: jsonb("original_payload").notNull(), originalUnit: text("original_unit").notNull(), normalizedPayload: jsonb("normalized_payload").notNull(), normalizationVersion: text("normalization_version").notNull(), intakeFlags: jsonb("intake_flags").notNull().default([]), capturedAt: timestamp("captured_at", { withTimezone: true }).notNull(), sourceTimeZone: text("source_time_zone"), method: text("method").notNull(), deviceModel: text("device_model"), provenance: provenance("provenance").notNull(), createdBy: uuid("created_by").references(() => user.id), createdByService: text("created_by_service"), idempotencyKey: text("idempotency_key").notNull(), supersedesId: uuid("supersedes_id"), createdAt: createdAt(),
 }, (t) => [

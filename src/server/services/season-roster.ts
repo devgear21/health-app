@@ -158,14 +158,14 @@ export async function replyToRoster(userId: string, rawInput: z.input<typeof rep
   });
 }
 
-export type RosterMember = { participantId: string; alias: string; state: RosterState; addedAt: Date; stateChangedAt: Date };
+export type RosterMember = { participantId: string; alias: string; hasPhoto: boolean; state: RosterState; addedAt: Date; stateChangedAt: Date };
 
 /** Everyone on a season's roster with their state, in alias order. Removed members keep their (anonymised) row. */
 export async function seasonRoster(seasonId: string): Promise<RosterMember[]> {
-  const rows = await db.select({ participantId: rosterPlaces.participantId, alias: participants.alias, state: rosterPlaces.state, addedAt: rosterPlaces.addedAt, stateChangedAt: rosterPlaces.stateChangedAt })
+  const rows = await db.select({ participantId: rosterPlaces.participantId, alias: participants.alias, photoStorageKey: participants.photoStorageKey, state: rosterPlaces.state, addedAt: rosterPlaces.addedAt, stateChangedAt: rosterPlaces.stateChangedAt })
     .from(rosterPlaces).innerJoin(participants, eq(participants.id, rosterPlaces.participantId))
     .where(eq(rosterPlaces.seasonId, seasonId)).orderBy(asc(participants.alias));
-  return rows.map((row) => ({ ...row, state: row.state as RosterState }));
+  return rows.map(({ photoStorageKey, ...row }) => ({ ...row, hasPhoto: Boolean(photoStorageKey), state: row.state as RosterState }));
 }
 
 /**

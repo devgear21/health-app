@@ -43,6 +43,8 @@ export async function resetSyntheticFixture(db: pg.PoolClient) {
   await db.query(`delete from outbox where recipient_email like 'synthetic-%@example.invalid' or recipient_email=(select email from "user" where id=$1)`, [fixture.tester]);
   await db.query(`delete from session where user_id=any($1::uuid[])`, [users]);
   await db.query(`delete from role_grants where group_id=$1`, [group]);
+  await db.query(`delete from friend_requests where group_id=$1`, [group]);
+  await db.query(`delete from friendships where group_id=$1`, [group]);
   await db.query(`delete from participants where group_id=$1`, [group]);
   await db.query(`delete from memberships where group_id=$1`, [group]);
   await db.query(`delete from scoring_configs where group_id=$1`, [group]);
