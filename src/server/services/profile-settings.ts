@@ -7,8 +7,7 @@ import { recordConsentInput, updateOwnProfileInput } from "@/contracts/profile";
 import { db } from "@/server/db";
 import { auditEvents, consentEvents, memberships, participants } from "@/server/db/schema";
 import { env } from "@/server/env";
-import { currentConsentDecisions } from "@/server/services/consent-state";
-import { requestResumePull } from "@/server/services/device-connections";
+import { resumeSyncIfConsentRegranted } from "@/server/services/device-connections";
 
 export class ProfileSettingsError extends Error {
   constructor(readonly code: "inactive_membership" | "profile_not_found") {
@@ -62,10 +61,7 @@ export async function recordOwnConsent(userId: string, rawInput: z.input<typeof 
     )).where(eq(participants.userId, userId)).for("update").limit(1);
     if (!profile) throw new ProfileSettingsError("profile_not_found");
     if (profile.membershipStatus !== "active") throw new ProfileSettingsError("inactive_membership");
-    // Granting health-data consent after a withdrawal resumes wearable sync, which re-reads what the pause missed.
-    if (input.purpose === "health_data_processing" && input.decision === "granted" && (await currentConsentDecisions(profile.id, tx)).health_data_processing !== "granted") {
-      await requestResumePull(tx, profile.id, now);
-    }
+    await resumeSyncIfConsentRegranted(tx, profile.id, input, now);
     const [event] = await tx.insert(consentEvents).values({
       participantId: profile.id,
       actorId: userId,

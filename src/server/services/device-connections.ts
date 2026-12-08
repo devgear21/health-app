@@ -2,18 +2,20 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { providerInput, setMarkerSourceInput } from "@/contracts/devices";
 import { manualPrefill, switchMarkerSource, syncedMarkers, type ManualPrefill, type Provider, type SyncedMarker } from "@/domain/integrations/marker-source";
+import type { ConsentDecision, ConsentPurpose } from "@/domain/profiles/consent";
 import { db, type Tx } from "@/server/db";
 import { activeMemberScope } from "@/server/db/active-member";
 import { recordAuditEvent } from "@/server/db/audit";
 import { superseded } from "@/server/db/measurement-status";
 import { deviceConnections, markerSources, measurements } from "@/server/db/schema";
 import { liveMarkerSourceState, lockParticipant } from "@/server/integrations/marker-source-state";
-import { releasedCredentialColumns, revokeAtProvider, revokeDepsFromEnv, type ProviderRevocation, type RevokeDeps } from "@/server/integrations/revoke";
+import { releasedCredentialColumns, revokeAtProvider, revokeDepsFromEnv, type ProviderRevocation, type ReleasedCredentials, type RevokeDeps } from "@/server/integrations/revoke";
+import { currentConsentDecisions } from "@/server/services/consent-state";
 
 export type DeviceConnectionErrorCode = "not_a_member" | "not_connected" | "cannot_supply";
 
@@ -81,39 +83,77 @@ export async function setOwnMarkerSource(userId: string, rawInput: z.input<typeo
 }
 
 /**
- * Sync resumes after health-data consent is granted again (spec "Consent"). Nothing was stored during the pause, so each
- * live WHOOP connection asks the worker for a 30-day pull; Apple's 30 days come when the participant re-exports.
- * Call inside the transaction that records the grant, with the participant locked.
+ * Sync resumes when health-data consent is granted after a withdrawal (spec "Consent"). Nothing was stored during the
+ * pause, so each live WHOOP connection asks the worker for a 30-day pull; Apple's 30 days come when the participant
+ * re-exports. Call inside the transaction that records the decision, before recording it, with the participant locked.
  */
-export async function requestResumePull(tx: Tx, participantId: string, now: Date): Promise<void> {
+export async function resumeSyncIfConsentRegranted(tx: Tx, participantId: string, change: { purpose: ConsentPurpose; decision: ConsentDecision }, now: Date): Promise<void> {
+  if (change.purpose !== "health_data_processing" || change.decision !== "granted") return;
+  if ((await currentConsentDecisions(participantId, tx)).health_data_processing === "granted") return;
   await tx.update(deviceConnections).set({ backfillRequestedAt: now })
     .where(and(eq(deviceConnections.participantId, participantId), eq(deviceConnections.provider, "whoop"), isNull(deviceConnections.revokedAt)));
 }
 
+/** A connection that was just closed, with the credentials it held, for revoking at the provider after commit. */
+export type ClosedConnection = { id: string; participantId: string } & ReleasedCredentials;
+
+/**
+ * Closes a participant's live connections, all of them or one provider's: `revokedAt` set, credentials cleared, Marker
+ * Sources removed. The rows and the measurements they brought stay. Call with the participant locked, then pass what
+ * it returns to revokeClosedConnections once the transaction has committed.
+ */
+export async function closeLiveConnections(tx: Tx, participantId: string, provider?: Provider, now = new Date()): Promise<ClosedConnection[]> {
+  const closing = await tx.select({ id: deviceConnections.id, participantId: deviceConnections.participantId, ...releasedCredentialColumns }).from(deviceConnections)
+    .where(and(eq(deviceConnections.participantId, participantId), isNull(deviceConnections.revokedAt), provider ? eq(deviceConnections.provider, provider) : undefined));
+  if (!closing.length) return [];
+  const ids = closing.map((connection) => connection.id);
+  await tx.update(deviceConnections).set({
+    revokedAt: now, accessTokenCiphertext: null, refreshTokenCiphertext: null, accessTokenExpiresAt: null, appleIngestTokenHash: null,
+  }).where(inArray(deviceConnections.id, ids));
+  await tx.delete(markerSources).where(inArray(markerSources.connectionId, ids));
+  return closing as ClosedConnection[];
+}
+
+/**
+ * Revokes closed connections' grants at their providers, best effort, and audits each outcome. Runs after the closing
+ * transaction commits, so a rollback never leaves a grant revoked behind a connection that stayed open.
+ */
+export async function revokeClosedConnections(
+  closed: readonly ClosedConnection[], deps: RevokeDeps, audit: { actorId: string; reason: string; correlationId: string; groupId?: string },
+): Promise<ProviderRevocation[]> {
+  const outcomes: ProviderRevocation[] = [];
+  for (const connection of closed) {
+    const revocation = await revokeAtProvider(connection, deps);
+    outcomes.push(revocation);
+    await db.transaction((tx) => recordAuditEvent(tx, {
+      actorId: audit.actorId, action: "device_connection.provider_revoked", entityType: "device_connection", entityId: connection.id, reason: audit.reason, correlationId: audit.correlationId,
+      metadata: { ...(audit.groupId ? { groupId: audit.groupId } : {}), participantId: connection.participantId, provider: connection.provider, revocation },
+    }));
+  }
+  return outcomes;
+}
+
 /**
  * Disconnects a provider: no new Synced Measurements arrive, its credentials are cleared and its markers lose it as
- * their Marker Source. Measurements already received are kept. Once that has committed, the WHOOP grant is revoked at
- * WHOOP, best effort; the answer says whether the provider confirmed.
+ * their Marker Source. Measurements already received are kept. Once that has committed, the grant is revoked at the
+ * provider, best effort; the answer says whether the provider confirmed.
  */
 export async function disconnectOwnDevice(userId: string, requestedProvider: string, deps: RevokeDeps = revokeDepsFromEnv()): Promise<{ revocation: ProviderRevocation }> {
   const provider = providerInput.parse(requestedProvider);
   const { participantId } = await scopeOf(userId);
-  const released = await db.transaction(async (tx) => {
+  const correlationId = randomUUID();
+  const closed = await db.transaction(async (tx) => {
     await lockParticipant(tx, participantId);
-    const live = and(eq(deviceConnections.participantId, participantId), eq(deviceConnections.provider, provider), isNull(deviceConnections.revokedAt));
-    const [connection] = await tx.select({ id: deviceConnections.id, ...releasedCredentialColumns }).from(deviceConnections).where(live).limit(1);
+    const [connection] = await closeLiveConnections(tx, participantId, provider);
     if (!connection) throw new DeviceConnectionError("not_connected");
-    await tx.update(deviceConnections).set({
-      revokedAt: new Date(), accessTokenCiphertext: null, refreshTokenCiphertext: null, accessTokenExpiresAt: null, appleIngestTokenHash: null,
-    }).where(eq(deviceConnections.id, connection.id));
-    await tx.delete(markerSources).where(eq(markerSources.connectionId, connection.id));
     await recordAuditEvent(tx, {
-      actorId: userId, action: "device_connection.disconnected", entityType: "device_connection", entityId: connection.id, reason: "participant_choice", correlationId: randomUUID(),
+      actorId: userId, action: "device_connection.disconnected", entityType: "device_connection", entityId: connection.id, reason: "participant_choice", correlationId,
       metadata: { participantId, provider },
     });
     return connection;
   });
-  return { revocation: await revokeAtProvider(released, deps) };
+  const [revocation] = await revokeClosedConnections([closed], deps, { actorId: userId, reason: "participant_choice", correlationId });
+  return { revocation: revocation! };
 }
 
 /**

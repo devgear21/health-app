@@ -18,6 +18,7 @@ run("membership removal", () => {
   const strangerId = randomUUID();
   const configId = randomUUID();
   const seasonId = randomUUID();
+  const [whoopConnectionId, appleConnectionId] = [randomUUID(), randomUUID()];
 
   beforeAll(async () => {
     await pool.query(
@@ -59,6 +60,12 @@ run("membership removal", () => {
       `insert into session (id, expires_at, token, updated_at, user_id) values ($1, now() + interval '1 day', $2, now(), $3)`,
       [sessionId, `synthetic-session-${randomUUID()}`, targetId],
     );
+    await pool.query(
+      `insert into device_connections (id, participant_id, provider, external_user_id, access_token_ciphertext, refresh_token_ciphertext, apple_ingest_token_hash, connected_at) values
+       ($1, $3, 'whoop', $4, 'v1:a:b:c', 'v1:d:e:f', null, now()), ($2, $3, 'apple_hae', null, null, null, $5, now())`,
+      [whoopConnectionId, appleConnectionId, participantId, `removal-whoop-${randomUUID()}`, `removal-hash-${randomUUID()}`],
+    );
+    await pool.query(`insert into marker_sources (participant_id, marker, connection_id) values ($1, 'sleep', $2)`, [participantId, whoopConnectionId]);
   });
 
   afterAll(async () => {
@@ -70,6 +77,9 @@ run("membership removal", () => {
     await pool.query(`delete from scoring_configs where id = $1`, [configId]);
     await pool.query(`delete from friend_requests where group_id = $1`, [groupId]);
     await pool.query(`delete from friendships where group_id = $1`, [groupId]);
+    await pool.query(`delete from audit_events where entity_type = 'device_connection' and metadata->>'groupId' = $1`, [groupId]);
+    await pool.query(`delete from marker_sources where participant_id = $1`, [participantId]);
+    await pool.query(`delete from device_connections where participant_id = $1`, [participantId]);
     await pool.query(`delete from participants where group_id = $1`, [groupId]);
     await pool.query(`delete from memberships where group_id = $1`, [groupId]);
     await pool.query(`delete from groups where id = $1`, [groupId]);
@@ -97,12 +107,24 @@ run("membership removal", () => {
 
   it("removes access, revokes roles and sessions, and preserves audited records", async () => {
     const { removeMember } = await import("@/server/services/remove-member");
-    await removeMember(adminId, {
+    const removal = await removeMember(adminId, {
       groupId,
       userId: targetId,
       reason: "synthetic removal test",
       correlationId: randomUUID(),
-    }, new Date("2026-10-23T12:00:00.000Z"));
+    }, new Date("2026-10-23T12:00:00.000Z"), { whoop: null });
+
+    // Wearable grants are closed with the membership: tokens and the Apple hash go, measurements would stay.
+    expect([...removal.providerRevocations].sort()).toEqual(["local_only", "not_revoked"]);
+    const wearables = await pool.query(
+      `select
+       (select count(*) from device_connections where participant_id = $1 and revoked_at is null) as live,
+       (select count(*) from device_connections where participant_id = $1 and (access_token_ciphertext is not null or refresh_token_ciphertext is not null or apple_ingest_token_hash is not null)) as with_credentials,
+       (select count(*) from marker_sources where participant_id = $1) as sources,
+       (select count(*) from audit_events where entity_type = 'device_connection' and action = 'device_connection.provider_revoked' and metadata->>'groupId' = $2) as revocation_audits`,
+      [participantId, groupId],
+    );
+    expect(wearables.rows[0]).toEqual({ live: "0", with_credentials: "0", sources: "0", revocation_audits: "2" });
 
     const result = await pool.query(
       `select

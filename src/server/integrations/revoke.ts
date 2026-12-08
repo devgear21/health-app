@@ -11,8 +11,8 @@ export function revokeDepsFromEnv(): RevokeDeps {
   return { whoop: whoopDepsFromEnv() };
 }
 
-/** A connection's credentials as read just before they were cleared. */
-export type ReleasedCredentials = { provider: Provider } & SealedWhoopTokens;
+/** A connection's credentials as read just before they were cleared. Apple holds none: only its ingest token hash. */
+export type ReleasedCredentials = { provider: Extract<Provider, "apple_hae"> } | ({ provider: Extract<Provider, "whoop"> } & SealedWhoopTokens);
 
 /** The columns to select for ReleasedCredentials. */
 export const releasedCredentialColumns = {

@@ -33,11 +33,16 @@ export function whoopApi(accessToken: string, options: WhoopClientOptions = {}) 
   const fetchImpl = options.fetch ?? fetch;
   const wait = options.wait ?? delay;
 
-  async function get<T>(path: string, query: Record<string, string> = {}): Promise<T> {
+  /** One authorised call to WHOOP's developer API. */
+  function request(path: string, init: { method?: string; query?: Record<string, string>; signal?: AbortSignal } = {}): Promise<Response> {
     const url = new URL(`${WHOOP_BASE_URL}/developer${path}`);
-    url.search = new URLSearchParams(query).toString();
+    if (init.query) url.search = new URLSearchParams(init.query).toString();
+    return fetchImpl(url, { method: init.method ?? "GET", headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" }, signal: init.signal });
+  }
+
+  async function get<T>(path: string, query: Record<string, string> = {}): Promise<T> {
     for (let attempt = 0; ; attempt += 1) {
-      const response = await fetchImpl(url, { headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" } });
+      const response = await request(path, { query });
       if (response.ok) return await response.json() as T;
       if (response.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) throw new WhoopApiError(response.status, path);
       await wait(backoffMs(response, attempt));
@@ -65,9 +70,7 @@ export function whoopApi(accessToken: string, options: WhoopClientOptions = {}) 
     /** Ends this app's access to the member's WHOOP data, so every token issued under the grant stops working. */
     revokeAccess: async () => {
       const path = "/v2/user/access";
-      const response = await fetchImpl(new URL(`${WHOOP_BASE_URL}/developer${path}`), {
-        method: "DELETE", headers: { authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
-      });
+      const response = await request(path, { method: "DELETE", signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS) });
       if (!response.ok) throw new WhoopApiError(response.status, path);
     },
   };

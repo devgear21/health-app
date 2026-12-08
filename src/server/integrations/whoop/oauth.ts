@@ -52,12 +52,16 @@ export function authorizeUrl(config: WhoopOAuthConfig, state: string): string {
   return url.toString();
 }
 
+/** A token call runs inside a disconnect, an erasure or a poll; a hung WHOOP must not hold any of them. */
+const TOKEN_TIMEOUT_MS = 15_000;
+
 async function tokenRequest(config: WhoopOAuthConfig, grant: Record<string, string>, http: WhoopHttp): Promise<WhoopTokens> {
   const now = http.now ?? Date.now();
   const response = await (http.fetch ?? fetch)(TOKEN_URL, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
     body: new URLSearchParams({ ...grant, client_id: config.clientId, client_secret: config.clientSecret }).toString(),
+    signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
   });
   const body = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok) throw new WhoopAuthError(body.error === "invalid_grant" ? "revoked" : "failed", response.status);

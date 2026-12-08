@@ -10,8 +10,8 @@ import { db } from "@/server/db";
 import { account, session, user } from "@/server/db/auth-schema";
 import { auditEvents, badgeAwards, consentEvents, deletionRequests, deviceConnections, disputeEvents, disputes, evidenceFiles, evidenceReviews, importRows, invitations, markerSources, measurements, memberships, outbox, participantNotices, participants, publications, roleGrants, scoreSnapshots, scoringProfiles, wearableDailyValues } from "@/server/db/schema";
 import { env } from "@/server/env";
-import { recordAuditEvent } from "@/server/db/audit";
-import { releasedCredentialColumns, revokeAtProvider, revokeDepsFromEnv, type ProviderRevocation, type ReleasedCredentials, type RevokeDeps } from "@/server/integrations/revoke";
+import { revokeDepsFromEnv, type RevokeDeps } from "@/server/integrations/revoke";
+import { closeLiveConnections, revokeClosedConnections, type ClosedConnection } from "@/server/services/device-connections";
 import { deleteFriendshipsAndRequestsOf } from "@/server/services/friends";
 import { finalizePrivateDeletionOperation, rollbackStagedPrivateDeletion, stagePrivateFilesForDeletion, type StagedPrivateDeletion } from "@/server/storage/private-files";
 
@@ -108,7 +108,7 @@ export async function executeDeletionRequest(actorId: string, rawInput: z.input<
       if (!request) throw new DataRightsError("not_found");
       if (request.executionCorrelationId) {
         cleanupOperationId = request.executionCorrelationId;
-        return { id: request.id, executedAt: request.executedAt!, summary: request.executionSummary as ErasureSummary, replayed: true as const, participantId: request.participantId, released: [] as Array<ReleasedCredentials & { id: string }> };
+        return { id: request.id, executedAt: request.executedAt!, summary: request.executionSummary as ErasureSummary, replayed: true as const, released: [] as ClosedConnection[] };
       }
       if (request.outcome !== "approved_for_execution") throw new DataRightsError("execution_not_approved");
       const [published] = await tx.select({ id: scoreSnapshots.id }).from(scoreSnapshots).innerJoin(publications, eq(publications.runId, scoreSnapshots.runId)).where(eq(scoreSnapshots.participantId, request.participantId)).limit(1);
@@ -124,12 +124,11 @@ export async function executeDeletionRequest(actorId: string, rawInput: z.input<
       const badgeRows = await tx.select({ id: badgeAwards.id }).from(badgeAwards).where(eq(badgeAwards.participantId, request.participantId));
       const disputeRows = await tx.select({ id: disputes.id }).from(disputes).where(eq(disputes.participantId, request.participantId));
       const consentRows = await tx.select({ id: consentEvents.id }).from(consentEvents).where(eq(consentEvents.participantId, request.participantId));
-      const connectionRows = await tx.select({ id: deviceConnections.id, revokedAt: deviceConnections.revokedAt, ...releasedCredentialColumns })
-        .from(deviceConnections).where(eq(deviceConnections.participantId, request.participantId));
+      const connectionRows = await tx.select({ id: deviceConnections.id }).from(deviceConnections).where(eq(deviceConnections.participantId, request.participantId));
       const dailyValueRows = await tx.select({ id: wearableDailyValues.id }).from(wearableDailyValues).where(eq(wearableDailyValues.participantId, request.participantId));
       // Provider credentials go before any other data (retention runbook). The grants are revoked at the provider once
       // this commits, so a rollback never leaves a revoked grant behind rows that were kept.
-      const released = connectionRows.filter((connection) => !connection.revokedAt);
+      const released = await closeLiveConnections(tx, request.participantId, undefined, now);
       await tx.delete(wearableDailyValues).where(eq(wearableDailyValues.participantId, request.participantId));
       await tx.delete(markerSources).where(eq(markerSources.participantId, request.participantId));
       await tx.delete(deviceConnections).where(eq(deviceConnections.participantId, request.participantId));
@@ -162,20 +161,12 @@ export async function executeDeletionRequest(actorId: string, rawInput: z.input<
       await tx.update(deletionRequests).set({ reason: "erasure_request_executed", executionPolicyVersion: input.policyVersion, executionCorrelationId: input.correlationId, executionSummary: summary, executedBy: actorId, executedAt: now }).where(eq(deletionRequests.id, request.id));
       const [revision] = await tx.select({ value: max(auditEvents.revision) }).from(auditEvents).where(and(eq(auditEvents.entityType, "deletion_request"), eq(auditEvents.entityId, request.id)));
       await tx.insert(auditEvents).values({ actorId, action: "data_deletion.executed", entityType: "deletion_request", entityId: request.id, revision: Number(revision?.value ?? 0) + 1, reason: "approved_policy_execution", correlationId: input.correlationId, metadata: { groupId: input.groupId, participantId: request.participantId, policyVersion: input.policyVersion, summary } });
-      return { id: request.id, executedAt: now, summary, replayed: false as const, participantId: request.participantId, released };
+      return { id: request.id, executedAt: now, summary, replayed: false as const, released };
     });
     committed = true;
     await finalizePrivateDeletionOperation(cleanupOperationId);
-    const { released, participantId, ...outcome } = result;
-    const providerRevocations: ProviderRevocation[] = [];
-    for (const connection of released) {
-      const revocation = await revokeAtProvider(connection, revokeDeps);
-      providerRevocations.push(revocation);
-      await db.transaction((tx) => recordAuditEvent(tx, {
-        actorId, action: "device_connection.erasure_revoked", entityType: "device_connection", entityId: connection.id, reason: "approved_policy_execution",
-        correlationId: input.correlationId, metadata: { groupId: input.groupId, participantId, provider: connection.provider, revocation },
-      }));
-    }
+    const { released, ...outcome } = result;
+    const providerRevocations = await revokeClosedConnections(released, revokeDeps, { actorId, reason: "approved_policy_execution", correlationId: input.correlationId, groupId: input.groupId });
     return { ...outcome, providerRevocations };
   } catch (error) {
     if (stagedDeletion && !committed) await rollbackStagedPrivateDeletion(stagedDeletion);

@@ -30,13 +30,13 @@ Open disputes, published snapshots, active legal holds, or an unapproved retenti
 
 - Recheck the request under a database lock and require `approved_for_execution`.
 - Require the exact approved retention-policy version and a one-time execution correlation ID.
-- Revoke sessions and provider credentials before removing other eligible data. The erasure deletes wearable tokens with the other rows; once it has committed, each live WHOOP grant is revoked at WHOOP, best effort, and a `device_connection.erasure_revoked` audit event records `revoked` or `not_revoked` per connection (`local_only` for Apple, where deleting the token hash is the revocation). A `not_revoked` grant can no longer be used by this service because its tokens are deleted; the participant can also remove the app from their WHOOP account.
+- Revoke sessions and provider credentials before removing other eligible data. The erasure deletes wearable tokens with the other rows; once it has committed, each live WHOOP grant is revoked at WHOOP, best effort, and a `device_connection.provider_revoked` audit event records `revoked` or `not_revoked` per connection (`local_only` for Apple, where deleting the token hash is the revocation). A `not_revoked` grant can no longer be used by this service because its tokens are deleted; the participant can also remove the app from their WHOOP account.
 - Remove private objects with path-safe storage operations and verify absence.
 - Delete or irreversibly pseudonymize eligible database fields in dependency order.
 - Preserve only records covered by the approved exception; minimize retained content and record the basis without copying health values into audit metadata.
 - Record counts, category outcomes, policy version and verification result in the deletion-request audit history.
 - Make retries safe; a repeated correlation ID must return the original outcome rather than perform a second mutation.
-- Account for backup expiry separately. Backups hold Device Connection rows with tokens sealed by `WEARABLE_TOKEN_KEY`, which is not in the backup; a restore after an erasure must not resume polling an erased participant's connections. Do not rewrite immutable encrypted backups; record the maximum residual lifetime and prevent ordinary restoration from reactivating erased identities.
+- Account for backup expiry separately. Backups hold Device Connection rows with tokens sealed by `WEARABLE_TOKEN_KEY`, which is not in the backup. Nothing in `backup:restore` re-applies erasures executed after the backup was taken, for wearables or any other data. For WHOOP the exposure is small: the erasure revoked the grant at WHOOP, and WHOOP rotates the refresh token on every 6-hourly poll, so a restored token is usually already spent. After a restore, re-run each erasure executed since the backup before starting the worker. Do not rewrite immutable encrypted backups; record the maximum residual lifetime and prevent ordinary restoration from reactivating erased identities.
 
 ## Verification and closeout
 
