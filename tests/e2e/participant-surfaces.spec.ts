@@ -118,6 +118,12 @@ test.beforeAll(async ({ browser, baseURL }) => {
        '2026-01-14', 'ended', $3, now(), now())`,
     [fixture.seasonId, fixture.groupId, fixture.configId],
   );
+  // Only competing roster members are scored and shown, so both participants accept the season.
+  await pool.query(
+    `insert into roster_places (season_id, participant_id, state, added_by, added_at, state_changed_at)
+     values ($1, $2, 'competing', $4, now(), now()), ($1, $3, 'competing', $4, now(), now())`,
+    [fixture.seasonId, fixture.participantId, fixture.peerParticipantId, fixture.userId],
+  );
   await pool.query(
     `insert into calculation_runs
       (id, season_id, input_manifest, input_hash, config_version, reference_version, engine_version,
@@ -168,6 +174,7 @@ test.afterAll(async () => {
   await pool.query(`delete from publications where season_id = $1`, [fixture.seasonId]);
   await pool.query(`delete from score_snapshots where run_id = $1`, [fixture.runId]);
   await pool.query(`delete from calculation_runs where season_id = $1`, [fixture.seasonId]);
+  await pool.query(`delete from roster_places where season_id = $1`, [fixture.seasonId]);
   await pool.query(`delete from seasons where id = $1`, [fixture.seasonId]);
   await pool.query(`delete from scoring_configs where id = $1`, [fixture.configId]);
   await pool.query(`delete from role_grants where group_id = $1`, [fixture.groupId]);
