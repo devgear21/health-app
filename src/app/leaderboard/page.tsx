@@ -80,7 +80,7 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
   // Your awards first; the rest keep their policy order.
   const awards=[...categoryAwards].sort((a,b)=>Number(b.winners.some(w=>w.participantId===viewer))-Number(a.winners.some(w=>w.participantId===viewer)));
   return <><AppBar active="board" title="Standings"/><main className="settings-shell leaderboard-shell">
-    <header className="page-header"><p className="lead">{published.seasonName} ends {new Date(`${published.endsOn}T00:00:00Z`).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})}</p><h1>{scope.groupName}</h1><p className="meta">{lastUpdated(published.publishedAt,new Date(),scope.viewerTimeZone??undefined)}</p></header>
+    <header className="page-header"><p className="lead">{published.seasonName} ends {new Date(`${published.endsOn}T00:00:00Z`).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})}</p><h1>{scope.groupName}</h1><p className="meta">{lastUpdated(published.publishedAt,new Date(),scope.viewerTimeZone??undefined)}</p><p className="meta"><Link href={`/seasons/${published.seasonId}/participants`}>See everyone in this season</Link></p></header>
     <nav className="segmented board-sort" aria-label="Order the standings by">{sortOrder.map(board=><Link key={board} href={boardHref(board)} aria-current={board===orderBy?"true":undefined} scroll={false}>{boardNames[board]}</Link>)}</nav>
     <h2 className="sr-only">Season standings, ordered by {boardNames[orderBy]}</h2>
     {podium.length>0&&<div className="podium-zone"><span className="glow" aria-hidden="true"/><ol className="podium" aria-label="Top three">

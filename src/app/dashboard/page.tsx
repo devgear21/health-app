@@ -110,6 +110,7 @@ export default async function DashboardPage(){
       <div className="season-card-ends"><span>{shortDate(seasonStart)}</span><strong>{published.seasonName}</strong><span>{shortDate(seasonEnd)}</span></div>
       <div className="season-bar" aria-hidden="true"><div className="season-bar-fill" style={{width:`${(along*100).toFixed(1)}%`}}/>{!published.endedAt&&now.getTime()<=seasonEnd&&<span className="season-bar-now" style={{left:`${(along*100).toFixed(1)}%`}}/>}</div>
       {record(rules.badgePolicy).weeklyStreak!==false&&<p className="season-card-note"><Icon name="clock" size={18}/><span>{streakText(streak)}</span></p>}
+      <p className="season-card-note"><Link href={`/seasons/${published.seasonId}/participants`}>See everyone in this season</Link></p>
     </section>
     {expiring.length>0&&<div className="home-note expiring-soon" style={{marginTop:".75rem"}}><strong>Expiring soon</strong><ul>{expiring.map(item=><li key={item.marker}>{markerLabels[item.marker]} stops counting {item.expiresOn===today?"today":`on ${longDay(item.expiresOn)}`}. <Link href={logReadingHref(item.marker)}>Log a new reading</Link></li>)}</ul></div>}
     {!ranked&&<p className="home-note" style={{marginTop:".75rem"}}>You are not on the board yet: {unrankedReason(snapshot.trace).toLowerCase()}. <Link href="/measurements/new">Log a reading</Link></p>}
