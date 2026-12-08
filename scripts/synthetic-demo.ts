@@ -17,6 +17,21 @@ export function demoSeason(today: string): DemoSeason {
   };
 }
 
+/** The next season, a draft that starts the day after the demo season ends; the tester's place on it awaits their reply. */
+export function demoNextSeason(today: string): DemoSeason {
+  const startsOn = addDays(demoSeason(today).endsOn, 1);
+  return { startsOn, endsOn: addDays(startsOn, 99), baseline: { startsOn, endsOn: addDays(startsOn, 13) } };
+}
+
+/**
+ * Friends in the demo, by participant number (1 is the tester): a few accepted friendships, including some the tester
+ * is not part of, plus one open request to the tester and one from them, so the Friends page shows every state.
+ */
+export const demoFriends: { friendships: ReadonlyArray<readonly [number, number]>; openRequests: ReadonlyArray<{ from: number; to: number }> } = {
+  friendships: [[1, 2], [1, 3], [1, 4], [2, 3], [6, 7]],
+  openRequests: [{ from: 8, to: 1 }, { from: 1, to: 10 }],
+};
+
 /**
  * When the seed fires the daily update: once on each of the past `PUBLISHED_DAYS` days, after the 02:00 UK cutoff
  * (03:00 UTC is after it in summer and winter), and finally at `now`, which adds today's run once its cutoff has passed.

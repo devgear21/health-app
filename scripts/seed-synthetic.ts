@@ -14,13 +14,13 @@ import type { scoringRulesInput } from "@/contracts/seasons";
 import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 
 import { fixture, participantId, peerEmail, peerUserId, resetSyntheticFixture } from "./synthetic-fixture";
-import { dailyUpdateTimes, demoReadings, demoSeason, demoTester } from "./synthetic-demo";
+import { dailyUpdateTimes, demoFriends, demoNextSeason, demoReadings, demoSeason, demoTester } from "./synthetic-demo";
 import { randomPersona, rng, type MarkerValues, type Persona } from "./synthetic-population";
 
 if (process.env.APP_DATA_MODE !== "synthetic") throw new Error("Synthetic seeding requires APP_DATA_MODE=synthetic");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
 
-const SEED_VERSION = "synthetic-seed-v3";
+const SEED_VERSION = "synthetic-seed-v4";
 const PARTICIPANTS = 30;
 const email = process.env.SYNTHETIC_TEST_EMAIL ?? "tester@example.invalid";
 const password = process.env.SYNTHETIC_TEST_PASSWORD ?? "SyntheticTest123!";
@@ -30,6 +30,7 @@ const startedAt = new Date();
 const today = startedAt.toISOString().slice(0, 10);
 const day = (offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
 const at = (offset: number) => new Date(`${day(offset)}T00:00:00Z`);
+const userOf = (n: number) => (n === 1 ? fixture.tester : peerUserId(n));
 // Live, with its baseline window closed; everyone has logged daily for the last few weeks (see synthetic-demo.ts).
 const season = demoSeason(today);
 
@@ -70,7 +71,7 @@ async function createIdentities(pool: pg.Pool, people: Persona[]) {
     await db.query(`insert into account (id,account_id,provider_id,user_id,password,updated_at) values ($1,$2::text,'credential',$2::uuid,$3,now())`, [fixture.testerAccount, fixture.tester, await hashPassword(password)]);
     for (const [index] of people.entries()) {
       const n = index + 1;
-      const userId = n === 1 ? fixture.tester : peerUserId(n);
+      const userId = userOf(n);
       if (n > 1) await db.query(`insert into "user" (id,name,email,email_verified) values ($1,$2,$3,true)`, [userId, `Synthetic ${String(n).padStart(2, "0")}`, peerEmail(n)]);
       await db.query(`insert into memberships (group_id,user_id) values ($1,$2)`, [fixture.group, userId]);
       await db.query(`insert into role_grants (group_id,user_id,role,granted_by) values ($1,$2,'participant',$3)`, [fixture.group, userId, fixture.tester]);
@@ -94,7 +95,7 @@ async function enterReadings(pool: pg.Pool, people: Persona[]) {
   const testerHba1c: string[] = [];
   for (const [index, persona] of people.entries()) {
     const n = index + 1;
-    const userId = n === 1 ? fixture.tester : peerUserId(n);
+    const userId = userOf(n);
     await recordOwnConsent(userId, { purpose: "participation", decision: "acknowledged" }, at(-90));
     await recordOwnConsent(userId, { purpose: "health_data_processing", decision: "granted" }, at(-90));
     if (n === 1) await recordOwnConsent(userId, { purpose: "evidence_files", decision: "granted" }, at(-90));
@@ -134,14 +135,38 @@ async function fillRoster(seasonId: string) {
   for (let n = 1; n <= PARTICIPANTS; n += 1) {
     const state = notCompeting[n] ?? "competing";
     const replies = state === "competing" ? ["accept"] as const : state === "declined" ? ["decline"] as const : state === "left" ? ["accept", "leave"] as const : [];
-    for (const action of replies) await replyToRoster(n === 1 ? fixture.tester : peerUserId(n), { seasonId, action, correlationId: randomUUID() }, at(-89));
+    for (const action of replies) await replyToRoster(userOf(n), { seasonId, action, correlationId: randomUUID() }, at(-89));
   }
+}
+
+/** A few friendships, plus one open request to the tester and one from them (see demoFriends). */
+async function makeFriends() {
+  const { friendAction } = await import("@/server/services/friends");
+  const send = (from: number, to: number) => friendAction(userOf(from), { participantId: participantId(to), action: "send", correlationId: randomUUID() }, at(-30));
+  for (const [from, to] of demoFriends.friendships) {
+    await send(from, to);
+    await friendAction(userOf(to), { participantId: participantId(from), action: "accept", correlationId: randomUUID() }, at(-29));
+  }
+  for (const { from, to } of demoFriends.openRequests) await send(from, to);
+  return demoFriends.friendships.length;
+}
+
+/** The next season, still a draft: the admin has added everyone, and no one has answered yet, so the tester sees its roster notice. */
+async function draftNextSeason(configId: string) {
+  const { createSeason } = await import("@/server/services/season-lifecycle");
+  const { addToRoster } = await import("@/server/services/season-roster");
+  const next = demoNextSeason(today);
+  const created = await createSeason(fixture.tester, {
+    groupId: fixture.group, configId, name: "Synthetic Season 2", startsOn: next.startsOn, endsOn: next.endsOn,
+    baselineStartsOn: next.baseline.startsOn, baselineEndsOn: next.baseline.endsOn, correlationId: randomUUID(),
+  });
+  await addToRoster(fixture.tester, { groupId: fixture.group, seasonId: created.id, participantIds: "everyone", correlationId: randomUUID() }, startedAt);
 }
 
 /**
  * Replays the daily update over the past days through the real trigger and worker: each day "what's due" queues that
  * day's run, the worker scores it and publishes it as the daily-update service, and expiry notices are stored. This
- * gives a week and more of publications, so movement arrows and graphs have history. Returns how many were published.
+ * gives a week and more of publications, so movement arrows and graphs have history. Returns how many were published, and the config the next season reuses.
  */
 async function replayDailyUpdates(pool: pg.Pool) {
   const { activateSeason, createScoringConfig, createSeason, freezeScoringConfig } = await import("@/server/services/season-lifecycle");
@@ -169,7 +194,7 @@ async function replayDailyUpdates(pool: pg.Pool) {
     if (outcome !== "completed") throw new Error(`synthetic daily calculation at ${time.toISOString()} did not complete: ${outcome}`);
   }
   const published = await pool.query(`select count(*)::int as count from publications where season_id=$1`, [created.id]);
-  return published.rows[0].count as number;
+  return { published: published.rows[0].count as number, configId: config.id };
 }
 
 async function main() {
@@ -183,8 +208,10 @@ async function main() {
     const people = personas();
     await createIdentities(pool, people);
     const reviewed = await enterReadings(pool, people);
-    const published = await replayDailyUpdates(pool);
-    console.log(`Synthetic fixture ready: ${people.length} participants scored by the engine (${reviewed} flagged readings reviewed), ${published} daily publications. Sign in as ${email}; use SYNTHETIC_TEST_PASSWORD or the documented local default.`);
+    const { published, configId } = await replayDailyUpdates(pool);
+    const friendships = await makeFriends();
+    await draftNextSeason(configId);
+    console.log(`Synthetic fixture ready: ${people.length} participants scored by the engine (${reviewed} flagged readings reviewed), ${published} daily publications, ${friendships} friendships and a draft next season awaiting replies. Sign in as ${email}; use SYNTHETIC_TEST_PASSWORD or the documented local default.`);
   } finally { await pool.end(); }
   // The services keep their own database pool open.
   process.exit(process.exitCode ?? 0);

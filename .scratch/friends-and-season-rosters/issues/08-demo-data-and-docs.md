@@ -11,3 +11,6 @@ Do:
 - Run the full local check suite (lint, typecheck, unit tests) and record the result here.
 
 ## Comments
+
+- 2026-12-08 (fr-08-demo-docs): demo data and docs done. `scripts/synthetic-demo.ts` gains `demoNextSeason` and `demoFriends` (unit tested in `tests/unit/synthetic/demo-data.test.ts`); `scripts/seed-synthetic.ts` now makes five friendships (tester with 02, 03, 04; 02-03; 06-07), an open request from 08 to the tester and one from the tester to 10, and a draft "Synthetic Season 2" with everyone Awaiting Reply, so the tester sees its roster notice. Seed version bumped to v4 so an existing fixture rebuilds. Seed run against a temporary migrated database (created, seeded, checked and dropped): roster states 27 competing / 1 awaiting / 1 declined / 1 left in the live season, 30 awaiting in the draft one, 5 friendships, 2 open requests, no snapshots for 28-30. Docs: go-live admin guide (roster step before Activate, what to tell friends), implementation summary (admin and friend capabilities, Q&A), README seed description.
+- Checks: `pnpm typecheck` pass, `pnpm lint` pass, `pnpm test` pass (75 files, 617 passed, 112 skipped DB/simulation).

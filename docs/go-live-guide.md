@@ -329,8 +329,9 @@ Do this from a phone on mobile data, not your Wi-Fi.
 
 **Starting a season**
 1. **Admin → Seasons → Configurations**: the form is pre-filled with the agreed defaults (six markers, 70/30 Health/Improvement split, evidence rules, scoring windows). Use **Save as draft**, then **Approve & freeze**. A frozen configuration can't be edited, so check it first.
-2. **New season**: pick the frozen configuration and the dates (90 days by default, with a 14-day baseline window at the start), then **Create season** and **Activate**.
-3. Friends enter their baseline measurements in the first 14 days. Anyone without a scoring profile when the baseline window closes stays **Unranked** for that season.
+2. **New season**: pick the frozen configuration and the dates (90 days by default, with a 14-day baseline window at the start), then **Create season**.
+3. **Build the roster.** Nobody competes automatically (ADR 0005). In the season's **Roster** section, use **Add everyone** or add members one by one. Each friend gets a notice on their home screen and answers **Accept** or **Decline**. Only those who accept are scored and shown on the boards. Wait for the acceptances before you **Activate**; anyone still awaiting a reply, or who declined, can accept any time until the season ends (late acceptances follow the late-joiner rule). People who join mid-season are never added for you: add them to the roster yourself. A friend who leaves a season can only be put back by you.
+4. Friends enter their baseline measurements in the first 14 days. Anyone without a scoring profile when the baseline window closes stays **Unranked** for that season.
 
 **During the season.** The live standings are recalculated and published **automatically every day** by the worker (ADR 0004). Each marker is scored from a rolling window (14 days, or 90 days for HbA1c and lab or treadmill VO₂). Old readings expire, and participants are warned before that happens. The admin can also **Queue calculation → Publish** to update the standings on demand, and **Unpublish** a bad publication. The final standings are simply the live standings on the season's last day. Use **End season** to close it.
 
@@ -340,7 +341,7 @@ Do this from a phone on mobile data, not your Wi-Fi.
 
 ## 9. Handover: what to tell friends
 
-> You'll get an invite email from Health Leaderboard. Open it, set a password and confirm your email. Then fill in the welcome steps (privacy note, date of birth, sex, height). In the first two weeks, enter your baseline readings: HbA1c, body fat, waist, resting heart rate, sleep and VO₂ max (a lab or treadmill test counts on its own; a wearable estimate needs 3 readings). Attach a photo of the report or screen where you can. Keep logging through the season; the board updates every day. On a phone, use "Add to home screen" to install it.
+> You'll get an invite email from Health Leaderboard. Open it, set a password and confirm your email. Then fill in the welcome steps (privacy note, date of birth, sex, height). When I add you to a season, your home screen asks whether you want to compete: tap **Accept** to be on the board. You can add the others as friends from their pages and see your friends under the people icon at the top. In the first two weeks, enter your baseline readings: HbA1c, body fat, waist, resting heart rate, sleep and VO₂ max (a lab or treadmill test counts on its own; a wearable estimate needs 3 readings). Attach a photo of the report or screen where you can. Keep logging through the season; the board updates every day. On a phone, use "Add to home screen" to install it.
 
 ---
 

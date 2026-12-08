@@ -1,6 +1,6 @@
 # Health Leaderboard: the simple version
 
-*Last updated: 3 December 2026.*
+*Last updated: 8 December 2026.*
 
 ## The app in one breath
 
@@ -20,6 +20,8 @@ It's a friendly health competition for a small group of invited friends. Everyon
 - See a graph for each check and for their overall score, over 30 days, 90 days, 6 months, 12 months or all time.
 - Keep a weekly streak going by logging at least one reading every week.
 - Get one warning, in the app and by one email, before a reading stops counting: a week ahead for slow tests like HbA1c, three days ahead for checks logged every couple of weeks. The warning stays put until the check is safe again or expires, so someone who keeps logging isn't warned again and again.
+- Accept or decline a place in each season when the admin adds them, from a notice on the home screen. Declining can be changed until the season ends; leaving a season can't be undone by themselves. They see everyone in a season, and who is competing, on one page.
+- Add other people as friends. Friend requests show on the home screen and as a badge on the people icon at the top; the Friends page lists friends and open requests. Being friends changes nothing about what anyone can see or how anyone is scored.
 - Look at friends' pages, but only what each friend agreed to share. A friend's reading graphs show only readings that count, from this season, and nothing at all if they've withdrawn consent.
 - Attach a lab report to a number, which gives it a "verified" tick.
 - Choose how much of their own information others can see.
@@ -31,6 +33,7 @@ It's a friendly health competition for a small group of invited friends. Everyon
 - Invite people and remove people (but not themselves, so they can't lock themselves out by mistake).
 - Change how points are shared out, and how many readings each check needs and for how long they count, using a form.
 - Create a season: its first and last day and its start (baseline) window.
+- Build each season's roster. Nobody competes automatically: the admin adds people (or everyone at once), each person accepts or declines, and only those who accept are scored and shown on the boards. So the admin waits for the acceptances before starting the season. Someone who joins mid-season, or who left a season, is only added back by the admin.
 - Nothing else is needed during a season: the scores are worked out and shown to everyone automatically every day. The admin can still work them out by hand and withdraw a bad update. After a withdrawal the automatic updates pause until the admin publishes again by hand, so a bad update can't quietly come back the next morning.
 - Look at any numbers that seem strange.
 - Load in numbers from a file.
@@ -435,7 +438,10 @@ The app reproduces the document's "Tom" example exactly (Current Health Score **
 > Then that check has no starting point, so it counts as missing. If it's only one check and not VO₂ max, they're still ranked on 5 of 6. If it's VO₂ max, or two or more checks, they're not ranked this season. They're never given a zero.
 
 **Q: What if someone joins halfway through?**
-> They can't be ranked this season because they have no starting point. They take part properly from the next season.
+> They're only in the season if the admin adds them to its roster and they accept. Even then they can't be ranked this season because they have no starting point. They take part properly from the next season.
+
+**Q: Is everyone in every season automatically?**
+> No. For each season the admin adds people to its roster and each person accepts or declines. Only people who accepted are scored and shown on the table. Anyone who'd rather sit a season out can decline and still log readings, which count in later seasons.
 
 **Q: What do people see before the first update?**
 > During the baseline window there's no table yet. Everyone sees a "Season starting" checklist of the readings they still need. The live table appears the morning after the baseline window closes.

@@ -8,7 +8,7 @@ import type { MarkerKey, ScoringConfig } from "@/domain/policies/config";
 import { defaultEvidenceRules } from "@/domain/policies/evidence-rules";
 import { whatsDue, type DueRun } from "@/domain/scheduling/whats-due";
 
-import { dailyUpdateTimes, demoReadings, demoSeason, demoTester, type DemoReading } from "../../../scripts/synthetic-demo";
+import { dailyUpdateTimes, demoFriends, demoNextSeason, demoReadings, demoSeason, demoTester, type DemoReading } from "../../../scripts/synthetic-demo";
 
 const today = "2026-11-21";
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -95,5 +95,25 @@ describe("synthetic demo readings", () => {
     const trace = storedTrace(calculate(demoReadings(demoTester, demoSeason(today), today), now, today));
     expect(trace.status).toBe("eligible");
     expect(expiringSoon({ trace, today, activeMarkers: markers }).map((entry) => entry.marker)).not.toContain("hba1c");
+  });
+});
+
+describe("synthetic demo friends and next season", () => {
+  it("has a next season with valid windows that starts after the live one ends", () => {
+    const next = demoNextSeason(today);
+    expect(seasonWindowsValid({ startsOn: next.startsOn, endsOn: next.endsOn, baselineStartsOn: next.baseline.startsOn, baselineEndsOn: next.baseline.endsOn })).toBe(true);
+    expect(next.startsOn > demoSeason(today).endsOn).toBe(true);
+  });
+
+  it("gives the demo sign-in (participant 1) friends, one incoming and one sent open request, each pair used once", () => {
+    const { friendships, openRequests } = demoFriends;
+    expect(friendships.filter((pair) => pair.includes(1)).length).toBeGreaterThanOrEqual(2);
+    expect(friendships.some((pair) => !pair.includes(1))).toBe(true);
+    expect(openRequests.filter((request) => request.to === 1)).toHaveLength(1);
+    expect(openRequests.filter((request) => request.from === 1)).toHaveLength(1);
+    const pairs = [...friendships, ...openRequests.map((request) => [request.from, request.to] as const)];
+    expect(pairs.every(([a, b]) => a !== b && a >= 1 && b >= 1 && a <= 30 && b <= 30)).toBe(true);
+    const keys = pairs.map(([a, b]) => `${Math.min(a, b)}-${Math.max(a, b)}`);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
