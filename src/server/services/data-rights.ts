@@ -9,6 +9,7 @@ import { db } from "@/server/db";
 import { account, session, user } from "@/server/db/auth-schema";
 import { auditEvents, badgeAwards, consentEvents, deletionRequests, disputeEvents, disputes, evidenceFiles, evidenceReviews, importRows, invitations, measurements, memberships, outbox, participantNotices, participants, publications, roleGrants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
 import { env } from "@/server/env";
+import { deleteFriendshipsAndRequestsOf } from "@/server/services/friends";
 import { finalizePrivateDeletionOperation, rollbackStagedPrivateDeletion, stagePrivateFilesForDeletion, type StagedPrivateDeletion } from "@/server/storage/private-files";
 
 export class DataRightsError extends Error {
@@ -18,7 +19,7 @@ export class DataRightsError extends Error {
   }
 }
 
-type ErasureSummary = { measurements: number; scoringProfiles: number; snapshots: number; badges: number; disputes: number; evidenceFiles: number; privateObjectsStaged: number; privateObjectsMissing: number; consentsRetained: number; auditHistoryRetained: true };
+type ErasureSummary = { measurements: number; scoringProfiles: number; snapshots: number; badges: number; disputes: number; evidenceFiles: number; friendships?: number; friendRequests?: number; privateObjectsStaged: number; privateObjectsMissing: number; consentsRetained: number; auditHistoryRetained: true };
 
 export async function createOwnDeletionRequest(userId: string, rawInput: z.input<typeof createDeletionRequestInput>) {
   const input = createDeletionRequestInput.parse(rawInput);
@@ -131,6 +132,8 @@ export async function executeDeletionRequest(actorId: string, rawInput: z.input<
       if (measurementIds.length) await tx.delete(importRows).where(inArray(importRows.measurementId, measurementIds));
       await tx.delete(badgeAwards).where(eq(badgeAwards.participantId, request.participantId));
       await tx.delete(participantNotices).where(eq(participantNotices.participantId, request.participantId));
+      // Roster places stay as season history; the alias anonymisation below covers them.
+      const friendsDeleted = await deleteFriendshipsAndRequestsOf(tx, request.participantId);
       await tx.delete(scoreSnapshots).where(eq(scoreSnapshots.participantId, request.participantId));
       await tx.delete(measurements).where(eq(measurements.participantId, request.participantId));
       await tx.delete(scoringProfiles).where(eq(scoringProfiles.participantId, request.participantId));
@@ -143,7 +146,7 @@ export async function executeDeletionRequest(actorId: string, rawInput: z.input<
       await tx.update(memberships).set({ status: "removed", removedAt: now }).where(and(eq(memberships.userId, profile.userId), eq(memberships.groupId, input.groupId)));
       await tx.update(participants).set({ alias: `Deleted participant ${request.participantId.slice(0, 8)}`, timeZone: "Etc/UTC", privacyPreset: "score_rank", participationStatus: "removed", photoStorageKey: null, photoMediaType: null, photoByteSize: null, photoSha256: null, photoUpdatedAt: now }).where(eq(participants.id, request.participantId));
       await tx.update(user).set({ name: "Deleted participant", email: `deleted+${profile.userId}@example.invalid`, emailVerified: false, image: null, updatedAt: now }).where(eq(user.id, profile.userId));
-      const summary: ErasureSummary = { measurements: measurementRows.length, scoringProfiles: scoringRows.length, snapshots: snapshotRows.length, badges: badgeRows.length, disputes: disputeRows.length, evidenceFiles: fileRows.length, privateObjectsStaged: stagedDeletion.staged.length, privateObjectsMissing: stagedDeletion.missing, consentsRetained: consentRows.length, auditHistoryRetained: true };
+      const summary: ErasureSummary = { measurements: measurementRows.length, scoringProfiles: scoringRows.length, snapshots: snapshotRows.length, badges: badgeRows.length, disputes: disputeRows.length, evidenceFiles: fileRows.length, friendships: friendsDeleted.friendships, friendRequests: friendsDeleted.friendRequests, privateObjectsStaged: stagedDeletion.staged.length, privateObjectsMissing: stagedDeletion.missing, consentsRetained: consentRows.length, auditHistoryRetained: true };
       await tx.update(deletionRequests).set({ reason: "erasure_request_executed", executionPolicyVersion: input.policyVersion, executionCorrelationId: input.correlationId, executionSummary: summary, executedBy: actorId, executedAt: now }).where(eq(deletionRequests.id, request.id));
       const [revision] = await tx.select({ value: max(auditEvents.revision) }).from(auditEvents).where(and(eq(auditEvents.entityType, "deletion_request"), eq(auditEvents.entityId, request.id)));
       await tx.insert(auditEvents).values({ actorId, action: "data_deletion.executed", entityType: "deletion_request", entityId: request.id, revision: Number(revision?.value ?? 0) + 1, reason: "approved_policy_execution", correlationId: input.correlationId, metadata: { groupId: input.groupId, participantId: request.participantId, policyVersion: input.policyVersion, summary } });
