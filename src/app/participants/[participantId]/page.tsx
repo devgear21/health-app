@@ -14,11 +14,13 @@ import { projectPeerProfile } from "@/domain/profiles/privacy";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { categoryAwardsForRun } from "@/server/services/category-awards";
+import { friendRelations } from "@/server/services/friends";
 import { participantGraphData } from "@/server/services/progress-graphs";
 import { currentStandings } from "@/server/services/standings";
 import { verifiedMeasurementIds } from "@/server/services/verification";
 import { AppBar } from "@/ui/app-bar";
 import { Avatar } from "@/ui/avatar";
+import { FriendButton } from "@/ui/friend-button";
 import { Icon } from "@/ui/icons";
 import { MarkerGraphs, RangeSelector, ScoreGraphCard } from "@/ui/line-graph";
 import { badgeAwards, memberships, participants, scoreSnapshots } from "@/server/db/schema";
@@ -62,6 +64,8 @@ export default async function ParticipantProfilePage(props:{params:Promise<{part
   },person.privacyPreset);
   const verified=profile.progress&&snapshot?verifiedMarkers(snapshot.trace,await verifiedMeasurementIds(scoredMeasurementIds(snapshot.trace))).verified:[];
   const isViewer=person.id===viewer.participantId;
+  // The friend action is purely social: it is read separately and never feeds the privacy projection above.
+  const friendRelation=!isViewer&&viewer.participantId?(await friendRelations(viewer.participantId)).get(person.id)??null:null;
   return <><AppBar active="board" parent={{href:"/leaderboard",label:"Standings"}}/><main className="settings-shell dashboard-shell">
     <header className="cover-card">
       <span className="cover" aria-hidden="true"/>
@@ -71,6 +75,7 @@ export default async function ParticipantProfilePage(props:{params:Promise<{part
         <p className="meta">{published?.seasonName??"No season published yet"}</p>
       </div>
     </header>
+    {friendRelation&&<div className="peer-friend-action"><FriendButton participantId={person.id} alias={profile.alias} relation={friendRelation} allowUnfriend/></div>}
     {isViewer&&<p className="home-note">This is how other participants see you. <Link href="/profile/settings">Change what they see</Link></p>}
     <section className="score-summary home-score"><article className="primary-score"><p>Score</p><strong>{profile.scores?displayScore(profile.scores.overall):"—"}</strong><span>{profile.ranks?<>Rank #{profile.ranks.overall}{profile.movement===null?"":profile.movement===0?" · no change this week":` · ${profile.movement>0?"up":"down"} ${Math.abs(profile.movement)} this week`}</>:"Not on the board yet"}</span></article><article><p>Current health{profile.ranks&&` · #${profile.ranks.health}`}</p><strong>{profile.scores?displayScore(profile.scores.health):"—"}</strong></article><article><p>Improvement{profile.ranks&&` · #${profile.ranks.improvement}`}</p><strong>{profile.scores?displayScore(profile.scores.improvement):"—"}</strong></article></section>
     {profile.recognitions.length>0&&<h2 className="caption">Awards and badges</h2>}{profile.recognitions.length>0&&<section className="award-strip" aria-label="Awards and badges">{profile.recognitions.map(recognition=><span key={`${recognition.title}-${recognition.marker}`}><Icon name="award" size={16}/>{recognition.title}</span>)}</section>}
