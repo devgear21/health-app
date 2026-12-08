@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 
-export type RosterRow = { participantId: string; alias: string; state: string };
-export type RosterCandidate = { participantId: string; alias: string };
+import { rosterStateLabels, type RosterState } from "@/domain/rosters/transition";
 
-const stateLabels: Record<string, string> = { awaiting_reply: "Awaiting reply", competing: "Competing", declined: "Declined", left: "Left" };
+export type RosterRow = { participantId: string; alias: string; state: RosterState };
+export type RosterCandidate = { participantId: string; alias: string };
 
 /** One season's roster for a competition admin: a checklist of members to add, and the roster with each state. */
 export function RosterSection(props: {
@@ -23,7 +23,7 @@ export function RosterSection(props: {
   return <div className="roster-section">
     <h3>Roster <small>{competing} competing of {props.roster.length}</small></h3>
     {props.roster.length === 0 ? <p className="empty-state">Nobody is on the roster yet.</p> : <ul className="roster-list">{props.roster.map((row) => <li className="run-row" key={row.participantId}>
-      <span><strong>{row.alias}</strong><small>{stateLabels[row.state] ?? row.state}</small></span>
+      <span><strong>{row.alias}</strong><small>{rosterStateLabels[row.state]}</small></span>
       {!props.seasonEnded && <span className="row-actions">
         {row.state === "left" && <button className="text-button" disabled={props.pending} onClick={() => add([row.participantId])}>Add back</button>}
         <button className="text-button danger" disabled={props.pending} onClick={() => props.onRemove(row)}>Remove</button>

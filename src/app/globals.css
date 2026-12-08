@@ -561,16 +561,13 @@ a.board-row:hover { background: rgb(var(--tint) / .07); }
 .participants-row .board-person a:hover { text-decoration: underline; }
 .participants-row .button {min-height: 2.25rem; padding: .35rem .9rem; }
 .season-picker { display: block; margin-bottom: 1rem; }
-.roster-reply { display: grid; gap: .35rem; justify-items: end; }
-.roster-reply small { color: var(--muted); font-size: .75rem; max-width: 14rem; text-align: right; }
-.roster-reply.is-confirming > span { display: flex; gap: .35rem; }
-.friend-action { display: grid; gap: .35rem; justify-items: end; }
-.friend-action > span { align-items: center; display: flex; gap: .35rem; }
-.friend-action small { color: var(--muted); font-size: .75rem; max-width: 14rem; text-align: right; }
-.friend-action .friend-badge { color: var(--ink); font-weight: 600; }
-.friend-action .button { min-height: 2.25rem; padding: .35rem .9rem; }
+.row-action { display: grid; gap: .35rem; justify-items: end; }
+.row-action > span { align-items: center; display: flex; gap: .35rem; }
+.row-action small { color: var(--muted); font-size: .75rem; max-width: 14rem; text-align: right; }
+.row-action .friend-badge { color: var(--ink); font-weight: 600; }
+.row-action .button { min-height: 2.25rem; padding: .35rem .9rem; }
 .peer-friend-action { display: flex; justify-content: center; margin: -.25rem 0 1rem; }
-.peer-friend-action .friend-action { justify-items: center; }
+.peer-friend-action .row-action { justify-items: center; }
 .board-score { font-size: 1rem; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
 .board-end .board-score.is-quiet { color: var(--muted); font-size: .75rem; font-weight: 500; letter-spacing: 0; }
 .movement { align-items: center; color: var(--muted); display: inline-flex; font-size: .6875rem; font-weight: 600; gap: .15rem; }

@@ -5,7 +5,7 @@ import type { RosterState } from "@/domain/rosters/transition";
  * an incoming friend request). Nothing is stored: the notice disappears by itself once the thing it comes from
  * changes. Each carries the two requests the dashboard sends for Accept and Decline.
  */
-export type ReplyNoticeKind = "roster_invite" | "friend_request";
+export type ReplyNoticeKind = "roster_reply" | "friend_request";
 
 /** A same-origin JSON POST the notice sends when the participant answers. */
 export type NoticeReply = { href: string; body: Record<string, string> };
@@ -30,12 +30,12 @@ type RosterPlaceForNotice = {
 };
 
 /** One notice per roster place still awaiting the participant's reply in a season that has not ended, naming its current dates. */
-export function rosterInviteNotices(places: readonly RosterPlaceForNotice[]): ReplyNotice[] {
+export function awaitingReplyNotices(places: readonly RosterPlaceForNotice[]): ReplyNotice[] {
   return places.filter((place) => place.state === "awaiting_reply" && !place.seasonEnded).map((place) => {
     const href = `/api/seasons/${place.seasonId}/roster`;
     return {
-      id: `roster_invite:${place.seasonId}`,
-      kind: "roster_invite",
+      id: `roster_reply:${place.seasonId}`,
+      kind: "roster_reply",
       text: `You've been added to ${place.seasonName} (${shortDate(place.startsOn)} to ${shortDate(place.endsOn)}). Do you want to compete?`,
       simulation: place.mode === "simulation",
       accept: { href, body: { action: "accept" } },

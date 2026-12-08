@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { publishCalculationInput, unpublishCalculationInput } from "@/contracts/seasons";
 import { requireActorGroupAction } from "@/server/auth/group-access";
-import { db } from "@/server/db";
+import { db, type Tx } from "@/server/db";
 import { competesIn } from "@/server/db/competing";
 import { auditEvents, calculationRuns, outbox, participants, publications, scoreSnapshots, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
@@ -22,6 +22,13 @@ export class PublicationError extends Error {
     super(code);
     this.name = "PublicationError";
   }
+}
+
+/** How many participants a completed run scored, as the worker recorded on its `calculation.completed` audit event; null if it recorded none. */
+async function scoredParticipantCount(tx: Tx, runId: string): Promise<number | null> {
+  const [completed] = await tx.select({ value: sql<string | null>`${auditEvents.metadata}->>'participantCount'` }).from(auditEvents)
+    .where(and(eq(auditEvents.entityType, "calculation_run"), eq(auditEvents.entityId, runId), eq(auditEvents.action, "calculation.completed"))).limit(1);
+  return completed?.value == null ? null : Number(completed.value);
 }
 
 function canonicalJson(value: unknown): string {
@@ -81,15 +88,14 @@ async function publishRun(input: { groupId: string; seasonId: string; runId: str
     if (priorForRun) throw new PublicationError("already_published");
 
     // Compared with how many participants the run scored, not who competes now: the roster can change between calculation and publication.
-    const [scored] = await tx.select({ value: sql<string | null>`${auditEvents.metadata}->>'participantCount'` }).from(auditEvents)
-      .where(and(eq(auditEvents.entityType, "calculation_run"), eq(auditEvents.entityId, run.id), eq(auditEvents.action, "calculation.completed"))).limit(1);
+    const scoredCount = await scoredParticipantCount(tx, run.id);
     const snapshots = await tx.select({
       id: scoreSnapshots.id, participantId: scoreSnapshots.participantId, eligibility: scoreSnapshots.eligibility,
       healthScore: scoreSnapshots.healthScore, improvementScore: scoreSnapshots.improvementScore, overallScore: scoreSnapshots.overallScore,
       healthRank: scoreSnapshots.healthRank, improvementRank: scoreSnapshots.improvementRank, overallRank: scoreSnapshots.overallRank,
       reasonCodes: scoreSnapshots.reasonCodes, createdAt: scoreSnapshots.createdAt,
     }).from(scoreSnapshots).where(eq(scoreSnapshots.runId, run.id)).orderBy(scoreSnapshots.participantId);
-    if (scored?.value == null || snapshots.length !== Number(scored.value)) throw new PublicationError("snapshot_set_incomplete");
+    if (scoredCount === null || snapshots.length !== scoredCount) throw new PublicationError("snapshot_set_incomplete");
 
     const manifest = {
       schemaVersion: 1,

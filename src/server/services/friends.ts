@@ -4,10 +4,11 @@ import { and, asc, count, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 
 import { friendDecision, friendRelation, type FriendPair, type FriendRefusal, type FriendRelation } from "@/domain/friends/decision";
-import { db } from "@/server/db";
-import { auditEvents, friendRequests, friendships, memberships, participants } from "@/server/db/schema";
+import { db, type Tx } from "@/server/db";
+import { isActiveMember, membershipOf } from "@/server/db/active-member";
+import { recordAuditEvent } from "@/server/db/audit";
+import { friendRequests, friendships, memberships, participants } from "@/server/db/schema";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Reader = Tx | typeof db;
 
 export type FriendErrorCode = FriendRefusal | "participant_not_found" | "not_a_member";
@@ -27,9 +28,8 @@ export function friendErrorStatus(code: FriendErrorCode): number {
   return 409;
 }
 
-/** Active participants whose membership is still active: the only people who can send or receive friend requests. */
-const activeMember = and(eq(participants.participationStatus, "active"), eq(memberships.status, "active"));
-const membershipOf = and(eq(memberships.groupId, participants.groupId), eq(memberships.userId, participants.userId));
+/** Only active members can send or receive friend requests. */
+const activeMember = isActiveMember();
 
 const friendActionInput = z.object({
   participantId: z.string().uuid(),
@@ -47,10 +47,10 @@ export async function friendAction(userId: string, rawInput: z.input<typeof frie
   const input = friendActionInput.parse(rawInput);
   return db.transaction(async (tx) => {
     const [self] = await tx.select({ id: participants.id, groupId: participants.groupId, participationStatus: participants.participationStatus, membershipStatus: memberships.status })
-      .from(participants).innerJoin(memberships, membershipOf).where(eq(participants.userId, userId)).limit(1);
+      .from(participants).innerJoin(memberships, membershipOf()).where(eq(participants.userId, userId)).limit(1);
     if (!self || self.participationStatus !== "active" || self.membershipStatus !== "active") throw new FriendError("not_a_member");
     const [other] = await tx.select({ id: participants.id, groupId: participants.groupId, participationStatus: participants.participationStatus, membershipStatus: memberships.status })
-      .from(participants).leftJoin(memberships, membershipOf).where(eq(participants.id, input.participantId)).limit(1);
+      .from(participants).leftJoin(memberships, membershipOf()).where(eq(participants.id, input.participantId)).limit(1);
     if (!other) throw new FriendError("participant_not_found");
     const sameCompetition = other.groupId === self.groupId;
     if (sameCompetition && other.id !== self.id && (other.participationStatus !== "active" || other.membershipStatus !== "active")) throw new FriendError("participant_not_found");
@@ -95,19 +95,13 @@ export async function friendAction(userId: string, rawInput: z.input<typeof frie
   });
 }
 
-async function recordFriendEvent(tx: Tx, event: { actorId: string; entityType: "friend_request" | "friendship"; entityId: string; action: string; correlationId: string; metadata: Record<string, unknown> }) {
-  const previous = await tx.select({ revision: auditEvents.revision }).from(auditEvents)
-    .where(and(eq(auditEvents.entityType, event.entityType), eq(auditEvents.entityId, event.entityId)));
-  const revision = previous.reduce((highest, row) => Math.max(highest, row.revision), 0) + 1;
-  await tx.insert(auditEvents).values({
-    actorId: event.actorId, action: event.action, entityType: event.entityType, entityId: event.entityId, revision,
-    reason: "participant_self_service", correlationId: event.correlationId, metadata: event.metadata,
-  });
+function recordFriendEvent(tx: Tx, event: { actorId: string; entityType: "friend_request" | "friendship"; entityId: string; action: string; correlationId: string; metadata: Record<string, unknown> }) {
+  return recordAuditEvent(tx, { ...event, reason: "participant_self_service" });
 }
 
 /** The competition of an active participant with an active membership, or null for anyone else. */
 async function activeGroupOf(reader: Reader, participantId: string): Promise<string | null> {
-  const [row] = await reader.select({ groupId: participants.groupId }).from(participants).innerJoin(memberships, membershipOf)
+  const [row] = await reader.select({ groupId: participants.groupId }).from(participants).innerJoin(memberships, membershipOf())
     .where(and(eq(participants.id, participantId), activeMember)).limit(1);
   return row?.groupId ?? null;
 }
@@ -120,7 +114,7 @@ export async function friendRelations(participantId: string): Promise<Map<string
   const groupId = await activeGroupOf(db, participantId);
   if (!groupId) return new Map();
   const [members, friendRows, openRows] = await Promise.all([
-    db.select({ id: participants.id }).from(participants).innerJoin(memberships, membershipOf).where(and(eq(participants.groupId, groupId), activeMember)),
+    db.select({ id: participants.id }).from(participants).innerJoin(memberships, membershipOf()).where(and(eq(participants.groupId, groupId), activeMember)),
     db.select({ low: friendships.participantLowId, high: friendships.participantHighId }).from(friendships)
       .where(or(eq(friendships.participantLowId, participantId), eq(friendships.participantHighId, participantId))),
     db.select({ senderId: friendRequests.senderId, recipientId: friendRequests.recipientId }).from(friendRequests)
@@ -144,7 +138,7 @@ export async function friendsOf(participantId: string): Promise<FriendEntry[]> {
   if (rows.length === 0) return [];
   const since = new Map(rows.map((row) => [row.low === participantId ? row.high : row.low, row.since]));
   const people = await db.select({ participantId: participants.id, alias: participants.alias, photoStorageKey: participants.photoStorageKey })
-    .from(participants).innerJoin(memberships, membershipOf)
+    .from(participants).innerJoin(memberships, membershipOf())
     .where(and(inArray(participants.id, [...since.keys()]), activeMember)).orderBy(asc(participants.alias));
   return people.map(({ photoStorageKey, ...person }) => ({ ...person, hasPhoto: Boolean(photoStorageKey), since: since.get(person.participantId)! }));
 }
@@ -155,7 +149,7 @@ export type FriendRequestEntry = { requestId: string; participantId: string; ali
 async function openRequests(participantId: string, direction: "incoming" | "sent"): Promise<FriendRequestEntry[]> {
   const [mine, theirs] = direction === "incoming" ? [friendRequests.recipientId, friendRequests.senderId] : [friendRequests.senderId, friendRequests.recipientId];
   const rows = await db.select({ requestId: friendRequests.id, participantId: participants.id, alias: participants.alias, photoStorageKey: participants.photoStorageKey, sentAt: friendRequests.createdAt })
-    .from(friendRequests).innerJoin(participants, eq(participants.id, theirs)).innerJoin(memberships, membershipOf)
+    .from(friendRequests).innerJoin(participants, eq(participants.id, theirs)).innerJoin(memberships, membershipOf())
     .where(and(eq(mine, participantId), eq(friendRequests.state, "open"), activeMember)).orderBy(asc(friendRequests.createdAt), asc(participants.alias));
   return rows.map(({ photoStorageKey, ...row }) => ({ ...row, hasPhoto: Boolean(photoStorageKey) }));
 }
@@ -173,14 +167,14 @@ export function sentFriendRequests(participantId: string): Promise<FriendRequest
 /** How many open requests are waiting for the participant: the app bar badge. */
 export async function incomingFriendRequestCount(participantId: string): Promise<number> {
   const [row] = await db.select({ count: count() }).from(friendRequests)
-    .innerJoin(participants, eq(participants.id, friendRequests.senderId)).innerJoin(memberships, membershipOf)
+    .innerJoin(participants, eq(participants.id, friendRequests.senderId)).innerJoin(memberships, membershipOf())
     .where(and(eq(friendRequests.recipientId, participantId), eq(friendRequests.state, "open"), activeMember));
   return row?.count ?? 0;
 }
 
 /** The app bar badge for a signed-in user: their incoming open requests, or null when they are not an active member. */
 export async function incomingFriendRequestCountForUser(userId: string): Promise<number | null> {
-  const [self] = await db.select({ id: participants.id }).from(participants).innerJoin(memberships, membershipOf)
+  const [self] = await db.select({ id: participants.id }).from(participants).innerJoin(memberships, membershipOf())
     .where(and(eq(participants.userId, userId), activeMember)).limit(1);
   return self ? incomingFriendRequestCount(self.id) : null;
 }

@@ -1,48 +1,48 @@
 import { describe, expect, it } from "vitest";
 
-import { friendRequestNotices, rosterInviteNotices } from "@/domain/notices/reply-notices";
+import { friendRequestNotices, awaitingReplyNotices } from "@/domain/notices/reply-notices";
 
 const SEASON = "11111111-1111-4111-8111-111111111111";
 
-function place(overrides: Partial<Parameters<typeof rosterInviteNotices>[0][number]> = {}): Parameters<typeof rosterInviteNotices>[0][number] {
+function place(overrides: Partial<Parameters<typeof awaitingReplyNotices>[0][number]> = {}): Parameters<typeof awaitingReplyNotices>[0][number] {
   return { seasonId: SEASON, seasonName: "Spring 2027", mode: "official", startsOn: "2027-01-04", endsOn: "2027-03-28", state: "awaiting_reply", seasonEnded: false, ...overrides };
 }
 
-describe("roster invitation notices", () => {
+describe("awaiting reply notices", () => {
   it("asks a participant awaiting a reply whether to compete, naming the season and its dates", () => {
-    const [notice] = rosterInviteNotices([place()]);
+    const [notice] = awaitingReplyNotices([place()]);
     expect(notice?.text).toBe("You've been added to Spring 2027 (4 Jan to 28 Mar). Do you want to compete?");
     expect(notice?.simulation).toBe(false);
-    expect(notice?.kind).toBe("roster_invite");
+    expect(notice?.kind).toBe("roster_reply");
   });
 
   it("answers through the participant's own roster reply for that season", () => {
-    const [notice] = rosterInviteNotices([place()]);
+    const [notice] = awaitingReplyNotices([place()]);
     expect(notice?.accept).toEqual({ href: `/api/seasons/${SEASON}/roster`, body: { action: "accept" } });
     expect(notice?.decline).toEqual({ href: `/api/seasons/${SEASON}/roster`, body: { action: "decline" } });
   });
 
   it("shows the season's current dates, so a date change shows straight away", () => {
-    const [notice] = rosterInviteNotices([place({ startsOn: "2027-02-01", endsOn: "2027-04-30" })]);
+    const [notice] = awaitingReplyNotices([place({ startsOn: "2027-02-01", endsOn: "2027-04-30" })]);
     expect(notice?.text).toContain("(1 Feb to 30 Apr)");
   });
 
   it("labels a simulation season", () => {
-    expect(rosterInviteNotices([place({ mode: "simulation" })])[0]?.simulation).toBe(true);
+    expect(awaitingReplyNotices([place({ mode: "simulation" })])[0]?.simulation).toBe(true);
   });
 
   it("disappears once the participant has answered or left", () => {
-    expect(rosterInviteNotices([place({ state: "competing" }), place({ state: "declined" }), place({ state: "left" })])).toEqual([]);
+    expect(awaitingReplyNotices([place({ state: "competing" }), place({ state: "declined" }), place({ state: "left" })])).toEqual([]);
   });
 
   it("disappears when the season has ended", () => {
-    expect(rosterInviteNotices([place({ seasonEnded: true })])).toEqual([]);
+    expect(awaitingReplyNotices([place({ seasonEnded: true })])).toEqual([]);
   });
 
-  it("gives each open invitation its own notice", () => {
+  it("gives each place awaiting a reply its own notice", () => {
     const other = "22222222-2222-4222-8222-222222222222";
-    const notices = rosterInviteNotices([place(), place({ seasonId: other, seasonName: "Summer 2027" })]);
-    expect(notices.map((notice) => notice.id)).toEqual([`roster_invite:${SEASON}`, `roster_invite:${other}`]);
+    const notices = awaitingReplyNotices([place(), place({ seasonId: other, seasonName: "Summer 2027" })]);
+    expect(notices.map((notice) => notice.id)).toEqual([`roster_reply:${SEASON}`, `roster_reply:${other}`]);
   });
 });
 

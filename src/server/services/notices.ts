@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
-import { friendRequestNotices, rosterInviteNotices, type ReplyNotice } from "@/domain/notices/reply-notices";
+import { friendRequestNotices, awaitingReplyNotices, type ReplyNotice } from "@/domain/notices/reply-notices";
 import { noticeFromRow, type Notice } from "@/domain/scheduling/expiry-notices";
 import { db } from "@/server/db";
 import { participantNotices, participants, seasons } from "@/server/db/schema";
@@ -29,9 +29,9 @@ export async function dismissOwnNotice(userId: string, noticeId: string, now = n
 
 /**
  * A participant's open reply notices (Accept / Decline), derived from what is waiting on their answer rather than stored,
- * so each disappears by itself once answered or withdrawn: roster invitations first, then incoming friend requests.
+ * so each disappears by itself once answered or withdrawn: roster places awaiting a reply first, then incoming friend requests.
  */
 export async function openReplyNotices(participantId: string): Promise<ReplyNotice[]> {
   const [places, requests] = await Promise.all([participantRosterPlaces(participantId), incomingFriendRequests(participantId)]);
-  return [...rosterInviteNotices(places), ...friendRequestNotices(requests)];
+  return [...awaitingReplyNotices(places), ...friendRequestNotices(requests)];
 }

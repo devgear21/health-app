@@ -1,4 +1,3 @@
-import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -6,8 +5,7 @@ import type { ReactNode } from "react";
 
 import type { FriendRelation } from "@/domain/friends/decision";
 import { auth } from "@/server/auth/auth";
-import { db } from "@/server/db";
-import { groups, memberships, participants } from "@/server/db/schema";
+import { activeMemberScope } from "@/server/db/active-member";
 import { friendsOf, incomingFriendRequests, sentFriendRequests } from "@/server/services/friends";
 import { AppBar } from "@/ui/app-bar";
 import { Avatar } from "@/ui/avatar";
@@ -16,11 +14,11 @@ import { FriendButton } from "@/ui/friend-button";
 type Person = { participantId: string; alias: string; hasPhoto: boolean };
 
 /** One person: photo and alias linking to their peer profile, with the friend action for them. */
-function PersonRow({ person, note, relation }: { person: Person; note: string; relation: FriendRelation }) {
+function PersonRow({ person, note, relation, quiet = false }: { person: Person; note: string; relation: FriendRelation; quiet?: boolean }) {
   return <li className="board-row participants-row">
     <Avatar participantId={person.participantId} alias={person.alias} hasPhoto={person.hasPhoto} size={36} />
     <span className="board-person"><strong><Link href={`/participants/${person.participantId}`}>{person.alias}</Link></strong><small>{note}</small></span>
-    <span className="board-end"><FriendButton participantId={person.participantId} alias={person.alias} relation={relation} allowUnfriend={relation === "friends"} /></span>
+    <span className="board-end"><FriendButton participantId={person.participantId} alias={person.alias} relation={relation} allowUnfriend={relation === "friends"} quiet={quiet} /></span>
   </li>;
 }
 
@@ -28,7 +26,7 @@ function since(date: Date): string {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-function PeopleList({ label, children, empty }: { label: string; children: ReactNode[]; empty: string }) {
+function PeopleList({ label, children, empty }: { label: string; children: ReactNode[]; empty: ReactNode }) {
   return children.length > 0
     ? <ul className="board-list participants-list" aria-label={label}>{children}</ul>
     : <section className="panel empty-state"><p>{empty}</p></section>;
@@ -38,10 +36,7 @@ function PeopleList({ label, children, empty }: { label: string; children: React
 export default async function FriendsPage(props: { searchParams: Promise<{ tab?: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() }); if (!session) redirect("/sign-in");
   const { tab: requestedTab } = await props.searchParams;
-  const [scope] = await db.select({ groupName: groups.name, participantId: participants.id }).from(participants)
-    .innerJoin(groups, eq(groups.id, participants.groupId))
-    .innerJoin(memberships, and(eq(memberships.groupId, participants.groupId), eq(memberships.userId, participants.userId)))
-    .where(and(eq(participants.userId, session.user.id), eq(memberships.status, "active"), eq(participants.participationStatus, "active"))).limit(1);
+  const scope = await activeMemberScope(session.user.id);
   if (!scope) return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
 
   const [friends, incoming, sent] = await Promise.all([friendsOf(scope.participantId), incomingFriendRequests(scope.participantId), sentFriendRequests(scope.participantId)]);
@@ -53,13 +48,13 @@ export default async function FriendsPage(props: { searchParams: Promise<{ tab?:
       <Link href="/friends?tab=requests" aria-current={tab === "requests" ? "true" : undefined} scroll={false}>Requests{incoming.length > 0 && ` (${incoming.length})`}</Link>
     </nav>
     {tab === "friends"
-      ? <PeopleList label="Your friends" empty="No friends yet. Send a request from a season's participants or a peer profile.">
+      ? <PeopleList label="Your friends" empty={<>No friends yet. Send a request from <Link href="/seasons/current/participants">the season&apos;s participants</Link> or a peer profile.</>}>
         {friends.map((friend) => <PersonRow key={friend.participantId} person={friend} note={`Friends since ${since(friend.since)}`} relation="friends" />)}
       </PeopleList>
       : <>
         <h2 className="section-title">Received</h2>
         <PeopleList label="Friend requests you received" empty="No one is waiting on your answer.">
-          {incoming.map((request) => <PersonRow key={request.requestId} person={request} note={`Sent ${since(request.sentAt)}`} relation="respond" />)}
+          {incoming.map((request) => <PersonRow key={request.requestId} person={request} note={`Sent ${since(request.sentAt)}`} relation="respond" quiet />)}
         </PeopleList>
         <h2 className="section-title">Sent</h2>
         <PeopleList label="Friend requests you sent" empty="You have no requests waiting on someone else.">

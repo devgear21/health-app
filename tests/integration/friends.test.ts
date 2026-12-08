@@ -145,7 +145,8 @@ run("friends", () => {
   it("deletes all of a participant's friendships and requests, both ways", async () => {
     const { deleteFriendshipsAndRequestsOf, friendsOf, incomingFriendRequests } = await import("@/server/services/friends");
     const { db } = await import("@/server/db");
-    expect(await db.transaction((tx) => deleteFriendshipsAndRequestsOf(tx, people.ana))).toEqual({ friendships: 1, friendRequests: 2 });
+    // Ana's requests in any state: to Ben (accepted), from Di (accepted) and from Cy (declined).
+    expect(await db.transaction((tx) => deleteFriendshipsAndRequestsOf(tx, people.ana))).toEqual({ friendships: 1, friendRequests: 3 });
     expect(await friendsOf(people.di)).toEqual([]);
     expect(aliases(await incomingFriendRequests(people.cy))).toEqual(["BEN"]);
   });
