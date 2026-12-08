@@ -163,11 +163,14 @@ export function ProfileSettings(props: {
   const signOut = () => authClient.signOut({ fetchOptions: { onSuccess: () => { router.push("/sign-in"); router.refresh(); } } });
   return (
     <><AppBar active="you" title="You" /><main className="settings-shell">
-      <header className="you-head">
-        <span className="glow" aria-hidden="true" />
-        <span className="you-photo"><Avatar participantId={props.participantId} alias={profile.alias} hasPhoto={hasPhoto} size={104} revision={photoRevision} /><a className="edit-dot" href="#photo" aria-label="Change photo"><Icon name="pencil" size={18} /></a></span>
-        <h1>{profile.alias}</h1>
-        <p className="meta">{props.groupName}{season ? `, ${season.name}` : ""}</p>
+      <header className="cover-card">
+        <span className="cover" aria-hidden="true" />
+        <div className="cover-body">
+          <span className="you-photo"><Avatar participantId={props.participantId} alias={profile.alias} hasPhoto={hasPhoto} size={88} revision={photoRevision} me /><a className="edit-dot" href="#photo" aria-label="Change photo"><Icon name="pencil" size={16} /></a></span>
+          <h1>{profile.alias}</h1>
+          <p className="meta">{props.groupName}{season ? `, ${season.name}` : ""}</p>
+          <div className="cover-actions"><Link className="button" href="/history"><Icon name="history" size={18} />All readings</Link><a className="button primary" href="#photo">Edit profile</a></div>
+        </div>
       </header>
 
       {season?.overallRank != null && season.overallScore !== null && <div className="stat-strip" style={{ marginTop: "1.25rem" }} aria-label="Your standing">

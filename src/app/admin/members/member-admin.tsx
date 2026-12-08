@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
+import { Avatar } from "@/ui/avatar";
 
 type InvitationRow = { id: string; email: string; expiresAt: string; status: string };
 type MemberRow = { userId: string; alias: string; status: string };
@@ -75,7 +76,7 @@ export function MemberAdmin(props: {
   return (
     <main className="admin-shell">
       <header className="admin-header">
-        <div><h1>{props.groupName}</h1><p className="meta">Competition administration</p></div>
+        <div><h1>Members & invitations</h1><p className="meta">{props.groupName}</p></div>
         <button className="button ghost" onClick={() => authClient.signOut({ fetchOptions: { onSuccess: () => { router.push("/sign-in"); router.refresh(); } } })}>Sign out</button>
       </header>
       <p className="notice" aria-live="polite">{message || "Changes are applied immediately and recorded in the audit trail."}</p>
@@ -95,7 +96,7 @@ export function MemberAdmin(props: {
         <section className="panel" aria-labelledby="member-heading">
           <div className="section-heading"><div><h2 id="member-heading">Members</h2><p className="meta">Current group</p></div><span className="count">{members.length}</span></div>
           <div className="member-list">
-            {members.map((row) => <article className="member-row" key={row.userId}><div className="mini-avatar" aria-hidden="true">{row.alias.slice(0, 2).toUpperCase()}</div><div className="member-copy"><strong>{row.alias}</strong><span className={`status ${row.status}`}>{row.status}</span></div>{row.status === "active" && row.userId !== props.currentUserId && <button className="text-button danger" onClick={() => remove(row.userId, row.alias)} type="button">Remove</button>}</article>)}
+            {members.map((row) => <article className="member-row" key={row.userId}><Avatar participantId={row.userId} alias={row.alias} hasPhoto={false} size={36} me={row.userId === props.currentUserId} /><div className="member-copy"><strong>{row.alias}</strong><span className={`status ${row.status}`}>{row.status}</span></div>{row.status === "active" && row.userId !== props.currentUserId && <button className="text-button danger" onClick={() => remove(row.userId, row.alias)} type="button">Remove</button>}</article>)}
             {members.length === 0 && <p className="empty">No linked members yet.</p>}
           </div>
         </section>

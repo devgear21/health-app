@@ -60,7 +60,7 @@ export function EvidenceQueue(props: { groupId: string; groupName: string; initi
   }
 
   return <main className="admin-shell">
-    <header className="admin-header"><div><h1>{props.groupName}</h1><p className="meta">Evidence review</p></div><div className="filter-switch" role="group" aria-label="Queue filter"><button className={`button ${filter === "pending" ? "primary" : "ghost"}`} onClick={() => setFilter("pending")}>Flagged</button><button className={`button ${filter === "all" ? "primary" : "ghost"}`} onClick={() => setFilter("all")}>All</button></div></header>
+    <header className="admin-header"><div><h1>Review readings</h1><p className="meta">{props.groupName}</p><p className="lede">Flagged readings wait here for a reviewer’s decision.</p></div><div className="segmented filter-switch" role="group" aria-label="Queue filter"><button type="button" aria-pressed={filter === "pending"} onClick={() => setFilter("pending")}>Flagged</button><button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button></div></header>
     <p className="notice" aria-live="polite">{message}</p>
     <div className="review-list">
       {visible.map((item) => <article className="panel review-card" key={item.id}>

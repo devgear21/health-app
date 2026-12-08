@@ -21,6 +21,7 @@ import { db } from "@/server/db";
 import { badgeAwards, consentEvents, groups, memberships, participants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
 import { AppBar } from "@/ui/app-bar";
 import { Avatar } from "@/ui/avatar";
+import { Greeting } from "@/ui/greeting";
 import { InstallCard } from "@/ui/install-card";
 import { ExpiryNotices } from "@/ui/expiry-notices";
 import { openNotices } from "@/server/services/notices";
@@ -47,7 +48,7 @@ export default async function DashboardPage(){
   const [scope]=await db.select({participantId:participants.id,alias:participants.alias,timeZone:participants.timeZone,hasPhoto:participants.photoStorageKey,groupId:groups.id,groupName:groups.name}).from(participants).innerJoin(groups,eq(groups.id,participants.groupId)).innerJoin(memberships,and(eq(memberships.groupId,participants.groupId),eq(memberships.userId,participants.userId))).where(and(eq(participants.userId,session.user.id),eq(memberships.status,"active"),eq(participants.participationStatus,"active"))).limit(1);
   if(scope){const [events,profiles]=await Promise.all([db.select({purpose:consentEvents.purpose,decision:consentEvents.decision,occurredAt:consentEvents.occurredAt}).from(consentEvents).where(eq(consentEvents.participantId,scope.participantId)),db.select({id:scoringProfiles.id}).from(scoringProfiles).where(eq(scoringProfiles.participantId,scope.participantId)).limit(1)]);if(onboardingStep({decisions:latestConsentDecisions(events),hasScoringProfile:profiles.length>0})!=="complete")redirect("/welcome");}
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active participant profile required</h1><p className="meta">Profile unavailable</p></section></main>;
-  const me=<Link href="/profile/settings" aria-label="You"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={40}/></Link>;
+  const me=<Link href="/profile/settings" aria-label="You"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={40} me/></Link>;
   const now=new Date();
   const [openNoticeList,submittedAt,published]=await Promise.all([openNotices(scope.participantId),streakSubmissionTimes(scope.participantId),currentStandings(scope.groupId)]);
   const notices=<ExpiryNotices notices={openNoticeList}/>;
@@ -87,13 +88,14 @@ export default async function DashboardPage(){
   const remaining=daysLeft(published.endsOn,now);
   const seasonSummary=`${published.seasonName}: ${shortDate(seasonStart)} to ${shortDate(seasonEnd)}, ${remaining.toLowerCase()}, ${updates.length} score update${updates.length===1?"":"s"} so far`;
   const headline=!ranked?`Hello, ${scope.alias}`:above?`${gap(above.score!,snapshot.overallScore!)} points behind ${(above.alias)}`:"You're leading";
-  const glow="#e39a5b";
+  const glow="var(--glow-tone)";
   return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>
-    <header className="home-head"><p className="lead">{published.seasonName}, {remaining.toLowerCase()}</p><h1>{headline}</h1>{ranked&&<span className="sr-only">Hello, {scope.alias}</span>}</header>
+    <header className="greeting"><Greeting name={scope.alias}/><p className="greeting-date">{published.seasonName}, {remaining.toLowerCase()}</p></header>
+    <p className="home-headline">{headline}</p>
     <section className="neighbours" aria-label="Players near you" style={{"--glow":glow} as CSSProperties}>
       <span className="glow" aria-hidden="true"/>
       {above?<Link className="neighbour is-above" href={`/participants/${above.participantId}`} aria-label={`${above.alias}, rank ${above.rank}, ${displayScore(above.score!)}`}><Avatar participantId={above.participantId} alias={above.alias} hasPhoto={Boolean(above.hasPhoto)} size={72}/></Link>:<span/>}
-      <div className="neighbour-me"><span className="ring"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={112}/></span><span className="score-pill">{ranked?displayScore(snapshot.overallScore!):"—"}</span></div>
+      <div className="neighbour-me"><span className="ring"><Avatar participantId={scope.participantId} alias={scope.alias} hasPhoto={Boolean(scope.hasPhoto)} size={112} me/></span><span className="score-pill">{ranked?displayScore(snapshot.overallScore!):"—"}</span></div>
       {below?<Link className="neighbour is-below" href={`/participants/${below.participantId}`} aria-label={`${below.alias}, rank ${below.rank}, ${displayScore(below.score!)}`}><Avatar participantId={below.participantId} alias={below.alias} hasPhoto={Boolean(below.hasPhoto)} size={72}/></Link>:<span/>}
     </section>
     <p className="home-rank">{ranked?<><strong>#{snapshot.overallRank} You</strong>{movement===null?null:movement===0?<span className="chip plain">No change</span>:<span className={`chip ${movement>0?"good":"bad"}`}><Icon name={movement>0?"arrow-up":"arrow-down"} size={13}/>{Math.abs(movement)} this week</span>}</>:<span className="chip plain">Not on the board yet</span>}</p>

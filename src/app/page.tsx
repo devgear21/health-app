@@ -16,7 +16,7 @@ export default async function Home() {
       <nav aria-label="Health Leaderboard"><span className="brand"><BrandMark />Health Leaderboard</span><ThemeToggle /></nav>
       <section className="landing-hero" aria-labelledby="landing-title">
         <p className="lead">A health league for friends</p>
-        <h1 id="landing-title">Progress you can measure. Privacy you can trust.</h1>
+        <h1 id="landing-title"><span className="landing-heavy">Progress you can measure.</span> <span className="landing-light">Privacy you can trust.</span></h1>
         <p className="lede">Score points for being healthy and for getting healthier. Compete in seasons with your group.</p>
       </section>
       <div className="landing-faces" role="img" aria-label="Illustration of a group of friends">

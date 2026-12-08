@@ -55,7 +55,7 @@ export function ScoreGraphCard({ graph }: { graph: ScoreGraph }) {
     <div className="section-heading"><h2>Overall score</h2></div>
     {graph.points.length === 0
       ? <p className="empty-state">No scored updates in this range yet. Your score appears here after each daily update.</p>
-      : <Plot from={graph.from} to={graph.to} baseline={null} color="#e39a5b" label="Overall score over time" points={graph.points.map((point) => ({ date: point.date, value: point.score, counted: true, key: point.date }))} />}
+      : <Plot from={graph.from} to={graph.to} baseline={null} label="Overall score over time" points={graph.points.map((point) => ({ date: point.date, value: point.score, counted: true, key: point.date }))} />}
   </article>;
 }
 

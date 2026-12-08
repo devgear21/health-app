@@ -1,4 +1,5 @@
-import { access, cp, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { access, cp, mkdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 
 import { withVerifiedBundle, run } from "./recovery-common";
@@ -14,7 +15,8 @@ async function main() {
   await withVerifiedBundle(encrypted, async (root, manifest) => {
     const parent = path.dirname(storageTarget);
     await mkdir(parent, { recursive: true, mode: 0o700 });
-    const stagedStorage = await mkdtemp(path.join(parent, ".health-restore-"));
+    // cp with errorOnExist refuses an existing destination directory, so stage into a fresh path it creates itself.
+    const stagedStorage = path.join(parent, `.health-restore-${randomUUID()}`);
     try {
       await cp(path.join(root, "private-storage"), stagedStorage, { recursive: true, force: false, errorOnExist: true });
       await run("pg_restore", ["--clean", "--if-exists", "--no-owner", "--no-privileges", "--dbname", databaseUrl, path.join(root, manifest.database.path)]);

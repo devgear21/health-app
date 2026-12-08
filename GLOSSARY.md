@@ -96,6 +96,30 @@ _Avoid_: Test season, dry run
 **Official**:
 A season mode whose results count for real. It is only possible once every required policy approval has been recorded.
 
+**Roster**:
+An admin's list of the participants offered a place in one season. Only roster members who have accepted the season compete in it; being in the competition alone no longer puts a participant in its seasons.
+_Avoid_: Enrolment, entry list, season participants (as the noun for the list)
+
+**Accepting the Season**:
+A rostered participant's yes to competing in that season. It is a reply to a roster place, not a Consent.
+_Avoid_: Consent, opt-in, enrolling
+
+**Awaiting Reply**:
+The roster state of a participant who has been added but has not yet accepted or declined the season.
+_Avoid_: Pending, invited
+
+**Competing**:
+The roster state of a participant who has accepted the season. Only competing participants appear on its boards, as ranked or unranked.
+_Avoid_: Eligible, active, enrolled
+
+**Declined**:
+The roster state of a participant who has said no to the season. They can still accept until the season ends.
+_Avoid_: Rejected, withdrawn
+
+**Left**:
+The roster state of a participant who was competing and chose to stop. Unlike a declined participant, they cannot accept again on their own; only an admin adding them back, which returns them to awaiting reply, can.
+_Avoid_: Withdrawn, quit, removed (which means an admin took them off the roster)
+
 ## Results
 
 **Board**:
@@ -187,6 +211,14 @@ _Avoid_: User, player, member (when meaning a competitor)
 **Alias**:
 The name a participant chooses to appear under on shared leaderboards, in place of their legal name.
 _Avoid_: Username, display name
+
+**Friend**:
+Another participant in the same competition with whom a participant has a mutual, accepted friendship. It lasts across seasons and is purely social: it changes nothing about what either can see or how anyone is scored.
+_Avoid_: Follower, connection, buddy
+
+**Friend Request**:
+One participant's open offer of friendship to another in the same competition. The recipient accepts or declines it and the sender may cancel it; a declined request simply ends, without telling the sender. A pair has at most one open request at a time.
+_Avoid_: Invite, follow
 
 **Reviewer**:
 A role that may inspect evidence and decide on its eligibility.

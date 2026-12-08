@@ -62,7 +62,7 @@ export default async function NewMeasurementPage(props: { searchParams: Promise<
   const label = (marker: Marker) => marker === "body_weight" ? "Weight" : markerOptions.find(([key]) => key === marker)![1];
 
   return (
-    <><AppBar active="add" title="Log" /><main className="settings-shell measurement-shell">
+    <><AppBar active="add" /><main className="settings-shell measurement-shell">
       {!consented ? <section className="panel empty-state"><h1>Health-data consent needed</h1><p>Grant health-data processing consent in You before logging readings.</p><Link className="button primary" href="/profile/settings">Open privacy settings</Link></section>
         : chosen ? <>
           <Link className="back-link" href="/measurements/new"><Icon name="chevron-left" size={18} />All markers</Link>
@@ -70,7 +70,7 @@ export default async function NewMeasurementPage(props: { searchParams: Promise<
           <section className="log-form"><MeasurementForm key={chosen} initialTimeZone={profile.timeZone} marker={chosen} /></section>
           <p className="quiet" style={{ marginTop: "1rem" }}>Readings count from the next update. Unusual values or big jumps are checked by a reviewer first.</p>
         </> : <>
-          <header className="page-header"><p className="lead">What are you</p><h1>logging today?</h1></header>
+          <header className="page-header"><p className="lead is-greeting">What are you</p><h1>logging today?</h1></header>
           <div className="log-zone"><span className="glow" aria-hidden="true" /><span className="glow" aria-hidden="true" /><ul className="log-grid">
             {order.map((marker) => <li key={marker} className={marker === "body_weight" ? "is-wide" : undefined}><Link className="log-card" href={`/measurements/new?marker=${marker}`}>
               <strong>{label(marker)}</strong><span>{hints[marker]}</span>

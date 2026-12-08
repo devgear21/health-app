@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { PillarArt } from "@/ui/pillar-art";
+
 type Step = "consent" | "scoring_profile";
 
 const errorCopy: Record<string, string> = {
@@ -60,6 +62,7 @@ export function WelcomeFlow(props: { alias: string; groupName: string; initialSt
 
   return (
     <main className="auth-shell">
+      <PillarArt name="spiral" size={148} />
       <section className="auth-card wide">
         {step === "consent" ? <>
           <h1>Welcome, {props.alias}</h1>

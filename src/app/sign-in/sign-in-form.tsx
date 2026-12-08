@@ -5,10 +5,12 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
+import { Icon } from "@/ui/icons";
 
 export function SignInForm() {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -33,13 +35,15 @@ export function SignInForm() {
   }
 
   return (
-    <form className="form-stack" onSubmit={submit}>
-      <label>Email address<input name="email" type="email" autoComplete="email" required /></label>
-      <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-      <button className="button primary" disabled={pending} type="submit">
-        {pending ? "Signing in…" : "Sign in"}
+    <form className="login-form" onSubmit={submit}>
+      <label className="lfield"><Icon name="mail" /><input name="email" type="email" autoComplete="email" placeholder="you@example.com" aria-label="Email address" required /></label>
+      <label className="lfield"><Icon name="lock" /><input name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Password" aria-label="Password" required />
+        <button type="button" className="lfield-eye" aria-label={showPassword ? "Hide what you typed" : "Show what you typed"} aria-pressed={showPassword} onClick={() => setShowPassword(shown => !shown)}><Icon name="eye" /></button>
+      </label>
+      <div className="login-row"><Link href="/forgot-password">Forgot password?</Link></div>
+      <button className="button primary large" disabled={pending} type="submit">
+        {pending ? <span className="spin" aria-label="Signing in…" /> : "Sign in"}
       </button>
-      <Link className="form-link" href="/forgot-password">Forgot your password?</Link>
       <p className="form-message" aria-live="polite">{message}</p>
     </form>
   );

@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 export type Theme = "light" | "dark";
 
 const storageKey = "theme";
-const browserColour: Record<Theme, string> = { light: "#f6f2ec", dark: "#0c0b0a" };
+const browserColour: Record<Theme, string> = { light: "#f4f3ef", dark: "#0f0f11" };
 
 /**
  * Runs in <head> before first paint: applies the saved choice, else the device setting, so a page never flashes the
