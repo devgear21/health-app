@@ -182,7 +182,7 @@ async function replayDailyUpdates(pool: pg.Pool) {
   await fillRoster(created.id);
   await activateSeason(fixture.tester, { groupId, seasonId: created.id, reason: "Synthetic season", correlationId: randomUUID() }, new Date(`${season.startsOn}T00:00:00Z`));
   for (const time of dailyUpdateTimes(today, startedAt)) {
-    const { queued, failed } = await runDailyUpdateOnce(time);
+    const { queued, failed } = await runDailyUpdateOnce(time, { groupId });
     if (failed) throw new Error(`daily update at ${time.toISOString()} failed for ${failed} item(s)`);
     if (!queued) continue;
     // Jobs become available when they are inserted (now); make this one available at the replayed time so the worker

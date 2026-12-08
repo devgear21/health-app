@@ -58,13 +58,14 @@ async function createNotice(notice: DueNotice, email: string | undefined, simula
  * The daily trigger: asks "what's due" and carries out the answer. Runs go onto the existing calculation queue (and
  * publish themselves when they complete); expiry notices are stored for the app, and each warning enqueues one email. A warning stays open while its marker is at risk, so a participant is emailed once per at-risk period, not once per new reading.
  * A trigger that fires twice does nothing extra, because each due run's and notice's key is already recorded.
+ * `scope.groupId` limits the run to one group's seasons, so tests and the synthetic seed sharing the local database leave other groups alone.
  */
-export async function runDailyUpdateOnce(now = new Date()): Promise<{ due: Due; queued: number; notified: number; failed: number }> {
+export async function runDailyUpdateOnce(now = new Date(), scope: { groupId?: string } = {}): Promise<{ due: Due; queued: number; notified: number; failed: number }> {
   const modes = env.OFFICIAL_ACTIVATION_ENABLED ? (["simulation", "official"] as const) : (["simulation"] as const);
   // Recently ended seasons are included so one ended on its last day still gets its final run; whatsDue decides.
   const recentlyEnded = new Date(now.getTime() - (FINAL_RUN_CATCH_UP_DAYS + 1) * DAY_MS).toISOString().slice(0, 10);
   const candidateSeasons = await db.select({ seasonId: seasons.id, groupId: seasons.groupId, baselineEndsOn: seasons.baselineEndsOn, endsOn: seasons.endsOn, state: seasons.state, endedAt: seasons.endedAt, mode: seasons.mode })
-    .from(seasons).where(and(inArray(seasons.mode, [...modes]), or(eq(seasons.state, "active"), and(eq(seasons.state, "ended"), gte(seasons.endsOn, recentlyEnded)))));
+    .from(seasons).where(and(inArray(seasons.mode, [...modes]), scope.groupId ? eq(seasons.groupId, scope.groupId) : undefined, or(eq(seasons.state, "active"), and(eq(seasons.state, "ended"), gte(seasons.endsOn, recentlyEnded)))));
   if (!candidateSeasons.length) return { due: { runs: [], notices: [], updatedNotices: [], resolvedNoticeIds: [] }, queued: 0, notified: 0, failed: 0 };
   const seasonIds = candidateSeasons.map((season) => season.seasonId);
   const simulationSeasonIds = new Set(candidateSeasons.filter((season) => season.mode === "simulation").map((season) => season.seasonId));

@@ -81,14 +81,14 @@ run.sequential("daily update and auto-publish", () => {
 
   it("queues nothing while the baseline window is open", async () => {
     const { runDailyUpdateOnce } = await import("@/server/jobs/daily-update");
-    await runDailyUpdateOnce(new Date("2027-01-07T12:00:00Z"));
+    await runDailyUpdateOnce(new Date("2027-01-07T12:00:00Z"), { groupId });
     expect((await seasonRuns()).rows).toEqual([]);
   });
 
   it("queues one run the day after the baseline window closes, once, and publishes it without email", async () => {
     const { runDailyUpdateOnce } = await import("@/server/jobs/daily-update");
-    await runDailyUpdateOnce(new Date("2027-01-08T03:00:00Z"));
-    await runDailyUpdateOnce(new Date("2027-01-08T03:01:00Z"));
+    await runDailyUpdateOnce(new Date("2027-01-08T03:00:00Z"), { groupId });
+    await runDailyUpdateOnce(new Date("2027-01-08T03:01:00Z"), { groupId });
     const runs = (await seasonRuns()).rows;
     expect(runs.map((row) => row.idempotency_key)).toEqual([`scheduled-calculation:${seasonId}:daily:2027-01-08`]);
     expect(runs[0].input_manifest).toMatchObject({ asOf: "2027-01-08", schedule: { kind: "daily", dueOn: "2027-01-08" } });
@@ -101,7 +101,7 @@ run.sequential("daily update and auto-publish", () => {
 
   it("queues the final run the morning after the last day and emails the final standings", async () => {
     const { runDailyUpdateOnce } = await import("@/server/jobs/daily-update");
-    await runDailyUpdateOnce(new Date("2027-02-01T03:00:00Z"));
+    await runDailyUpdateOnce(new Date("2027-02-01T03:00:00Z"), { groupId });
     const runs = (await seasonRuns()).rows;
     expect(runs.at(-1)).toMatchObject({ idempotency_key: `scheduled-calculation:${seasonId}:final:2027-01-31`, input_manifest: { asOf: "2027-01-31", schedule: { kind: "final" } } });
 
@@ -110,7 +110,7 @@ run.sequential("daily update and auto-publish", () => {
     expect(publications.rows).toEqual([{ sequence: 1, state: "superseded" }, { sequence: 2, state: "published" }]);
     expect((await seasonEmails()).rows).toEqual([{ type: "season_publication" }]);
 
-    await runDailyUpdateOnce(new Date("2027-02-02T03:00:00Z"));
+    await runDailyUpdateOnce(new Date("2027-02-02T03:00:00Z"), { groupId });
     expect((await seasonRuns()).rows).toHaveLength(2);
   });
 });
