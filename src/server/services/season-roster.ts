@@ -6,6 +6,7 @@ import { z } from "zod";
 import { rosterTransition, seasonEndedForRoster, selfRosterReplies, type RosterRefusal, type RosterState, type SelfRosterAction } from "@/domain/rosters/transition";
 import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
+import { competesIn } from "@/server/db/competing";
 import { auditEvents, memberships, participants, rosterPlaces, seasons } from "@/server/db/schema";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -172,12 +173,15 @@ export async function seasonRoster(seasonId: string): Promise<RosterMember[]> {
  * Every place that scores or shows a season's boards selects these, not the whole competition.
  */
 export async function competingParticipantIds(seasonId: string): Promise<string[]> {
-  const rows = await db.select({ id: participants.id }).from(rosterPlaces)
-    .innerJoin(participants, eq(participants.id, rosterPlaces.participantId))
-    .innerJoin(memberships, and(eq(memberships.groupId, participants.groupId), eq(memberships.userId, participants.userId)))
-    .where(and(eq(rosterPlaces.seasonId, seasonId), eq(rosterPlaces.state, "competing"), eq(participants.participationStatus, "active"), eq(memberships.status, "active")))
-    .orderBy(asc(participants.id));
+  const rows = await db.select({ id: participants.id }).from(participants).where(competesIn(seasonId, participants.id)).orderBy(asc(participants.id));
   return rows.map((row) => row.id);
+}
+
+/** The competition's running season (the newest active one), whose roster decides who sees standings before anything is published. */
+export async function activeSeason(groupId: string): Promise<{ id: string; name: string } | undefined> {
+  const [season] = await db.select({ id: seasons.id, name: seasons.name }).from(seasons)
+    .where(and(eq(seasons.groupId, groupId), eq(seasons.state, "active"))).orderBy(desc(seasons.startsOn)).limit(1);
+  return season;
 }
 
 export type RosterPlace = {

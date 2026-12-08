@@ -34,6 +34,8 @@ const at = (offset: number) => new Date(`${day(offset)}T00:00:00Z`);
 const season = demoSeason(today);
 
 const healthy: MarkerValues = { vo2: 50, waistCm: 85, hba1c: 5.2, restingHr: 58, bodyFat: 15, sleepHours: 7.5 };
+/** Friends who aren't competing in the demo season, so every roster state can be seen; everyone else competes. */
+const notCompeting: Record<number, "awaiting_reply" | "declined" | "left" | undefined> = { 28: "awaiting_reply", 29: "declined", 30: "left" };
 /** Friends whose readings leave a marker out, so the board shows an Incomplete and an unranked participant. */
 const omitted: Record<number, string> = { 5: "hba1c", 9: "vo2_max" };
 
@@ -125,6 +127,17 @@ async function enterReadings(pool: pg.Pool, people: Persona[]) {
   return flagged.rows.length;
 }
 
+/** Offers everyone a place in the demo season before it starts; most accept, and a few are left awaiting, declined or left. */
+async function fillRoster(seasonId: string) {
+  const { addToRoster, replyToRoster } = await import("@/server/services/season-roster");
+  await addToRoster(fixture.tester, { groupId: fixture.group, seasonId, participantIds: "everyone", correlationId: randomUUID() }, at(-89));
+  for (let n = 1; n <= PARTICIPANTS; n += 1) {
+    const state = notCompeting[n] ?? "competing";
+    const replies = state === "competing" ? ["accept"] as const : state === "declined" ? ["decline"] as const : state === "left" ? ["accept", "leave"] as const : [];
+    for (const action of replies) await replyToRoster(n === 1 ? fixture.tester : peerUserId(n), { seasonId, action, correlationId: randomUUID() }, at(-89));
+  }
+}
+
 /**
  * Replays the daily update over the past days through the real trigger and worker: each day "what's due" queues that
  * day's run, the worker scores it and publishes it as the daily-update service, and expiry notices are stored. This
@@ -141,6 +154,7 @@ async function replayDailyUpdates(pool: pg.Pool) {
     groupId, configId: config.id, name: "Synthetic Season", startsOn: season.startsOn, endsOn: season.endsOn,
     baselineStartsOn: season.baseline.startsOn, baselineEndsOn: season.baseline.endsOn, correlationId: randomUUID(),
   });
+  await fillRoster(created.id);
   await activateSeason(fixture.tester, { groupId, seasonId: created.id, reason: "Synthetic season", correlationId: randomUUID() }, new Date(`${season.startsOn}T00:00:00Z`));
   for (const time of dailyUpdateTimes(today, startedAt)) {
     const { queued, failed } = await runDailyUpdateOnce(time);

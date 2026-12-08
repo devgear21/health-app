@@ -69,6 +69,7 @@ run.sequential("season and configuration lifecycle", () => {
     await pool.query(`delete from outbox where deduplication_key in (select 'publication:' || id::text || ':participant:' || $2::text from publications where season_id in (select id from seasons where group_id = $1)) or deduplication_key in (select 'publication-withdrawn:' || id::text || ':participant:' || $2::text from publications where season_id in (select id from seasons where group_id = $1))`, [groupId, participantId]);
     await pool.query(`delete from publications where season_id in (select id from seasons where group_id = $1)`, [groupId]);
     await pool.query(`delete from calculation_runs where season_id in (select id from seasons where group_id = $1)`, [groupId]);
+    await pool.query(`delete from roster_places where season_id in (select id from seasons where group_id = $1)`, [groupId]);
     await pool.query(`delete from seasons where group_id = $1`, [groupId]);
     await pool.query(`delete from scoring_configs where group_id = $1`, [groupId]);
     await pool.query(`delete from scoring_profiles where participant_id = $1`, [participantId]);
@@ -105,6 +106,8 @@ run.sequential("season and configuration lifecycle", () => {
       baselineStartsOn: "2027-01-01", baselineEndsOn: "2027-01-07", correlationId: randomUUID(),
     });
     seasonId = created.id;
+    // Only competing roster members are scored.
+    await pool.query(`insert into roster_places (season_id,participant_id,state,added_by,added_at,state_changed_at) values ($1,$2,'competing',$3,now(),now())`, [seasonId, participantId, adminId]);
     expect(created).toMatchObject({ state: "draft", mode: "simulation" });
     const activated = await activateSeason(adminId, {
       groupId, seasonId, reason: "Start synthetic calculation window", correlationId: randomUUID(),

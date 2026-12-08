@@ -50,6 +50,8 @@ run.sequential("daily update and auto-publish", () => {
     await freezeScoringConfig(adminId, { groupId, configId: config.id, effectiveFrom: new Date("2027-01-01T00:00:00Z"), reason: "Freeze", correlationId: randomUUID() }, new Date("2026-12-01T00:00:00Z"));
     const season = await createSeason(adminId, { groupId, configId: config.id, name: "Daily January", startsOn: "2027-01-01", endsOn: "2027-01-31", baselineStartsOn: "2027-01-01", baselineEndsOn: "2027-01-07", correlationId: randomUUID() });
     seasonId = season.id;
+    // Only competing roster members are scored.
+    await pool.query(`insert into roster_places (season_id,participant_id,state,added_by,added_at,state_changed_at) values ($1,$2,'competing',$3,now(),now())`, [seasonId, participantId, adminId]);
     await activateSeason(adminId, { groupId, seasonId, reason: "Start", correlationId: randomUUID() }, new Date("2027-01-01T00:00:00Z"));
   });
 
@@ -66,6 +68,7 @@ run.sequential("daily update and auto-publish", () => {
     await pool.query(`delete from outbox where recipient_email = $1`, [email]);
     await pool.query(`delete from publications where season_id = $1`, [seasonId]);
     await pool.query(`delete from calculation_runs where season_id = $1`, [seasonId]);
+    await pool.query(`delete from roster_places where season_id in (select id from seasons where group_id = $1)`, [groupId]);
     await pool.query(`delete from seasons where group_id = $1`, [groupId]);
     await pool.query(`delete from scoring_configs where group_id = $1`, [groupId]);
     await pool.query(`delete from participants where id = $1`, [participantId]);

@@ -2,13 +2,14 @@ import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
 
-import { and, count, eq, max } from "drizzle-orm";
+import { and, eq, max, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { publishCalculationInput, unpublishCalculationInput } from "@/contracts/seasons";
 import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
-import { auditEvents, calculationRuns, memberships, outbox, participants, publications, scoreSnapshots, seasons } from "@/server/db/schema";
+import { competesIn } from "@/server/db/competing";
+import { auditEvents, calculationRuns, outbox, participants, publications, scoreSnapshots, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
 import { user } from "@/server/db/auth-schema";
 import { publicationNotification } from "@/server/notifications/publication";
@@ -79,14 +80,16 @@ async function publishRun(input: { groupId: string; seasonId: string; runId: str
     const [priorForRun] = await tx.select({ id: publications.id }).from(publications).where(eq(publications.runId, run.id)).limit(1);
     if (priorForRun) throw new PublicationError("already_published");
 
-    const [participantCount] = await tx.select({ value: count() }).from(participants).where(and(eq(participants.groupId, season.groupId), eq(participants.participationStatus, "active")));
+    // Compared with how many participants the run scored, not who competes now: the roster can change between calculation and publication.
+    const [scored] = await tx.select({ value: sql<string | null>`${auditEvents.metadata}->>'participantCount'` }).from(auditEvents)
+      .where(and(eq(auditEvents.entityType, "calculation_run"), eq(auditEvents.entityId, run.id), eq(auditEvents.action, "calculation.completed"))).limit(1);
     const snapshots = await tx.select({
       id: scoreSnapshots.id, participantId: scoreSnapshots.participantId, eligibility: scoreSnapshots.eligibility,
       healthScore: scoreSnapshots.healthScore, improvementScore: scoreSnapshots.improvementScore, overallScore: scoreSnapshots.overallScore,
       healthRank: scoreSnapshots.healthRank, improvementRank: scoreSnapshots.improvementRank, overallRank: scoreSnapshots.overallRank,
       reasonCodes: scoreSnapshots.reasonCodes, createdAt: scoreSnapshots.createdAt,
     }).from(scoreSnapshots).where(eq(scoreSnapshots.runId, run.id)).orderBy(scoreSnapshots.participantId);
-    if (snapshots.length !== Number(participantCount?.value ?? 0)) throw new PublicationError("snapshot_set_incomplete");
+    if (scored?.value == null || snapshots.length !== Number(scored.value)) throw new PublicationError("snapshot_set_incomplete");
 
     const manifest = {
       schemaVersion: 1,
@@ -119,7 +122,7 @@ async function publishRun(input: { groupId: string; seasonId: string; runId: str
     }
     await tx.update(seasons).set({ currentPublicationId: created.id }).where(eq(seasons.id, season.id));
     const email = publicationEmail({ schedule: runSchedule(run.inputManifest), replacesEarlier: priorId !== null });
-    const recipients=email?await tx.select({participantId:participants.id,email:user.email}).from(participants).innerJoin(memberships,and(eq(memberships.groupId,participants.groupId),eq(memberships.userId,participants.userId))).innerJoin(user,eq(user.id,participants.userId)).where(and(eq(participants.groupId,season.groupId),eq(participants.participationStatus,"active"),eq(memberships.status,"active"))):[];
+    const recipients=email?await tx.select({participantId:participants.id,email:user.email}).from(participants).innerJoin(user,eq(user.id,participants.userId)).where(and(eq(participants.groupId,season.groupId),competesIn(season.id,participants.id))):[];
     const notification=publicationNotification(email??"published",season.name);
     if(recipients.length)await tx.insert(outbox).values(recipients.map(recipient=>({type:"season_publication",recipientEmail:recipient.email,subject:notification.subject,textBody:notification.textBody,deduplicationKey:`publication:${created.id}:participant:${recipient.participantId}`}))).onConflictDoNothing({target:outbox.deduplicationKey});
     await tx.insert(auditEvents).values({ ...input.publisher, action: priorId ? "publication.replacement_published" : "publication.published", entityType: "publication", entityId: created.id, revision: 1, reason: input.reason, correlationId: input.correlationId, metadata: { seasonId: season.id, runId: run.id, sequence, manifestHash, supersedesId: priorId } });
@@ -140,7 +143,7 @@ export async function unpublishCalculation(actorId: string, rawInput: z.input<ty
     if (publication.state !== "published") throw new PublicationError("not_current");
     await tx.update(publications).set({ state: "unpublished", unpublishedBy: actorId, unpublishedAt: now, unpublishReason: input.reason }).where(eq(publications.id, input.publicationId));
     await tx.update(seasons).set({ currentPublicationId: null }).where(eq(seasons.id, season.id));
-    const recipients=await tx.select({participantId:participants.id,email:user.email}).from(participants).innerJoin(memberships,and(eq(memberships.groupId,participants.groupId),eq(memberships.userId,participants.userId))).innerJoin(user,eq(user.id,participants.userId)).where(and(eq(participants.groupId,season.groupId),eq(participants.participationStatus,"active"),eq(memberships.status,"active")));
+    const recipients=await tx.select({participantId:participants.id,email:user.email}).from(participants).innerJoin(user,eq(user.id,participants.userId)).where(and(eq(participants.groupId,season.groupId),competesIn(season.id,participants.id)));
     const notification=publicationNotification("unpublished",season.name);
     if(recipients.length)await tx.insert(outbox).values(recipients.map(recipient=>({type:"season_publication_withdrawn",recipientEmail:recipient.email,subject:notification.subject,textBody:notification.textBody,deduplicationKey:`publication-withdrawn:${input.publicationId}:participant:${recipient.participantId}`}))).onConflictDoNothing({target:outbox.deduplicationKey});
     await tx.insert(auditEvents).values({ actorId, action: "publication.unpublished", entityType: "publication", entityId: input.publicationId, revision: 2, reason: input.reason, correlationId: input.correlationId, metadata: { seasonId: season.id } });
