@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { disputeEvents, disputes, measurements, memberships, participants } from "@/server/db/schema";
+import { AppBar } from "@/ui/app-bar";
 
 import { ParticipantDisputes } from "./participant-disputes";
 
@@ -23,7 +24,7 @@ export default async function DisputesPage() {
       .from(disputeEvents).innerJoin(disputes, eq(disputes.id, disputeEvents.disputeId))
       .where(eq(disputes.participantId, profile.id)).orderBy(disputeEvents.createdAt),
   ]);
-  return <ParticipantDisputes
+  return <><AppBar active="you" parent={{ href: "/profile/settings", label: "You" }} /><ParticipantDisputes
     userId={session.user.id}
     measurements={measurementRows.map((row) => ({ id: row.id, label: `${row.marker.replaceAll("_", " ")} · ${row.capturedAt.toLocaleDateString()}` }))}
     initialDisputes={disputeRows.map((row) => ({
@@ -31,5 +32,5 @@ export default async function DisputesPage() {
       measurementId: row.measurementId, createdAt: row.createdAt.toISOString(), resolvedAt: row.resolvedAt?.toISOString() ?? null,
       events: eventRows.filter((event) => event.disputeId === row.id).map((event) => ({ ...event, createdAt: event.createdAt.toISOString() })),
     }))}
-  />;
+  /></>;
 }

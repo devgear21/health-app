@@ -1,11 +1,11 @@
 import type { RosterState } from "@/domain/rosters/transition";
 
 /**
- * A reply notice is derived from something open that waits on the participant's answer (a roster place awaiting a reply;
- * later, an incoming friend request). Nothing is stored: the notice disappears by itself once the thing it comes from
+ * A reply notice is derived from something open that waits on the participant's answer (a roster place awaiting a reply, or
+ * an incoming friend request). Nothing is stored: the notice disappears by itself once the thing it comes from
  * changes. Each carries the two requests the dashboard sends for Accept and Decline.
  */
-export type ReplyNoticeKind = "roster_invite";
+export type ReplyNoticeKind = "roster_invite" | "friend_request";
 
 /** A same-origin JSON POST the notice sends when the participant answers. */
 export type NoticeReply = { href: string; body: Record<string, string> };
@@ -38,6 +38,23 @@ export function rosterInviteNotices(places: readonly RosterPlaceForNotice[]): Re
       kind: "roster_invite",
       text: `You've been added to ${place.seasonName} (${shortDate(place.startsOn)} to ${shortDate(place.endsOn)}). Do you want to compete?`,
       simulation: place.mode === "simulation",
+      accept: { href, body: { action: "accept" } },
+      decline: { href, body: { action: "decline" } },
+    };
+  });
+}
+
+type IncomingFriendRequestForNotice = { requestId: string; participantId: string; alias: string };
+
+/** One notice per open friend request someone sent the participant, answered through the friend action towards the sender. */
+export function friendRequestNotices(requests: readonly IncomingFriendRequestForNotice[]): ReplyNotice[] {
+  return requests.map((request) => {
+    const href = `/api/friends/${request.participantId}`;
+    return {
+      id: `friend_request:${request.requestId}`,
+      kind: "friend_request",
+      text: `${request.alias} sent you a friend request.`,
+      simulation: false,
       accept: { href, body: { action: "accept" } },
       decline: { href, body: { action: "decline" } },
     };

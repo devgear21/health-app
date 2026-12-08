@@ -208,6 +208,9 @@ body:has(.app-bar, .landing-shell) > .theme-toggle.is-floating { display: none; 
 .app-bar .theme-toggle, .landing-shell .theme-toggle { background: transparent; border-color: transparent; }
 .app-bar .theme-toggle:hover, .landing-shell .theme-toggle:hover { background: var(--raise); }
 .app-bar-right a:active { transform: scale(.9); }
+.app-bar .friends-link { background: transparent; border-color: transparent; color: var(--ink); position: relative; }
+.app-bar .friends-link:hover { background: var(--raise); }
+.friends-count { position: absolute; right: -.1rem; top: -.1rem; }
 .parent-link { align-items: center; border-radius: 999px; color: var(--ink); display: inline-flex; font-size: .9375rem; font-weight: 600; gap: .1rem; letter-spacing: -.01em; margin-left: -.6rem; min-height: 2.75rem; padding-right: .6rem; text-decoration: none; }
 .parent-link:active { transform: scale(.96); }
 /* The large title of a tab screen, drawn under the top row (Bricolage, as the reference's page titles). */
@@ -554,7 +557,9 @@ a.board-row:hover { background: rgb(var(--tint) / .07); }
 .board-person .marker-chips span + span::before { content: " · "; }
 .board-end { display: grid; gap: .2rem; justify-items: end; }
 .participants-row { grid-template-columns: auto minmax(0, 1fr) auto; }
-.participants-row .button { min-height: 2.25rem; padding: .35rem .9rem; }
+.participants-row .board-person a { color: inherit; overflow: hidden; text-decoration: none; text-overflow: ellipsis; }
+.participants-row .board-person a:hover { text-decoration: underline; }
+.participants-row .button {min-height: 2.25rem; padding: .35rem .9rem; }
 .season-picker { display: block; margin-bottom: 1rem; }
 .roster-reply { display: grid; gap: .35rem; justify-items: end; }
 .roster-reply small { color: var(--muted); font-size: .75rem; max-width: 14rem; text-align: right; }

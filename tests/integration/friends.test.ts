@@ -101,6 +101,20 @@ run("friends", () => {
     expect(aliases(await friendsOf(people.ana))).toEqual(["BEN", "DI"]);
   });
 
+  it("shows an incoming request as a dashboard notice and on the app bar badge until it is answered", async () => {
+    await act("cy", "send", "ana");
+    const { openReplyNotices } = await import("@/server/services/notices");
+    const { incomingFriendRequestCountForUser } = await import("@/server/services/friends");
+    const notices = (await openReplyNotices(people.ana)).filter((notice) => notice.kind === "friend_request");
+    expect(notices.map((notice) => notice.text)).toEqual(["CY sent you a friend request."]);
+    expect(notices[0]?.accept).toEqual({ href: `/api/friends/${people.cy}`, body: { action: "accept" } });
+    expect(await incomingFriendRequestCountForUser(users.ana)).toBe(1);
+    expect(await incomingFriendRequestCountForUser(users.ed)).toBeNull();
+    await act("ana", "decline", "cy");
+    expect((await openReplyNotices(people.ana)).filter((notice) => notice.kind === "friend_request")).toEqual([]);
+    expect(await incomingFriendRequestCountForUser(users.ana)).toBe(0);
+  });
+
   it("lets either friend unfriend the other without them being told", async () => {
     expect(await act("ben", "unfriend", "ana")).toEqual({ participantId: people.ana, relation: "add" });
     const { friendsOf } = await import("@/server/services/friends");

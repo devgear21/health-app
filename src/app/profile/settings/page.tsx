@@ -12,6 +12,7 @@ import { db } from "@/server/db";
 import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups, measurements, memberships, participants, publications, roleGrants, scoreSnapshots, scoringProfiles, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
 import { adminSectionsForRoles } from "@/server/services/admin-sections";
+import { AppBar } from "@/ui/app-bar";
 
 import { ProfileSettings } from "./profile-settings";
 
@@ -119,7 +120,7 @@ export default async function ProfileSettingsPage() {
     const value = values.value ?? values.duration;
     return typeof value === "string" ? `${value} ${unit}` : unit;
   };
-  return <ProfileSettings
+  return <><AppBar active="you" title="You" /><ProfileSettings
     groupName={profile.groupName}
     adminLinks={adminLinks}
     email={session.user.email}
@@ -145,5 +146,5 @@ export default async function ProfileSettingsPage() {
     }))}
     evidenceFiles={fileRows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }))}
     deletionRequest={deletionRows[0] ? { ...deletionRows[0], createdAt: deletionRows[0].createdAt.toISOString(), resolvedAt: deletionRows[0].resolvedAt?.toISOString() ?? null } : null}
-  />;
+  /></>;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { rosterInviteNotices } from "@/domain/notices/reply-notices";
+import { friendRequestNotices, rosterInviteNotices } from "@/domain/notices/reply-notices";
 
 const SEASON = "11111111-1111-4111-8111-111111111111";
 
@@ -43,5 +43,28 @@ describe("roster invitation notices", () => {
     const other = "22222222-2222-4222-8222-222222222222";
     const notices = rosterInviteNotices([place(), place({ seasonId: other, seasonName: "Summer 2027" })]);
     expect(notices.map((notice) => notice.id)).toEqual([`roster_invite:${SEASON}`, `roster_invite:${other}`]);
+  });
+});
+
+describe("friend request notices", () => {
+  const SENDER = "33333333-3333-4333-8333-333333333333";
+  const request = { requestId: "44444444-4444-4444-8444-444444444444", participantId: SENDER, alias: "Kestrel" };
+
+  it("tells the participant who asked to be friends", () => {
+    const [notice] = friendRequestNotices([request]);
+    expect(notice?.text).toBe("Kestrel sent you a friend request.");
+    expect(notice?.kind).toBe("friend_request");
+    expect(notice?.simulation).toBe(false);
+  });
+
+  it("answers through the friend action towards the sender", () => {
+    const [notice] = friendRequestNotices([request]);
+    expect(notice?.accept).toEqual({ href: `/api/friends/${SENDER}`, body: { action: "accept" } });
+    expect(notice?.decline).toEqual({ href: `/api/friends/${SENDER}`, body: { action: "decline" } });
+  });
+
+  it("gives each incoming request its own notice, keyed by the request", () => {
+    const other = { requestId: "55555555-5555-4555-8555-555555555555", participantId: "66666666-6666-4666-8666-666666666666", alias: "Heron" };
+    expect(friendRequestNotices([request, other]).map((notice) => notice.id)).toEqual([`friend_request:${request.requestId}`, `friend_request:${other.requestId}`]);
   });
 });

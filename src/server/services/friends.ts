@@ -178,6 +178,13 @@ export async function incomingFriendRequestCount(participantId: string): Promise
   return row?.count ?? 0;
 }
 
+/** The app bar badge for a signed-in user: their incoming open requests, or null when they are not an active member. */
+export async function incomingFriendRequestCountForUser(userId: string): Promise<number | null> {
+  const [self] = await db.select({ id: participants.id }).from(participants).innerJoin(memberships, membershipOf)
+    .where(and(eq(participants.userId, userId), activeMember)).limit(1);
+  return self ? incomingFriendRequestCount(self.id) : null;
+}
+
 /**
  * Deletes every friendship and friend request (any state, either direction) of a participant, inside the caller's
  * transaction: for removing a member and executing a data deletion.

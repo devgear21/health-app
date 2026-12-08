@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import type { NoticeReply, ReplyNotice } from "@/domain/notices/reply-notices";
 
-/** Notices waiting on the participant's answer (roster invitations), each with Accept and Decline. Sits with the expiry notices. */
+/** Notices waiting on the participant's answer (roster invitations, incoming friend requests), each with Accept and Decline. Sits with the expiry notices. */
 export function ReplyNotices({ notices }: { notices: ReplyNotice[] }) {
   const router = useRouter();
   const [answered, setAnswered] = useState<string[]>([]);

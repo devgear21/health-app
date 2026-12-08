@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { authClient } from "@/lib/auth-client";
-import { AppBar } from "@/ui/app-bar";
 import { displayScore } from "@/domain/leaderboard/projection";
 import { Avatar } from "@/ui/avatar";
 import { Icon } from "@/ui/icons";
@@ -162,7 +161,7 @@ export function ProfileSettings(props: {
   const season = props.seasonStatus;
   const signOut = () => authClient.signOut({ fetchOptions: { onSuccess: () => { router.push("/sign-in"); router.refresh(); } } });
   return (
-    <><AppBar active="you" title="You" /><main className="settings-shell">
+    <><main className="settings-shell">
       <header className="cover-card">
         <span className="cover" aria-hidden="true" />
         <div className="cover-body">

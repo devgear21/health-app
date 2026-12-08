@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type IconName = "home" | "board" | "plus" | "progress" | "user" | "arrow-right" | "arrow-up-right" | "arrow-up" | "arrow-down" | "chevron-right" | "chevron-left" | "verified" | "award" | "clock" | "history" | "lock" | "pencil" | "scale" | "eye" | "mail" | "sun" | "moon";
+export type IconName = "home" | "board" | "plus" | "progress" | "user" | "people" | "arrow-right" | "arrow-up-right" | "arrow-up" | "arrow-down" | "chevron-right" | "chevron-left" | "verified" | "award" | "clock" | "history" | "lock" | "pencil" | "scale" | "eye" | "mail" | "sun" | "moon";
 
 const paths: Record<IconName, ReactNode> = {
   home: <><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" /></>,
@@ -8,6 +8,7 @@ const paths: Record<IconName, ReactNode> = {
   plus: <><path d="M12 5v14" /><path d="M5 12h14" /></>,
   progress: <><path d="M4 4v15a1 1 0 0 0 1 1h15" /><path d="m7.5 15 4-4.5 3 2.5 5-6" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c.9-3.7 3.8-5.8 7.5-5.8s6.6 2.1 7.5 5.8" /></>,
+  people: <><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 20c.7-3.4 3.2-5.4 6.5-5.4s5.8 2 6.5 5.4" /><path d="M15 5.2a3.5 3.5 0 0 1 0 6.6" /><path d="M17.5 14.9c2.2.6 3.6 2.4 4 5.1" /></>,
   "arrow-right": <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
   "arrow-up-right": <><path d="M7 17 17 7" /><path d="M9 7h8v8" /></>,
   "arrow-up": <><path d="M12 19V5" /><path d="m6 11 6-6 6 6" /></>,
