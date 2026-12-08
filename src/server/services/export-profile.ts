@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, eq, max } from "drizzle-orm";
 
 import { db } from "@/server/db";
-import { auditEvents, badgeAwards, consentEvents, disputeEvents, disputes, evidenceFiles, evidenceReviews, measurements, memberships, participants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
+import { auditEvents, badgeAwards, consentEvents, deviceConnections, disputeEvents, disputes, evidenceFiles, evidenceReviews, markerSources, measurements, memberships, participants, scoreSnapshots, scoringProfiles, wearableDailyValues } from "@/server/db/schema";
 import { friendsOf, incomingFriendRequests, sentFriendRequests } from "@/server/services/friends";
 import { ProfileSettingsError } from "@/server/services/profile-settings";
 import { participantRosterPlaces } from "@/server/services/season-roster";
@@ -101,6 +101,32 @@ export async function exportOwnProfile(userId: string, correlationId: string, ex
         .where(eq(disputes.participantId, profile.id)).orderBy(asc(disputeEvents.createdAt)),
     ]);
 
+    // Wearables: the connections without their tokens or ingest token hash, which are credentials rather than data.
+    const [connectionRows, sourceRows, dailyValueRows] = await Promise.all([
+      tx.select({
+        id: deviceConnections.id,
+        provider: deviceConnections.provider,
+        externalUserId: deviceConnections.externalUserId,
+        scopes: deviceConnections.scopes,
+        bodyFatCondition: deviceConnections.bodyFatCondition,
+        connectedAt: deviceConnections.connectedAt,
+        revokedAt: deviceConnections.revokedAt,
+        lastSyncedAt: deviceConnections.lastSyncedAt,
+      }).from(deviceConnections).where(eq(deviceConnections.participantId, profile.id)).orderBy(asc(deviceConnections.connectedAt)),
+      tx.select({ marker: markerSources.marker, connectionId: markerSources.connectionId, updatedAt: markerSources.updatedAt })
+        .from(markerSources).where(eq(markerSources.participantId, profile.id)).orderBy(asc(markerSources.marker)),
+      tx.select({
+        connectionId: wearableDailyValues.connectionId,
+        metric: wearableDailyValues.metric,
+        localDate: wearableDailyValues.localDate,
+        value: wearableDailyValues.value,
+        sourceRecordId: wearableDailyValues.sourceRecordId,
+        sourcePayload: wearableDailyValues.sourcePayload,
+        createdAt: wearableDailyValues.createdAt,
+        updatedAt: wearableDailyValues.updatedAt,
+      }).from(wearableDailyValues).where(eq(wearableDailyValues.participantId, profile.id)).orderBy(asc(wearableDailyValues.localDate), asc(wearableDailyValues.metric)),
+    ]);
+
     const [rosterRows, friendRows, incomingRows, sentRows] = await Promise.all([
       participantRosterPlaces(profile.id), friendsOf(profile.id), incomingFriendRequests(profile.id), sentFriendRequests(profile.id),
     ]);
@@ -137,6 +163,8 @@ export async function exportOwnProfile(userId: string, correlationId: string, ex
         rosterPlaceCount: rosterPlaces.length,
         friendCount: friends.length,
         openFriendRequestCount: friendRequests.incoming.length + friendRequests.sent.length,
+        deviceConnectionCount: connectionRows.length,
+        wearableDailyValueCount: dailyValueRows.length,
       },
     });
 
@@ -169,6 +197,9 @@ export async function exportOwnProfile(userId: string, correlationId: string, ex
       rosterPlaces,
       friends,
       friendRequests,
+      deviceConnections: connectionRows,
+      markerSources: sourceRows,
+      wearableDailyValues: dailyValueRows,
     };
   });
 }

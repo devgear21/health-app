@@ -48,6 +48,9 @@ run("participant data export: rosters and friends", () => {
     await pool.query(`delete from scoring_configs where id=$1`, [configId]);
     await pool.query(`delete from friend_requests where group_id=$1`, [groupId]);
     await pool.query(`delete from friendships where group_id=$1`, [groupId]);
+    await pool.query(`delete from wearable_daily_values where participant_id=$1`, [participantId]);
+    await pool.query(`delete from marker_sources where participant_id=$1`, [participantId]);
+    await pool.query(`delete from device_connections where participant_id=$1`, [participantId]);
     await pool.query(`delete from scoring_profiles where participant_id=$1`, [participantId]);
     await pool.query(`delete from consent_events where participant_id=$1`, [participantId]);
     await pool.query(`delete from participants where group_id=$1`, [groupId]);
@@ -72,5 +75,30 @@ run("participant data export: rosters and friends", () => {
     });
     const audit = await pool.query(`select metadata from audit_events where entity_id=$1 and action='participant.data_exported'`, [participantId]);
     expect(audit.rows[0].metadata).toMatchObject({ rosterPlaceCount: 1, friendCount: 1, openFriendRequestCount: 2 });
+  });
+
+  it("includes device connections without their secrets, Marker Sources and nightly wearable values", async () => {
+    const { exportOwnProfile } = await import("@/server/services/export-profile");
+    const connectionId = randomUUID();
+    const externalUserId = `export-whoop-${randomUUID()}`;
+    await pool.query(
+      `insert into device_connections (id,participant_id,provider,external_user_id,access_token_ciphertext,refresh_token_ciphertext,apple_ingest_token_hash,scopes,connected_at) values ($1,$2,'whoop',$3,'v1:secret-access','v1:secret-refresh',$4,'read:sleep','2026-10-01T08:00:00Z')`,
+      [connectionId, participantId, externalUserId, `secret-hash-${randomUUID()}`],
+    );
+    await pool.query(`insert into marker_sources (participant_id,marker,connection_id) values ($1,'sleep',$2)`, [participantId, connectionId]);
+    await pool.query(`insert into wearable_daily_values (participant_id,connection_id,metric,local_date,value,source_record_id) values ($1,$2,'resting_heart_rate','2026-10-20','52','whoop:recovery:export')`, [participantId, connectionId]);
+
+    const exported = await exportOwnProfile(userId, randomUUID(), new Date("2026-10-23T12:00:00Z"));
+    expect(exported.deviceConnections).toEqual([{
+      id: connectionId, provider: "whoop", externalUserId, scopes: "read:sleep", bodyFatCondition: "other_time",
+      connectedAt: new Date("2026-10-01T08:00:00Z"), revokedAt: null, lastSyncedAt: null,
+    }]);
+    expect(exported.markerSources).toEqual([{ marker: "sleep", connectionId, updatedAt: expect.any(Date) }]);
+    expect(exported.wearableDailyValues).toEqual([{
+      connectionId, metric: "resting_heart_rate", localDate: "2026-10-20", value: "52", sourceRecordId: "whoop:recovery:export", sourcePayload: {}, createdAt: expect.any(Date), updatedAt: expect.any(Date),
+    }]);
+    expect(JSON.stringify(exported)).not.toMatch(/secret-/);
+    const audit = await pool.query(`select metadata from audit_events where entity_id=$1 and action='participant.data_exported' order by revision desc limit 1`, [participantId]);
+    expect(audit.rows[0].metadata).toMatchObject({ deviceConnectionCount: 1, wearableDailyValueCount: 1 });
   });
 });

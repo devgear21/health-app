@@ -274,7 +274,7 @@ export function ProfileSettings(props: {
         </details>
       </section>
 
-      {props.devices.length > 0 && <DevicesSection devices={props.devices} whoopOutcome={props.whoopOutcome} />}
+      {props.devices.length > 0 && <DevicesSection devices={props.devices} whoopOutcome={props.whoopOutcome} syncPaused={decisions.health_data_processing !== "granted"} />}
 
       <section className="you-section" aria-labelledby="data-heading">
         <p className="section-lead">Readings and files</p>

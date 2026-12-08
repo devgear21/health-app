@@ -111,3 +111,28 @@ export async function syncWhoopConnection(connectionId: string, days: number, de
   if (nightly.status !== "ok") return { status: nightly.status };
   return { status: "ok", sleeps: measured.results.length, nights: nightly.written };
 }
+
+/** A WHOOP connection's sealed tokens, as they were before a disconnect or erasure cleared them. */
+export type SealedWhoopTokens = { accessTokenCiphertext: string | null; refreshTokenCiphertext: string | null; accessTokenExpiresAt: Date | null };
+
+/**
+ * Revokes the grant at WHOOP, best effort: true once WHOOP confirms. Uses the stored access token while it is fresh,
+ * otherwise refreshes first. A failure (WHOOP down, the grant already revoked, a poll that rotated the refresh token
+ * a moment earlier) answers false; the caller has already stopped syncing and cleared the tokens either way.
+ */
+export async function revokeWhoopAccess(sealedTokens: SealedWhoopTokens, deps: WhoopDeps): Promise<boolean> {
+  try {
+    const now = deps.now?.() ?? new Date();
+    const { accessTokenCiphertext, refreshTokenCiphertext, accessTokenExpiresAt } = sealedTokens;
+    let accessToken = accessTokenCiphertext && accessTokenExpiresAt && accessTokenExpiresAt.getTime() > now.getTime() + 60_000
+      ? decryptToken(accessTokenCiphertext, deps.tokenKey) : null;
+    if (!accessToken && refreshTokenCiphertext) {
+      accessToken = (await refreshTokens(deps.config, decryptToken(refreshTokenCiphertext, deps.tokenKey), { fetch: deps.fetch, now: now.getTime() })).accessToken;
+    }
+    if (!accessToken) return false;
+    await whoopApi(accessToken, { fetch: deps.fetch, wait: deps.wait }).revokeAccess();
+    return true;
+  } catch {
+    return false;
+  }
+}

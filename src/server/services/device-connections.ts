@@ -7,12 +7,13 @@ import { z } from "zod";
 
 import { providerInput, setMarkerSourceInput } from "@/contracts/devices";
 import { manualPrefill, switchMarkerSource, syncedMarkers, type ManualPrefill, type Provider, type SyncedMarker } from "@/domain/integrations/marker-source";
-import { db } from "@/server/db";
+import { db, type Tx } from "@/server/db";
 import { activeMemberScope } from "@/server/db/active-member";
 import { recordAuditEvent } from "@/server/db/audit";
 import { superseded } from "@/server/db/measurement-status";
 import { deviceConnections, markerSources, measurements } from "@/server/db/schema";
 import { liveMarkerSourceState, lockParticipant } from "@/server/integrations/marker-source-state";
+import { revokeAtProvider, revokeDepsFromEnv, type ProviderRevocation, type RevokeDeps } from "@/server/integrations/revoke";
 
 export type DeviceConnectionErrorCode = "not_a_member" | "not_connected" | "cannot_supply";
 
@@ -80,25 +81,40 @@ export async function setOwnMarkerSource(userId: string, rawInput: z.input<typeo
 }
 
 /**
- * Disconnects a provider: no new Synced Measurements arrive and its credentials are cleared. Measurements already
- * received are kept. Revoking the token at the provider itself belongs to that provider's adapter.
+ * Sync resumes after health-data consent is granted again (spec "Consent"). Nothing was stored during the pause, so each
+ * live WHOOP connection asks the worker for a 30-day pull; Apple's 30 days come when the participant re-exports.
+ * Call inside the transaction that records the grant, with the participant locked.
  */
-export async function disconnectOwnDevice(userId: string, requestedProvider: string): Promise<void> {
+export async function requestResumePull(tx: Tx, participantId: string, now: Date): Promise<void> {
+  await tx.update(deviceConnections).set({ backfillRequestedAt: now })
+    .where(and(eq(deviceConnections.participantId, participantId), eq(deviceConnections.provider, "whoop"), isNull(deviceConnections.revokedAt)));
+}
+
+/**
+ * Disconnects a provider: no new Synced Measurements arrive, its credentials are cleared and its markers lose it as
+ * their Marker Source. Measurements already received are kept. Once that has committed, the WHOOP grant is revoked at
+ * WHOOP, best effort; the answer says whether the provider confirmed.
+ */
+export async function disconnectOwnDevice(userId: string, requestedProvider: string, deps: RevokeDeps = revokeDepsFromEnv()): Promise<{ provider: ProviderRevocation }> {
   const provider = providerInput.parse(requestedProvider);
   const { participantId } = await scopeOf(userId);
-  await db.transaction(async (tx) => {
+  const released = await db.transaction(async (tx) => {
     await lockParticipant(tx, participantId);
-    const [connection] = await tx.update(deviceConnections).set({
+    const live = and(eq(deviceConnections.participantId, participantId), eq(deviceConnections.provider, provider), isNull(deviceConnections.revokedAt));
+    const [tokens] = await tx.select({ id: deviceConnections.id, accessTokenCiphertext: deviceConnections.accessTokenCiphertext, refreshTokenCiphertext: deviceConnections.refreshTokenCiphertext, accessTokenExpiresAt: deviceConnections.accessTokenExpiresAt })
+      .from(deviceConnections).where(live).limit(1);
+    if (!tokens) throw new DeviceConnectionError("not_connected");
+    await tx.update(deviceConnections).set({
       revokedAt: new Date(), accessTokenCiphertext: null, refreshTokenCiphertext: null, accessTokenExpiresAt: null, appleIngestTokenHash: null,
-    }).where(and(eq(deviceConnections.participantId, participantId), eq(deviceConnections.provider, provider), isNull(deviceConnections.revokedAt)))
-      .returning({ id: deviceConnections.id });
-    if (!connection) throw new DeviceConnectionError("not_connected");
-    await tx.delete(markerSources).where(eq(markerSources.connectionId, connection.id));
+    }).where(eq(deviceConnections.id, tokens.id));
+    await tx.delete(markerSources).where(eq(markerSources.connectionId, tokens.id));
     await recordAuditEvent(tx, {
-      actorId: userId, action: "device_connection.disconnected", entityType: "device_connection", entityId: connection.id, reason: "participant_choice", correlationId: randomUUID(),
+      actorId: userId, action: "device_connection.disconnected", entityType: "device_connection", entityId: tokens.id, reason: "participant_choice", correlationId: randomUUID(),
       metadata: { participantId, provider },
     });
+    return { provider, ...tokens };
   });
+  return { provider: await revokeAtProvider(released, deps) };
 }
 
 /**

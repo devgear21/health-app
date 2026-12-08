@@ -16,10 +16,10 @@ An approval record is not itself deletion. Destructive execution must be separat
 
 The executor must inventory, at minimum:
 
-1. account identity, credentials, sessions and provider tokens;
+1. account identity, credentials, sessions and provider tokens, including wearable Device Connections (sealed WHOOP tokens, the Apple ingest token hash);
 2. membership, role grants, profile attributes and optional photo;
 3. consent and scoring-profile history;
-4. measurements, reviews, correction lineage, imports and private evidence objects;
+4. measurements, reviews, correction lineage, imports, private evidence objects, Marker Source choices and raw wearable daily values;
 5. disputes and their event history;
 6. calculation snapshots, badges and published leaderboard history;
 7. audit records, notification records and encrypted backup copies.
@@ -30,13 +30,13 @@ Open disputes, published snapshots, active legal holds, or an unapproved retenti
 
 - Recheck the request under a database lock and require `approved_for_execution`.
 - Require the exact approved retention-policy version and a one-time execution correlation ID.
-- Revoke sessions and provider credentials before removing other eligible data.
+- Revoke sessions and provider credentials before removing other eligible data. Each live WHOOP grant is revoked at WHOOP, best effort; the erasure summary records `revoked` or `not_revoked` per connection (`local_only` for Apple, where deleting the token hash is the revocation). A `not_revoked` grant can no longer be used by this service because its tokens are deleted; the participant can also remove the app from their WHOOP account.
 - Remove private objects with path-safe storage operations and verify absence.
 - Delete or irreversibly pseudonymize eligible database fields in dependency order.
 - Preserve only records covered by the approved exception; minimize retained content and record the basis without copying health values into audit metadata.
 - Record counts, category outcomes, policy version and verification result in the deletion-request audit history.
 - Make retries safe; a repeated correlation ID must return the original outcome rather than perform a second mutation.
-- Account for backup expiry separately. Do not rewrite immutable encrypted backups; record the maximum residual lifetime and prevent ordinary restoration from reactivating erased identities.
+- Account for backup expiry separately. Backups hold Device Connection rows with tokens sealed by `WEARABLE_TOKEN_KEY`, which is not in the backup; a restore after an erasure must not resume polling an erased participant's connections. Do not rewrite immutable encrypted backups; record the maximum residual lifetime and prevent ordinary restoration from reactivating erased identities.
 
 ## Verification and closeout
 

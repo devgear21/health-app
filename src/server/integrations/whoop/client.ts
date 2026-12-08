@@ -10,6 +10,8 @@ import { WHOOP_BASE_URL } from "@/server/integrations/whoop/oauth";
 const PAGE_SIZE = 25;
 const MAX_RATE_LIMIT_RETRIES = 3;
 const MAX_WAIT_MS = 60_000;
+/** A revoke runs while the participant waits (disconnect) or inside an erasure, so it gives up rather than hang. */
+const REVOKE_TIMEOUT_MS = 10_000;
 
 export class WhoopApiError extends Error {
   constructor(readonly status: number, path: string) {
@@ -60,6 +62,14 @@ export function whoopApi(accessToken: string, options: WhoopClientOptions = {}) 
     recoveries: (window: WhoopWindow) => collection<WhoopRecovery>("/v2/recovery", window),
     /** WHOOP's id for the member, stored as the connection's external user id. */
     userId: async () => String((await get<{ user_id: number }>("/v2/user/profile/basic")).user_id),
+    /** Ends this app's access to the member's WHOOP data, so every token issued under the grant stops working. */
+    revokeAccess: async () => {
+      const path = "/v2/user/access";
+      const response = await fetchImpl(new URL(`${WHOOP_BASE_URL}/developer${path}`), {
+        method: "DELETE", headers: { authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
+      });
+      if (!response.ok) throw new WhoopApiError(response.status, path);
+    },
   };
 }
 

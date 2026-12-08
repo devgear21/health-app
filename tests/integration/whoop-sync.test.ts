@@ -19,6 +19,11 @@ function fakeWhoop(whoopUserId: number) {
     refreshTokensSeen: [] as string[],
     apiCalls: 0,
     revoked: false,
+    /** The `start` of each recovery read, so a test can tell a 3-day poll from a 30-day pull. */
+    recoveryStarts: [] as string[],
+    /** The bearer token of each revoke request, and whether WHOOP should refuse the next one. */
+    revocations: [] as string[],
+    revokeFails: false,
   };
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -34,9 +39,14 @@ function fakeWhoop(whoopUserId: number) {
       }
       return json({ access_token: `access-${name}`, refresh_token: `refresh-${name}`, expires_in: 3600, scope: "read:recovery read:sleep read:profile read:body_measurement offline", token_type: "bearer" });
     }
+    if (url.pathname === "/developer/v2/user/access" && init?.method === "DELETE") {
+      state.revocations.push(new Headers(init.headers).get("authorization")!);
+      return state.revokeFails ? json({}, 500) : new Response(null, { status: 204 });
+    }
     state.apiCalls += 1;
     if (url.pathname === "/developer/v2/user/profile/basic") return json({ user_id: whoopUserId, email: "fake@example.invalid", first_name: "F", last_name: "W" });
     if (url.pathname === "/developer/v2/activity/sleep") return json({ records: state.sleeps, next_token: null });
+    if (url.pathname === "/developer/v2/recovery") state.recoveryStarts.push(url.searchParams.get("start")!);
     if (url.pathname === "/developer/v2/recovery") return json({ records: state.recoveries, next_token: null });
     return json({}, 404);
   }) as typeof fetch;
@@ -154,7 +164,19 @@ run.sequential("WHOOP connect and poll", () => {
     expect(await runWhoopPollOnce(deps, hours(13))).toMatchObject({ polled: 1, failed: 0 });
     expect(whoop.state.apiCalls).toBe(callsBefore);
     expect(whoop.state.refreshTokensSeen).toHaveLength(refreshesBefore);
-    await pool.query(`insert into consent_events (participant_id, actor_id, purpose, notice_version, decision) values ($1, $2, 'health_data_processing', 'draft-test', 'granted')`, [participants[0], users[0]]);
+  });
+
+  it("pulls the last 30 days on the first poll after health-data consent is granted again", async () => {
+    const { runWhoopPollOnce } = await import("@/server/jobs/whoop-poll");
+    const { recordOwnConsent } = await import("@/server/services/profile-settings");
+    await recordOwnConsent(users[0]!, { purpose: "health_data_processing", decision: "granted" });
+    expect(await runWhoopPollOnce(deps, hours(13.1))).toMatchObject({ polled: 1, failed: 0 });
+    expect(whoop.state.recoveryStarts.at(-1)).toBe(new Date(hours(13.1).getTime() - 30 * 86_400_000).toISOString());
+    expect((await connection()).backfill_requested_at).toBeNull();
+
+    // Granting again while already granted is not a resume: the routine 6-hourly poll carries on.
+    await recordOwnConsent(users[0]!, { purpose: "health_data_processing", decision: "granted" });
+    expect(await runWhoopPollOnce(deps, hours(13.2))).toMatchObject({ polled: 0 });
   });
 
   it("counts a revoked WHOOP grant as a failed poll and keeps the other connections going", async () => {
@@ -162,5 +184,26 @@ run.sequential("WHOOP connect and poll", () => {
     whoop.state.revoked = true;
     expect(await runWhoopPollOnce(deps, hours(20))).toMatchObject({ polled: 1, failed: 1 });
     expect((await connection()).last_poll_at).toEqual(hours(20));
+  });
+
+  it("disconnecting revokes access at WHOOP and clears the stored tokens, keeping the measurements", async () => {
+    const { disconnectOwnDevice } = await import("@/server/services/device-connections");
+    whoop.state.revoked = false;
+    const measurementsBefore = (await sleeps()).length;
+    // The stored access token has expired, so a fresh one is fetched first and that is the one revoked.
+    expect(await disconnectOwnDevice(users[0]!, "whoop", { whoop: deps })).toEqual({ provider: "revoked" });
+    expect(whoop.state.revocations.at(-1)).toMatch(/^Bearer access-rotated-\d+$/);
+    const row = (await pool.query(`select revoked_at, access_token_ciphertext, refresh_token_ciphertext from device_connections where participant_id = $1 order by connected_at desc limit 1`, [participants[0]])).rows[0];
+    expect(row).toMatchObject({ revoked_at: expect.any(Date), access_token_ciphertext: null, refresh_token_ciphertext: null });
+    expect(await sleeps()).toHaveLength(measurementsBefore);
+  });
+
+  it("still disconnects when WHOOP cannot be reached to revoke", async () => {
+    const { connectWhoop } = await import("@/server/integrations/whoop/connection");
+    const { disconnectOwnDevice } = await import("@/server/services/device-connections");
+    expect(await connectWhoop(users[0]!, "code-3", deps)).toBe("connected");
+    whoop.state.revokeFails = true;
+    expect(await disconnectOwnDevice(users[0]!, "whoop", { whoop: deps })).toEqual({ provider: "not_revoked" });
+    expect(await connection()).toBeUndefined();
   });
 });

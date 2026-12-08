@@ -50,6 +50,9 @@ run.sequential("data deletion requests", () => {
     await pool.query(`delete from role_grants where group_id=$1`, [groupId]);
     await pool.query(`delete from friend_requests where group_id=$1`, [groupId]);
     await pool.query(`delete from friendships where group_id=$1`, [groupId]);
+    await pool.query(`delete from wearable_daily_values where participant_id=$1`, [participantId]);
+    await pool.query(`delete from marker_sources where participant_id=$1`, [participantId]);
+    await pool.query(`delete from device_connections where participant_id=$1`, [participantId]);
     await pool.query(`delete from participants where group_id=$1`, [groupId]);
     await pool.query(`delete from memberships where group_id=$1`, [groupId]);
     await pool.query(`delete from groups where id=$1`, [groupId]);
@@ -123,8 +126,13 @@ run.sequential("data deletion requests", () => {
     await pool.query(`insert into friendships (group_id,participant_low_id,participant_high_id) values ($1,$2,$3)`, [groupId, low, high]);
     await pool.query(`insert into friend_requests (group_id,sender_id,recipient_id,state,state_changed_at) values ($1,$2,$3,'accepted',now()),($1,$3,$2,'declined',now())`, [groupId, participantId, friendId]);
     await pool.query(`insert into roster_places (season_id,participant_id,state,added_by,added_at,state_changed_at) values ($1,$2,'competing',$3,now(),now())`, [seasonId, participantId, administratorId]);
+    const [whoopConnectionId, appleConnectionId] = [randomUUID(), randomUUID()];
+    await pool.query(`insert into device_connections (id,participant_id,provider,external_user_id,access_token_ciphertext,refresh_token_ciphertext,connected_at) values ($1,$3,'whoop',$4,'v1:a:b:c','v1:d:e:f',now()),($2,$3,'apple_hae',null,null,null,now())`, [whoopConnectionId, appleConnectionId, participantId, `rights-whoop-${randomUUID()}`]);
+    await pool.query(`update device_connections set apple_ingest_token_hash=$2 where id=$1`, [appleConnectionId, `rights-hash-${randomUUID()}`]);
+    await pool.query(`insert into marker_sources (participant_id,marker,connection_id) values ($1,'sleep',$2)`, [participantId, appleConnectionId]);
+    await pool.query(`insert into wearable_daily_values (participant_id,connection_id,metric,local_date,value,source_record_id) values ($1,$2,'resting_heart_rate','2026-10-20','52','whoop:recovery:rights')`, [participantId, whoopConnectionId]);
     const result = await executeDeletionRequest(administratorId, execution, new Date("2026-10-23T15:00:00Z"));
-    expect(result).toMatchObject({ replayed: false, summary: { measurements: 1, scoringProfiles: 1, snapshots: 1, disputes: 1, evidenceFiles: 1, friendships: 1, friendRequests: 2, privateObjectsStaged: 2, consentsRetained: 1, auditHistoryRetained: true } });
+    expect(result).toMatchObject({ replayed: false, summary: { deviceConnections: 2, wearableDailyValues: 1, providerRevocations: ["not_revoked", "local_only"], measurements: 1, scoringProfiles: 1, snapshots: 1, disputes: 1, evidenceFiles: 1, friendships: 1, friendRequests: 2, privateObjectsStaged: 2, consentsRetained: 1, auditHistoryRetained: true } });
     const replay = await executeDeletionRequest(administratorId, execution, new Date("2026-10-23T16:00:00Z"));
     expect(replay).toMatchObject({ replayed: true, executedAt: new Date("2026-10-23T15:00:00Z") });
     await expect(readPrivateFile(evidenceKey)).rejects.toMatchObject({ code: "ENOENT" });
@@ -132,6 +140,8 @@ run.sequential("data deletion requests", () => {
     const state = await pool.query(`select p.alias,p.participation_status,p.photo_storage_key,m.status,u.email,u.email_verified,(select count(*) from measurements where participant_id=$1) as measurements,(select count(*) from scoring_profiles where participant_id=$1) as profiles,(select count(*) from consent_events where participant_id=$1) as consents,(select count(*) from session where user_id=$2) as sessions,(select count(*) from account where user_id=$2) as accounts,(select count(*) from audit_events where entity_type='deletion_request' and entity_id=$3) as audits from participants p join memberships m on m.group_id=p.group_id and m.user_id=p.user_id join "user" u on u.id=p.user_id where p.id=$1`, [participantId, participantUserId, request.id]);
     expect(state.rows[0]).toMatchObject({ participation_status: "removed", photo_storage_key: null, status: "removed", email: `deleted+${participantUserId}@example.invalid`, email_verified: false, measurements: "0", profiles: "0", consents: "1", sessions: "0", accounts: "0", audits: "3" });
     const kept = await pool.query(`select (select count(*) from friendships where participant_low_id=$1 or participant_high_id=$1) as friendships,(select count(*) from friend_requests where sender_id=$1 or recipient_id=$1) as friend_requests,(select count(*) from roster_places where participant_id=$1) as roster_places,(select alias from participants where id=$1) as alias,(select participation_status from participants where id=$2) as friend_status`, [participantId, friendId]);
+    const wearables = await pool.query(`select (select count(*) from device_connections where participant_id=$1) as connections,(select count(*) from marker_sources where participant_id=$1) as sources,(select count(*) from wearable_daily_values where participant_id=$1) as daily_values`, [participantId]);
+    expect(wearables.rows[0]).toEqual({ connections: "0", sources: "0", daily_values: "0" });
     expect(kept.rows[0]).toEqual({ friendships: "0", friend_requests: "0", roster_places: "1", alias: `Deleted participant ${participantId.slice(0, 8)}`, friend_status: "active" });
     await pool.query(`delete from roster_places where season_id=$1`, [seasonId]);
     await pool.query(`delete from calculation_runs where id=$1`, [runId]);

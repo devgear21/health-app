@@ -45,6 +45,9 @@ export async function resetSyntheticFixture(db: pg.PoolClient) {
   await db.query(`delete from role_grants where group_id=$1`, [group]);
   await db.query(`delete from friend_requests where group_id=$1`, [group]);
   await db.query(`delete from friendships where group_id=$1`, [group]);
+  for (const table of ["wearable_daily_values", "marker_sources", "device_connections"]) {
+    await db.query(`delete from ${table} where participant_id in (select id from participants where group_id=$1)`, [group]);
+  }
   await db.query(`delete from participants where group_id=$1`, [group]);
   await db.query(`delete from memberships where group_id=$1`, [group]);
   await db.query(`delete from scoring_configs where group_id=$1`, [group]);

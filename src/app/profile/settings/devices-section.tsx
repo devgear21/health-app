@@ -20,7 +20,7 @@ const whoopOutcomeMessages: Record<WhoopConnectOutcome, string> = {
 const markerList = (markers: readonly SyncedMarker[]) => markers.map((marker) => syncedMarkerLabels[marker]).join(", ");
 
 /** The Devices section of the "You" tab: one card per enabled provider, and a source picker where two could supply a marker. */
-export function DevicesSection({ devices, whoopOutcome }: { devices: DeviceCard[]; whoopOutcome?: WhoopConnectOutcome }) {
+export function DevicesSection({ devices, whoopOutcome, syncPaused }: { devices: DeviceCard[]; whoopOutcome?: WhoopConnectOutcome; syncPaused: boolean }) {
   const { post, pending } = usePostAndRefresh();
   const [message, setMessage] = useState(whoopOutcome ? whoopOutcomeMessages[whoopOutcome] : "");
   const connected = devices.filter((device) => device.connected);
@@ -46,6 +46,11 @@ export function DevicesSection({ devices, whoopOutcome }: { devices: DeviceCard[
       <p className="section-lead">Wearables</p>
       <h2 id="devices-heading">Devices</h2>
       <p className="notice" aria-live="polite">{message}</p>
+      {syncPaused && connected.length > 0 && <p className="notice" role="status">
+        Syncing is paused while health-data consent is withdrawn, and nothing new is saved.
+        {connected.some((device) => device.provider === "whoop") && " Grant it again and WHOOP re-sends your last 30 days."}
+        {connected.some((device) => device.provider === "apple_hae") && " Grant it again, then run “Export now” in Health Auto Export for the last 30 days."}
+      </p>}
       <div className="list-card">
         {devices.map((device) => <article className="list-row" key={device.provider}>
           <span>

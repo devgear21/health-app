@@ -8,8 +8,9 @@ import { deletedParticipantAlias } from "@/domain/profiles/deleted-participant";
 import { requireActorGroupAction } from "@/server/auth/group-access";
 import { db } from "@/server/db";
 import { account, session, user } from "@/server/db/auth-schema";
-import { auditEvents, badgeAwards, consentEvents, deletionRequests, disputeEvents, disputes, evidenceFiles, evidenceReviews, importRows, invitations, measurements, memberships, outbox, participantNotices, participants, publications, roleGrants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
+import { auditEvents, badgeAwards, consentEvents, deletionRequests, deviceConnections, disputeEvents, disputes, evidenceFiles, evidenceReviews, importRows, invitations, measurements, memberships, outbox, participantNotices, participants, publications, roleGrants, scoreSnapshots, scoringProfiles, markerSources, wearableDailyValues } from "@/server/db/schema";
 import { env } from "@/server/env";
+import { revokeAtProvider, revokeDepsFromEnv, type ProviderRevocation, type RevokeDeps } from "@/server/integrations/revoke";
 import { deleteFriendshipsAndRequestsOf } from "@/server/services/friends";
 import { finalizePrivateDeletionOperation, rollbackStagedPrivateDeletion, stagePrivateFilesForDeletion, type StagedPrivateDeletion } from "@/server/storage/private-files";
 
@@ -20,7 +21,7 @@ export class DataRightsError extends Error {
   }
 }
 
-type ErasureSummary = { measurements: number; scoringProfiles: number; snapshots: number; badges: number; disputes: number; evidenceFiles: number; friendships: number; friendRequests: number; privateObjectsStaged: number; privateObjectsMissing: number; consentsRetained: number; auditHistoryRetained: true };
+type ErasureSummary = { deviceConnections: number; wearableDailyValues: number; providerRevocations: ProviderRevocation[]; measurements: number; scoringProfiles: number; snapshots: number; badges: number; disputes: number; evidenceFiles: number; friendships: number; friendRequests: number; privateObjectsStaged: number; privateObjectsMissing: number; consentsRetained: number; auditHistoryRetained: true };
 
 export async function createOwnDeletionRequest(userId: string, rawInput: z.input<typeof createDeletionRequestInput>) {
   const input = createDeletionRequestInput.parse(rawInput);
@@ -89,7 +90,7 @@ export async function resolveDeletionRequest(actorId: string, rawInput: z.input<
   });
 }
 
-export async function executeDeletionRequest(actorId: string, rawInput: z.input<typeof executeDeletionRequestInput>, now = new Date()) {
+export async function executeDeletionRequest(actorId: string, rawInput: z.input<typeof executeDeletionRequestInput>, now = new Date(), revokeDeps: RevokeDeps = revokeDepsFromEnv()) {
   const input = executeDeletionRequestInput.parse(rawInput);
   if (!env.RETENTION_POLICY_VERIFIED || !env.RETENTION_POLICY_VERSION) throw new DataRightsError("retention_policy_unverified");
   if (input.policyVersion !== env.RETENTION_POLICY_VERSION) throw new DataRightsError("retention_policy_version_mismatch");
@@ -122,6 +123,16 @@ export async function executeDeletionRequest(actorId: string, rawInput: z.input<
       const badgeRows = await tx.select({ id: badgeAwards.id }).from(badgeAwards).where(eq(badgeAwards.participantId, request.participantId));
       const disputeRows = await tx.select({ id: disputes.id }).from(disputes).where(eq(disputes.participantId, request.participantId));
       const consentRows = await tx.select({ id: consentEvents.id }).from(consentEvents).where(eq(consentEvents.participantId, request.participantId));
+      const connectionRows = await tx.select({ id: deviceConnections.id, provider: deviceConnections.provider, revokedAt: deviceConnections.revokedAt, accessTokenCiphertext: deviceConnections.accessTokenCiphertext, refreshTokenCiphertext: deviceConnections.refreshTokenCiphertext, accessTokenExpiresAt: deviceConnections.accessTokenExpiresAt })
+        .from(deviceConnections).where(eq(deviceConnections.participantId, request.participantId));
+      const dailyValueRows = await tx.select({ id: wearableDailyValues.id }).from(wearableDailyValues).where(eq(wearableDailyValues.participantId, request.participantId));
+      // Provider credentials go before any other data (retention runbook): each live wearable grant is revoked at its
+      // provider, best effort, and the summary records which ones the provider confirmed.
+      const providerRevocations: ProviderRevocation[] = [];
+      for (const connection of connectionRows) if (!connection.revokedAt) providerRevocations.push(await revokeAtProvider(connection, revokeDeps));
+      await tx.delete(wearableDailyValues).where(eq(wearableDailyValues.participantId, request.participantId));
+      await tx.delete(markerSources).where(eq(markerSources.participantId, request.participantId));
+      await tx.delete(deviceConnections).where(eq(deviceConnections.participantId, request.participantId));
       const storageKeys = [...fileRows.map((row) => row.storageKey), ...(profile.photoStorageKey ? [profile.photoStorageKey] : [])];
       stagedDeletion = await stagePrivateFilesForDeletion(storageKeys, input.correlationId);
       const measurementIds = measurementRows.map((row) => row.id);
@@ -147,7 +158,7 @@ export async function executeDeletionRequest(actorId: string, rawInput: z.input<
       await tx.update(memberships).set({ status: "removed", removedAt: now }).where(and(eq(memberships.userId, profile.userId), eq(memberships.groupId, input.groupId)));
       await tx.update(participants).set({ alias: deletedParticipantAlias(request.participantId), timeZone: "Etc/UTC", privacyPreset: "score_rank", participationStatus: "removed", photoStorageKey: null, photoMediaType: null, photoByteSize: null, photoSha256: null, photoUpdatedAt: now }).where(eq(participants.id, request.participantId));
       await tx.update(user).set({ name: "Deleted participant", email: `deleted+${profile.userId}@example.invalid`, emailVerified: false, image: null, updatedAt: now }).where(eq(user.id, profile.userId));
-      const summary: ErasureSummary = { measurements: measurementRows.length, scoringProfiles: scoringRows.length, snapshots: snapshotRows.length, badges: badgeRows.length, disputes: disputeRows.length, evidenceFiles: fileRows.length, friendships: friendsDeleted.friendships, friendRequests: friendsDeleted.friendRequests, privateObjectsStaged: stagedDeletion.staged.length, privateObjectsMissing: stagedDeletion.missing, consentsRetained: consentRows.length, auditHistoryRetained: true };
+      const summary: ErasureSummary = { deviceConnections: connectionRows.length, wearableDailyValues: dailyValueRows.length, providerRevocations, measurements: measurementRows.length, scoringProfiles: scoringRows.length, snapshots: snapshotRows.length, badges: badgeRows.length, disputes: disputeRows.length, evidenceFiles: fileRows.length, friendships: friendsDeleted.friendships, friendRequests: friendsDeleted.friendRequests, privateObjectsStaged: stagedDeletion.staged.length, privateObjectsMissing: stagedDeletion.missing, consentsRetained: consentRows.length, auditHistoryRetained: true };
       await tx.update(deletionRequests).set({ reason: "erasure_request_executed", executionPolicyVersion: input.policyVersion, executionCorrelationId: input.correlationId, executionSummary: summary, executedBy: actorId, executedAt: now }).where(eq(deletionRequests.id, request.id));
       const [revision] = await tx.select({ value: max(auditEvents.revision) }).from(auditEvents).where(and(eq(auditEvents.entityType, "deletion_request"), eq(auditEvents.entityId, request.id)));
       await tx.insert(auditEvents).values({ actorId, action: "data_deletion.executed", entityType: "deletion_request", entityId: request.id, revision: Number(revision?.value ?? 0) + 1, reason: "approved_policy_execution", correlationId: input.correlationId, metadata: { groupId: input.groupId, participantId: request.participantId, policyVersion: input.policyVersion, summary } });
