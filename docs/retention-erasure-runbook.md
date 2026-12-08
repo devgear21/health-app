@@ -30,7 +30,7 @@ Open disputes, published snapshots, active legal holds, or an unapproved retenti
 
 - Recheck the request under a database lock and require `approved_for_execution`.
 - Require the exact approved retention-policy version and a one-time execution correlation ID.
-- Revoke sessions and provider credentials before removing other eligible data. Each live WHOOP grant is revoked at WHOOP, best effort; the erasure summary records `revoked` or `not_revoked` per connection (`local_only` for Apple, where deleting the token hash is the revocation). A `not_revoked` grant can no longer be used by this service because its tokens are deleted; the participant can also remove the app from their WHOOP account.
+- Revoke sessions and provider credentials before removing other eligible data. The erasure deletes wearable tokens with the other rows; once it has committed, each live WHOOP grant is revoked at WHOOP, best effort, and a `device_connection.erasure_revoked` audit event records `revoked` or `not_revoked` per connection (`local_only` for Apple, where deleting the token hash is the revocation). A `not_revoked` grant can no longer be used by this service because its tokens are deleted; the participant can also remove the app from their WHOOP account.
 - Remove private objects with path-safe storage operations and verify absence.
 - Delete or irreversibly pseudonymize eligible database fields in dependency order.
 - Preserve only records covered by the approved exception; minimize retained content and record the basis without copying health values into audit metadata.

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Provider } from "@/domain/integrations/marker-source";
+import { deviceConnections } from "@/server/db/schema";
 import { revokeWhoopAccess, whoopDepsFromEnv, type SealedWhoopTokens, type WhoopDeps } from "@/server/integrations/whoop/connection";
 
 /** What revoking at a provider needs: WHOOP's app credentials, or null while WHOOP is switched off. */
@@ -12,6 +13,14 @@ export function revokeDepsFromEnv(): RevokeDeps {
 
 /** A connection's credentials as read just before they were cleared. */
 export type ReleasedCredentials = { provider: Provider } & SealedWhoopTokens;
+
+/** The columns to select for ReleasedCredentials. */
+export const releasedCredentialColumns = {
+  provider: deviceConnections.provider,
+  accessTokenCiphertext: deviceConnections.accessTokenCiphertext,
+  refreshTokenCiphertext: deviceConnections.refreshTokenCiphertext,
+  accessTokenExpiresAt: deviceConnections.accessTokenExpiresAt,
+};
 
 /**
  * `revoked`: the provider confirmed. `not_revoked`: it could not be asked or refused; the grant lapses on its own once

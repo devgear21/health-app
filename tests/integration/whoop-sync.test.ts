@@ -24,6 +24,8 @@ function fakeWhoop(whoopUserId: number) {
     /** The bearer token of each revoke request, and whether WHOOP should refuse the next one. */
     revocations: [] as string[],
     revokeFails: false,
+    /** Runs while a token refresh is in flight, so a test can disconnect mid-poll. */
+    duringRefresh: null as null | (() => Promise<unknown>),
   };
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -33,6 +35,7 @@ function fakeWhoop(whoopUserId: number) {
       let name = `from-${form.get("code")}`;
       if (form.get("grant_type") === "refresh_token") {
         state.refreshTokensSeen.push(form.get("refresh_token")!);
+        await state.duringRefresh?.();
         if (state.revoked) return json({ error: "invalid_grant" }, 400);
         rotations += 1;
         name = `rotated-${rotations}`;
@@ -191,7 +194,7 @@ run.sequential("WHOOP connect and poll", () => {
     whoop.state.revoked = false;
     const measurementsBefore = (await sleeps()).length;
     // The stored access token has expired, so a fresh one is fetched first and that is the one revoked.
-    expect(await disconnectOwnDevice(users[0]!, "whoop", { whoop: deps })).toEqual({ provider: "revoked" });
+    expect(await disconnectOwnDevice(users[0]!, "whoop", { whoop: deps })).toEqual({ revocation: "revoked" });
     expect(whoop.state.revocations.at(-1)).toMatch(/^Bearer access-rotated-\d+$/);
     const row = (await pool.query(`select revoked_at, access_token_ciphertext, refresh_token_ciphertext from device_connections where participant_id = $1 order by connected_at desc limit 1`, [participants[0]])).rows[0];
     expect(row).toMatchObject({ revoked_at: expect.any(Date), access_token_ciphertext: null, refresh_token_ciphertext: null });
@@ -203,7 +206,23 @@ run.sequential("WHOOP connect and poll", () => {
     const { disconnectOwnDevice } = await import("@/server/services/device-connections");
     expect(await connectWhoop(users[0]!, "code-3", deps)).toBe("connected");
     whoop.state.revokeFails = true;
-    expect(await disconnectOwnDevice(users[0]!, "whoop", { whoop: deps })).toEqual({ provider: "not_revoked" });
+    expect(await disconnectOwnDevice(users[0]!, "whoop", { whoop: deps })).toEqual({ revocation: "not_revoked" });
     expect(await connection()).toBeUndefined();
+  });
+
+  it("a poll that was refreshing when the participant disconnected revokes the new grant instead of storing it", async () => {
+    const { connectWhoop, syncWhoopConnection } = await import("@/server/integrations/whoop/connection");
+    const { disconnectOwnDevice } = await import("@/server/services/device-connections");
+    expect(await connectWhoop(users[0]!, "code-4", deps)).toBe("connected");
+    const { id } = await connection();
+    whoop.state.revokeFails = false;
+    whoop.state.duringRefresh = async () => {
+      whoop.state.duringRefresh = null;
+      await disconnectOwnDevice(users[0]!, "whoop", { whoop: null });
+    };
+    expect(await syncWhoopConnection(id, 3, deps)).toEqual({ status: "disconnected" });
+    expect(whoop.state.revocations.at(-1)).toMatch(/^Bearer access-rotated-\d+$/);
+    const row = (await pool.query(`select access_token_ciphertext, refresh_token_ciphertext from device_connections where id = $1`, [id])).rows[0];
+    expect(row).toEqual({ access_token_ciphertext: null, refresh_token_ciphertext: null });
   });
 });

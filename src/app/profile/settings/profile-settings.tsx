@@ -140,8 +140,14 @@ export function ProfileSettings(props: {
       setMessage(response.status === 401 ? "Your session expired. Sign in again." : "The consent decision could not be recorded.");
       return;
     }
+    const resumed = purpose === "health_data_processing" && decision === "granted" && decisions.health_data_processing !== "granted";
+    const connected = new Set(props.devices.filter((device) => device.connected).map((device) => device.provider));
+    // Wearable sync resumes: WHOOP re-sends the paused days itself, Apple needs the participant to re-export them.
+    const resumeNote = resumed
+      ? `${connected.has("whoop") ? " WHOOP will re-send your last 30 days." : ""}${connected.has("apple_hae") ? " In Health Auto Export, run “Export now” for the last 30 days." : ""}`
+      : "";
     setDecisions((current) => ({ ...current, [purpose]: decision }));
-    setMessage(`${consentCopy[purpose].title}: ${decision}. The event was added to your consent history.`);
+    setMessage(`${consentCopy[purpose].title}: ${decision}. The event was added to your consent history.${resumeNote}`);
   }
 
   async function uploadPhoto(event: FormEvent<HTMLFormElement>) {

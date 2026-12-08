@@ -13,7 +13,7 @@ import { recordAuditEvent } from "@/server/db/audit";
 import { superseded } from "@/server/db/measurement-status";
 import { deviceConnections, markerSources, measurements } from "@/server/db/schema";
 import { liveMarkerSourceState, lockParticipant } from "@/server/integrations/marker-source-state";
-import { revokeAtProvider, revokeDepsFromEnv, type ProviderRevocation, type RevokeDeps } from "@/server/integrations/revoke";
+import { releasedCredentialColumns, revokeAtProvider, revokeDepsFromEnv, type ProviderRevocation, type RevokeDeps } from "@/server/integrations/revoke";
 
 export type DeviceConnectionErrorCode = "not_a_member" | "not_connected" | "cannot_supply";
 
@@ -95,26 +95,25 @@ export async function requestResumePull(tx: Tx, participantId: string, now: Date
  * their Marker Source. Measurements already received are kept. Once that has committed, the WHOOP grant is revoked at
  * WHOOP, best effort; the answer says whether the provider confirmed.
  */
-export async function disconnectOwnDevice(userId: string, requestedProvider: string, deps: RevokeDeps = revokeDepsFromEnv()): Promise<{ provider: ProviderRevocation }> {
+export async function disconnectOwnDevice(userId: string, requestedProvider: string, deps: RevokeDeps = revokeDepsFromEnv()): Promise<{ revocation: ProviderRevocation }> {
   const provider = providerInput.parse(requestedProvider);
   const { participantId } = await scopeOf(userId);
   const released = await db.transaction(async (tx) => {
     await lockParticipant(tx, participantId);
     const live = and(eq(deviceConnections.participantId, participantId), eq(deviceConnections.provider, provider), isNull(deviceConnections.revokedAt));
-    const [tokens] = await tx.select({ id: deviceConnections.id, accessTokenCiphertext: deviceConnections.accessTokenCiphertext, refreshTokenCiphertext: deviceConnections.refreshTokenCiphertext, accessTokenExpiresAt: deviceConnections.accessTokenExpiresAt })
-      .from(deviceConnections).where(live).limit(1);
-    if (!tokens) throw new DeviceConnectionError("not_connected");
+    const [connection] = await tx.select({ id: deviceConnections.id, ...releasedCredentialColumns }).from(deviceConnections).where(live).limit(1);
+    if (!connection) throw new DeviceConnectionError("not_connected");
     await tx.update(deviceConnections).set({
       revokedAt: new Date(), accessTokenCiphertext: null, refreshTokenCiphertext: null, accessTokenExpiresAt: null, appleIngestTokenHash: null,
-    }).where(eq(deviceConnections.id, tokens.id));
-    await tx.delete(markerSources).where(eq(markerSources.connectionId, tokens.id));
+    }).where(eq(deviceConnections.id, connection.id));
+    await tx.delete(markerSources).where(eq(markerSources.connectionId, connection.id));
     await recordAuditEvent(tx, {
-      actorId: userId, action: "device_connection.disconnected", entityType: "device_connection", entityId: tokens.id, reason: "participant_choice", correlationId: randomUUID(),
+      actorId: userId, action: "device_connection.disconnected", entityType: "device_connection", entityId: connection.id, reason: "participant_choice", correlationId: randomUUID(),
       metadata: { participantId, provider },
     });
-    return { provider, ...tokens };
+    return connection;
   });
-  return { provider: await revokeAtProvider(released, deps) };
+  return { revocation: await revokeAtProvider(released, deps) };
 }
 
 /**

@@ -97,7 +97,13 @@ export async function syncWhoopConnection(connectionId: string, days: number, de
 
   const now = deps.now?.() ?? new Date();
   const tokens = await refreshTokens(deps.config, decryptToken(connection.refreshTokenCiphertext, deps.tokenKey), { fetch: deps.fetch, now: now.getTime() });
-  await db.update(deviceConnections).set(sealed(tokens, deps.tokenKey)).where(eq(deviceConnections.id, connectionId));
+  const [stillLive] = await db.update(deviceConnections).set(sealed(tokens, deps.tokenKey))
+    .where(and(eq(deviceConnections.id, connectionId), isNull(deviceConnections.revokedAt))).returning({ id: deviceConnections.id });
+  if (!stillLive) {
+    // Disconnected while the refresh was in flight: the rotated grant is revoked rather than stored on the closed row.
+    await whoopApi(tokens.accessToken, { fetch: deps.fetch, wait: deps.wait }).revokeAccess().catch(() => {});
+    return { status: "disconnected" };
+  }
 
   const api = whoopApi(tokens.accessToken, { fetch: deps.fetch, wait: deps.wait });
   const window = { start: new Date(now.getTime() - days * 86_400_000), end: now };
@@ -112,6 +118,9 @@ export async function syncWhoopConnection(connectionId: string, days: number, de
   return { status: "ok", sleeps: measured.results.length, nights: nightly.written };
 }
 
+/** An access token this close to expiry is refreshed before a revoke rather than risk it lapsing mid-call. */
+const ACCESS_TOKEN_FRESH_MARGIN_MS = 60_000;
+
 /** A WHOOP connection's sealed tokens, as they were before a disconnect or erasure cleared them. */
 export type SealedWhoopTokens = { accessTokenCiphertext: string | null; refreshTokenCiphertext: string | null; accessTokenExpiresAt: Date | null };
 
@@ -124,7 +133,7 @@ export async function revokeWhoopAccess(sealedTokens: SealedWhoopTokens, deps: W
   try {
     const now = deps.now?.() ?? new Date();
     const { accessTokenCiphertext, refreshTokenCiphertext, accessTokenExpiresAt } = sealedTokens;
-    let accessToken = accessTokenCiphertext && accessTokenExpiresAt && accessTokenExpiresAt.getTime() > now.getTime() + 60_000
+    let accessToken = accessTokenCiphertext && accessTokenExpiresAt && accessTokenExpiresAt.getTime() > now.getTime() + ACCESS_TOKEN_FRESH_MARGIN_MS
       ? decryptToken(accessTokenCiphertext, deps.tokenKey) : null;
     if (!accessToken && refreshTokenCiphertext) {
       accessToken = (await refreshTokens(deps.config, decryptToken(refreshTokenCiphertext, deps.tokenKey), { fetch: deps.fetch, now: now.getTime() })).accessToken;
