@@ -826,6 +826,14 @@ details.panel[open] > summary { margin-bottom: .75rem; }
 .season-dates { margin: .2rem 0; }
 .run-grid { border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 1.25rem; padding-top: .4rem; }
 .run-grid h3 { color: var(--muted); font-size: .8125rem; font-weight: 600; }
+.roster-section { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: .4rem; }
+.roster-section h3 { color: var(--muted); font-size: .8125rem; font-weight: 600; }
+.roster-section h3 small { font-weight: 400; margin-left: .4rem; }
+.roster-list { list-style: none; margin: 0; padding: 0; }
+.roster-candidates { border: 0; display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: .75rem 0 0; padding: 0; }
+.roster-candidates legend { color: var(--muted); font-size: .75rem; margin-bottom: .4rem; }
+.roster-candidates label { align-items: center; display: inline-flex; gap: .35rem; font-size: .875rem; }
+.roster-candidates .actions { flex-basis: 100%; }
 .run-row { align-items: center; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: .7rem; padding: .65rem 0; }
 .scoring-form fieldset { border: 1px solid var(--line); background: transparent; border-radius: var(--radius-tile); display: grid; gap: .6rem; margin: 0; padding: .9rem; }
 .scoring-form legend { float: left; font-weight: 600; margin-bottom: .25rem; padding: 0; width: 100%; }

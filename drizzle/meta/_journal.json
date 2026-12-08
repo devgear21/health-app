@@ -225,6 +225,13 @@
       "when": 1796106529044,
       "tag": "0031_expiry_notice_resolution",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796707369936,
+      "tag": "0032_season_rosters",
+      "breakpoints": true
     }
   ]
 }

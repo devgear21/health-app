@@ -100,6 +100,22 @@ export const seasons = pgTable("seasons", {
   unique("season_group_name").on(t.groupId, t.name),
 ]);
 
+/** A participant's place on one season's roster (ADR 0005). Removal deletes the row; the audit log keeps the history. */
+export const rosterPlaces = pgTable("roster_places", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  seasonId: uuid("season_id").notNull().references(() => seasons.id),
+  participantId: uuid("participant_id").notNull().references(() => participants.id),
+  state: text("state").notNull().default("awaiting_reply"),
+  addedBy: uuid("added_by").notNull().references(() => user.id),
+  addedAt: timestamp("added_at", { withTimezone: true }).notNull(),
+  stateChangedAt: timestamp("state_changed_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  unique("roster_place_season_participant").on(t.seasonId, t.participantId),
+  index("roster_place_participant_idx").on(t.participantId),
+  check("roster_place_state", sql`${t.state} in ('awaiting_reply','competing','declined','left')`),
+]);
+
 export const measurements = pgTable("measurements", {
   id: uuid("id").primaryKey().defaultRandom(), groupId: uuid("group_id").notNull().references(() => groups.id), participantId: uuid("participant_id").notNull().references(() => participants.id), marker: text("marker").notNull(), source: text("source").notNull(), sourceEventId: text("source_event_id").notNull(), payloadHash: text("payload_hash").notNull(), originalPayload: jsonb("original_payload").notNull(), originalUnit: text("original_unit").notNull(), normalizedPayload: jsonb("normalized_payload").notNull(), normalizationVersion: text("normalization_version").notNull(), intakeFlags: jsonb("intake_flags").notNull().default([]), capturedAt: timestamp("captured_at", { withTimezone: true }).notNull(), sourceTimeZone: text("source_time_zone"), method: text("method").notNull(), deviceModel: text("device_model"), provenance: provenance("provenance").notNull(), createdBy: uuid("created_by").references(() => user.id), createdByService: text("created_by_service"), idempotencyKey: text("idempotency_key").notNull(), supersedesId: uuid("supersedes_id"), createdAt: createdAt(),
 }, (t) => [
