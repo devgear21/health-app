@@ -6,7 +6,8 @@ import { expiriesFromTrace } from "@/domain/scheduling/expiry-notices";
 import { dailyUpdateDate, FINAL_RUN_CATCH_UP_DAYS, whatsDue, type Due, type DueNotice, type DueSeason, type OpenNotice } from "@/domain/scheduling/whats-due";
 import { db } from "@/server/db";
 import { user } from "@/server/db/auth-schema";
-import { calculationRuns, memberships, outbox, participantNotices, participants, publications, scoreSnapshots, seasons } from "@/server/db/schema";
+import { competesIn } from "@/server/db/competing";
+import { calculationRuns, outbox, participantNotices, participants, publications, scoreSnapshots, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
 import { expiryWarningNotification } from "@/server/notifications/expiry-warning";
 import { queueScheduledCalculation } from "@/server/services/request-calculation";
@@ -16,8 +17,8 @@ import { DAY_MS } from "@/domain/dates";
 export const DAILY_UPDATE_CHECK_MS = 60_000;
 
 /**
- * Marker expiry dates from each active season's published standings, for participants who are still taking
- * part, with the email address a warning goes to.
+ * Marker expiry dates from each active season's published standings, for participants still competing in that
+ * season, with the email address a warning goes to.
  */
 async function latestExpiries(seasonIds: string[]) {
   if (!seasonIds.length) return { expiries: [], emails: new Map<string, string>() };
@@ -28,9 +29,9 @@ async function latestExpiries(seasonIds: string[]) {
   if (!latestRuns.length) return { expiries: [], emails: new Map<string, string>() };
   const rows = await db.select({ runId: scoreSnapshots.runId, participantId: scoreSnapshots.participantId, trace: scoreSnapshots.trace, email: user.email }).from(scoreSnapshots)
     .innerJoin(participants, eq(participants.id, scoreSnapshots.participantId))
-    .innerJoin(memberships, and(eq(memberships.groupId, participants.groupId), eq(memberships.userId, participants.userId)))
+    .innerJoin(calculationRuns, eq(calculationRuns.id, scoreSnapshots.runId))
     .innerJoin(user, eq(user.id, participants.userId))
-    .where(and(inArray(scoreSnapshots.runId, latestRuns.map((run) => run.runId)), eq(participants.participationStatus, "active"), eq(memberships.status, "active")));
+    .where(and(inArray(scoreSnapshots.runId, latestRuns.map((run) => run.runId)), competesIn(calculationRuns.seasonId, scoreSnapshots.participantId)));
   const seasonOf = new Map(latestRuns.map((run) => [run.runId, run.seasonId]));
   return {
     expiries: rows.flatMap((row) => expiriesFromTrace(row.trace, { participantId: row.participantId, seasonId: seasonOf.get(row.runId)! })),

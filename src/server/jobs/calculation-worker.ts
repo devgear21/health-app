@@ -14,6 +14,7 @@ import { healthDataWithdrawnAt, type ConsentDecision, type ConsentPurpose } from
 import { ageBandOn } from "@/domain/profiles/scoring-attributes";
 import { rankCompetition } from "@/domain/scoring/ranking";
 import { db } from "@/server/db";
+import { competesIn } from "@/server/db/competing";
 import { latestReviewDecision, superseded } from "@/server/db/measurement-status";
 import { auditEvents, badgeAwards, calculationRuns, jobs, scoreSnapshots } from "@/server/db/schema";
 import { env } from "@/server/env";
@@ -85,6 +86,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
   if (run.mode === "official" && !env.OFFICIAL_ACTIVATION_ENABLED) throw new Error("official_calculation_disabled");
   await db.update(calculationRuns).set({ state: "running" }).where(and(eq(calculationRuns.id, run.id), eq(calculationRuns.state, "pending")));
 
+  // Only the season's competing roster members are scored, so anyone else has no snapshot and is absent from the boards.
   // The scoring profile in effect when the baseline window closes, so participants who join during that window can still be ranked.
   const profileAt = new Date(`${addDays(run.baseline_ends_on, 1)}T00:00:00Z`);
   const participantResult = await db.execute<ParticipantRow>(sql`
@@ -98,7 +100,7 @@ export async function executeCalculationRun(runId: string, now = new Date()): Pr
         and (effective_to is null or effective_to > ${profileAt})
       order by effective_from desc, version desc limit 1
     ) sp on true
-    where p.group_id = ${run.group_id}::uuid and p.participation_status = 'active'
+    where p.group_id = ${run.group_id}::uuid and ${competesIn(run.season_id, sql`p.id`)}
     order by p.id
   `);
   const measurementResult = await db.execute<MeasurementRow>(sql`

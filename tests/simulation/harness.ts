@@ -96,11 +96,26 @@ export async function seedPopulation(pool: pg.Pool, label: string, personas: Per
 }
 
 export type RunResult = { seasonId: string; runId: string; inputHash: string; configVersion: string };
+export type RosterPlan = (member: Member) => "competing" | "awaiting_reply" | "declined" | "left";
+
+const ROSTER_AT = new Date("2026-12-20T00:00:00Z");
+
+/** Offers every member a place in the season, then has each reply as the plan says. Only competing members are scored. */
+export async function fillRoster(population: SeededPopulation, seasonId: string, plan: RosterPlan = () => "competing") {
+  const { addToRoster, replyToRoster } = await import("@/server/services/season-roster");
+  const { groupId, adminId } = population;
+  await addToRoster(adminId, { groupId, seasonId, participantIds: "everyone", correlationId: randomUUID() }, ROSTER_AT);
+  for (const member of population.members) {
+    const state = plan(member);
+    const replies = state === "competing" ? ["accept"] as const : state === "declined" ? ["decline"] as const : state === "left" ? ["accept", "leave"] as const : [];
+    for (const action of replies) await replyToRoster(member.userId, { seasonId, action, correlationId: randomUUID() }, ROSTER_AT);
+  }
+}
 
 let seasonCounter = 0;
 
 /** Create, freeze, activate, calculate and end one Simulation season over the seeded evidence. */
-export async function runSimulationSeason(population: SeededPopulation, rules: Rules, version: string, options: { keepActive?: boolean } = {}): Promise<RunResult> {
+export async function runSimulationSeason(population: SeededPopulation, rules: Rules, version: string, options: { keepActive?: boolean; roster?: RosterPlan } = {}): Promise<RunResult> {
   const { activateSeason, createScoringConfig, createSeason, endSeason, freezeScoringConfig } = await import("@/server/services/season-lifecycle");
   const { requestSeasonCalculation } = await import("@/server/services/request-calculation");
   const { runCalculationOnce } = await import("@/server/jobs/calculation-worker");
@@ -113,6 +128,7 @@ export async function runSimulationSeason(population: SeededPopulation, rules: R
     groupId, configId: config.id, name: `Simulation ${version} #${seasonCounter}`, startsOn: SEASON.startsOn, endsOn: SEASON.endsOn,
     baselineStartsOn: SEASON.baseline.startsOn, baselineEndsOn: SEASON.baseline.endsOn, correlationId: randomUUID(),
   });
+  await fillRoster(population, season.id, options.roster);
   await activateSeason(adminId, { groupId, seasonId: season.id, reason: "Start simulation", correlationId: randomUUID() }, new Date("2027-01-01T00:00:00Z"));
   const run = await requestSeasonCalculation(adminId, { groupId, seasonId: season.id, cutoffAt: new Date(SEASON.cutoffAt), correlationId: randomUUID() }, new Date("2027-04-01T00:00:00Z"));
   const outcome = await drainWorker(runCalculationOnce, new Date("2027-04-01T00:00:01Z"));
@@ -165,6 +181,7 @@ export async function cleanupGroup(pool: pg.Pool, groupId: string) {
     `delete from badge_awards where run_id in ${runIds}`,
     `delete from score_snapshots where run_id in ${runIds}`,
     `update seasons set current_publication_id = null where group_id = $1`,
+    `delete from roster_places where season_id in ${seasonIds}`,
     `delete from outbox where recipient_email like '%-' || $1::text || '@example.invalid'`,
     `delete from publications where season_id in ${seasonIds}`,
     `delete from calculation_runs where season_id in ${seasonIds}`,
