@@ -97,8 +97,9 @@ This brings the friends and rosters work, plus the wearable groundwork, to produ
    sudo -iu healthapp
    cd /opt/health-app/app
    set -a; . ./.env.local; set +a
-   DATABASE_URL=$MIGRATION_DATABASE_URL pnpm backup:create /opt/health-app/backups/$(date +%F)-before-wearables.tar.gpg
+   BACKUP_GPG_RECIPIENT=<your backup key fingerprint> DATABASE_URL=$MIGRATION_DATABASE_URL pnpm backup:create /opt/health-app/backups/$(date +%F)-before-wearables.tar.gpg
    ```
+   `BACKUP_GPG_RECIPIENT` isn't in `.env.local`. Use the fingerprint of the backup key imported for `healthapp` (`gpg --list-keys` shows it).
 2. Check the server is on the right branch and repo:
    ```bash
    git remote -v          # should show devgear21/health-app
