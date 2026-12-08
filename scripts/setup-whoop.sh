@@ -199,6 +199,7 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 
 
+
 # Runs from the repo root so .env.local is this checkout's local settings.
 cd "$(dirname "$0")/.."
 ENV_FILE=.env.local
@@ -207,14 +208,17 @@ WHOOP_AUTH_URL="https://api.prod.whoop.com/oauth/oauth2/auth"
 WHOOP_TOKEN_URL="https://api.prod.whoop.com/oauth/oauth2/token"
 WHOOP_API="https://api.prod.whoop.com/developer"
 WHOOP_SCOPES="read:recovery read:sleep read:profile read:body_measurement offline"
-DEV_REDIRECT="http://localhost:3000/api/integrations/whoop/callback"
+CALLBACK_PATH="/api/integrations/whoop/callback"
+WEBHOOK_PATH="/api/integrations/whoop/webhook"
+DEV_REDIRECT="http://localhost:3000$CALLBACK_PATH"
 VM_ENV_FILE=/opt/health-app/app/.env.local
 VM_SERVICE=health-app
 
 need() { command -v "$1" >/dev/null 2>&1 || { warn "this wizard needs '$1' on PATH"; exit 1; }; }
+ok()   { printf '  %s✓ %s%s\n' "$GREEN" "$1" "$RESET"; }
 
-# _ssh runs a command on the Oracle VM.
-_ssh() {
+# vm_ssh runs a command on the Oracle VM.
+vm_ssh() {
   local args=(-o ConnectTimeout=15)
   [[ -n "${VM_KEY:-}" ]] && args+=(-i "$VM_KEY")
   ssh "${args[@]}" "$VM_SSH" "$@"
@@ -235,24 +239,32 @@ url_param() {
   node -e 'try{process.stdout.write(new URL(process.argv[1]).searchParams.get(process.argv[2])||"")}catch{}' "$1" "$2"
 }
 
+# vm_whoop_enabled prints the VM's current WHOOP_ENABLED value (true/false).
+vm_whoop_enabled() {
+  local value
+  value=$(vm_ssh "sudo grep -E '^[[:space:]]*(export[[:space:]]+)?WHOOP_ENABLED=' $VM_ENV_FILE" | tail -n1 | tr -d "\"' \r") || true
+  [[ "${value#*=}" == true ]] && echo true || echo false
+}
+
 # vm_env_script KEY=VALUE... prints a script that upserts each pair into the VM's
 # env file (after a backup), and generates WEARABLE_TOKEN_KEY on the VM itself
 # only when the file has none, so re-runs never orphan tokens sealed with it.
 vm_env_script() {
   printf 'set -euo pipefail\nf=%q\n' "$VM_ENV_FILE"
+  declare -f random_key
   cat <<'EOS'
 [[ -f "$f" ]] || { echo "missing $f" >&2; exit 3; }
 cp -p "$f" "$f.bak-whoop-$(date +%Y%m%d%H%M%S)"
-upsert() { local tmp; tmp=$(mktemp); grep -vE "^$1=" "$f" > "$tmp" || true; printf "%s='%s'\n" "$1" "$2" >> "$tmp"; cat "$tmp" > "$f"; rm -f "$tmp"; }
+line_of() { printf '^[[:space:]]*(export[[:space:]]+)?%s=' "$1"; }
+upsert() { local tmp; tmp=$(mktemp); grep -vE "$(line_of "$1")" "$f" > "$tmp" || true; printf "%s='%s'\n" "$1" "$2" >> "$tmp"; cat "$tmp" > "$f"; rm -f "$tmp"; }
 EOS
   local kv
   for kv in "$@"; do printf 'upsert %q %q\necho "set %s"\n' "${kv%%=*}" "${kv#*=}" "${kv%%=*}"; done
   cat <<'EOS'
-if grep -qE "^WEARABLE_TOKEN_KEY='?[A-Za-z0-9+/]" "$f"; then
+if grep -qE "$(line_of WEARABLE_TOKEN_KEY)[\"']?[A-Za-z0-9+/]" "$f"; then
   echo "kept the existing WEARABLE_TOKEN_KEY"
 else
-  key=$(openssl rand -base64 32 2>/dev/null || node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64'))")
-  upsert WEARABLE_TOKEN_KEY "$key"
+  upsert WEARABLE_TOKEN_KEY "$(random_key)"
   echo "generated WEARABLE_TOKEN_KEY on the VM"
 fi
 EOS
@@ -274,20 +286,21 @@ note "Production sits behind Caddy on the Oracle VM (not Render)."
 printf '\n'
 ask PROD_DOMAIN "Caddy domain of the app (e.g. myapp.duckdns.org):"
 PROD_DOMAIN=${PROD_DOMAIN#https://}; PROD_DOMAIN=${PROD_DOMAIN%%/*}
+[[ "$PROD_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || { warn "that isn't a domain name like myapp.duckdns.org"; exit 1; }
 ask VM_SSH "SSH login for the VM (user@ip):"
+[[ -n "$VM_SSH" ]] || { warn "the SSH login is needed"; exit 1; }
 ask VM_KEY "Path to the SSH private key (forward slashes; Enter for your default key):"
 VM_KEY=${VM_KEY//\\//}
-[[ -n "$PROD_DOMAIN" && -n "$VM_SSH" ]] || { warn "the domain and SSH login are both needed"; exit 1; }
 note "The VM settings file is $VM_ENV_FILE; the service is $VM_SERVICE."
 say "Checking SSH and the settings file…"
-if _ssh "sudo test -f $VM_ENV_FILE"; then
-  printf '  %s✓ reached the VM and found %s%s\n' "$GREEN" "$VM_ENV_FILE" "$RESET"
+if vm_ssh "sudo test -f $VM_ENV_FILE"; then
+  ok "reached the VM and found $VM_ENV_FILE"
 else
   warn "couldn't reach the VM, or $VM_ENV_FILE is missing: fix that, then re-run"
   exit 1
 fi
-PROD_REDIRECT="https://$PROD_DOMAIN/api/integrations/whoop/callback"
-PROD_WEBHOOK="https://$PROD_DOMAIN/api/integrations/whoop/webhook"
+PROD_REDIRECT="https://$PROD_DOMAIN$CALLBACK_PATH"
+PROD_WEBHOOK="https://$PROD_DOMAIN$WEBHOOK_PATH"
 pause
 
 # ── 2 ─────────────────────────────────────────────────────────────────────
@@ -301,9 +314,10 @@ note "  WHOOP reviews these only if you ask for more than 10 members."
 step "Redirect URLs: add both of these exactly:"
 note "      $PROD_REDIRECT"
 note "      $DEV_REDIRECT"
-step "Scopes: tick read:recovery, read:sleep, read:profile, read:body_measurement"
-step "        and offline (without offline there is no refresh token)."
-step "Leave cycles and workout unticked, then click Create at the bottom."
+step "Scopes: tick exactly these:"
+note "      ${WHOOP_SCOPES// /, }"
+note "  (without offline there is no refresh token)"
+step "Click Create at the bottom."
 pause "Press Enter once the app is created"
 
 # ── 3 ─────────────────────────────────────────────────────────────────────
@@ -312,8 +326,8 @@ say "Still on the app's page, scroll to the Webhooks section at the bottom."
 step "Add this URL:"
 note "      $PROD_WEBHOOK"
 step "Model Version: v2. Then save the app."
-note "Until the webhook route ships, WHOOP's deliveries fail harmlessly;"
-note "the 6-hourly poll fetches the same data."
+note "The webhook route hasn't shipped yet. WHOOP retries a failed delivery five"
+note "times over about an hour, then drops it; the 6-hourly poll fetches the same data."
 pause "Press Enter once the webhook is saved"
 
 # ── 4 ─────────────────────────────────────────────────────────────────────
@@ -344,10 +358,19 @@ say "WHOOP_ENABLED to $VM_ENV_FILE (backing it up first), and generates"
 say "WEARABLE_TOKEN_KEY on the VM if it has none. An existing key is never"
 say "replaced: that would make every stored WHOOP token unreadable."
 printf '\n'
-say "WHOOP_ENABLED shows the WHOOP card to every friend. Turn it on only once"
-say "WHOOP sync is deployed and its equivalence tests (INT-09) pass."
-if confirm "Turn WHOOP on in production now?"; then WHOOP_PROD_ENABLED=true; else WHOOP_PROD_ENABLED=false; fi
-if ! confirm "Write these settings to the VM now?"; then
+WHOOP_WAS_ENABLED=$(vm_whoop_enabled)
+WHOOP_PROD_ENABLED=$WHOOP_WAS_ENABLED
+say "WHOOP is currently $([[ $WHOOP_WAS_ENABLED == true ]] && echo on || echo off) in production."
+if [[ $WHOOP_WAS_ENABLED == true ]]; then
+  confirm "Turn WHOOP off in production?" && WHOOP_PROD_ENABLED=false
+else
+  say "WHOOP_ENABLED shows the WHOOP card to every friend. Spec rule: turn it on only"
+  say "once WHOOP sync (ticket 03) is deployed and its equivalence tests (INT-09) pass."
+  ask ENABLE_ANSWER "Type 'enable' to turn WHOOP on now, or press Enter to keep it off:"
+  [[ "$ENABLE_ANSWER" == enable ]] && WHOOP_PROD_ENABLED=true
+fi
+WHOOP_LIVE=false
+if ! confirm "Write these settings to the VM now (WHOOP_ENABLED=$WHOOP_PROD_ENABLED)?"; then
   SKIPPED+=("production settings in $VM_ENV_FILE (re-run the wizard)")
   warn "skipped: nothing changed on the VM"
 else
@@ -355,13 +378,17 @@ else
       "WHOOP_CLIENT_ID=$WHOOP_CLIENT_ID" \
       "WHOOP_CLIENT_SECRET=$WHOOP_CLIENT_SECRET" \
       "WHOOP_REDIRECT_URI=$PROD_REDIRECT" \
-      "WHOOP_ENABLED=$WHOOP_PROD_ENABLED" | _ssh 'sudo bash -s'; then
+      "WHOOP_ENABLED=$WHOOP_PROD_ENABLED" | vm_ssh 'sudo bash -s'; then
     warn "writing the VM settings failed; its backup is $VM_ENV_FILE.bak-whoop-<time>. Re-run once fixed"
     exit 1
   fi
-  printf '  %s✓ wrote%s the VM settings (WHOOP_ENABLED=%s)\n' "$GREEN" "$RESET" "$WHOOP_PROD_ENABLED"
-  if confirm "Restart $VM_SERVICE so it picks them up? (a few seconds of downtime)"; then
-    _ssh "sudo systemctl restart $VM_SERVICE"
+  ok "wrote the VM settings (WHOOP_ENABLED=$WHOOP_PROD_ENABLED)"
+  if ! confirm "Restart $VM_SERVICE so it picks them up? (a few seconds of downtime)"; then
+    SKIPPED+=("restart $VM_SERVICE on the VM so the WHOOP settings take effect")
+  elif ! vm_ssh "sudo systemctl restart $VM_SERVICE"; then
+    warn "the restart failed: run 'sudo journalctl -u $VM_SERVICE -n 50' on the VM"
+    SKIPPED+=("restart $VM_SERVICE on the VM (the last attempt failed)")
+  else
     say "Waiting for https://$PROD_DOMAIN/api/health/ready …"
     ready=false
     for _ in $(seq 1 30); do
@@ -369,13 +396,12 @@ else
       sleep 2
     done
     if $ready; then
-      printf '  %s✓ the app is back up%s\n' "$GREEN" "$RESET"
+      ok "the app is back up"
+      WHOOP_LIVE=$WHOOP_PROD_ENABLED
     else
       warn "the app isn't ready after a minute: run 'sudo journalctl -u $VM_SERVICE -n 50' on the VM"
       SKIPPED+=("find out why $VM_SERVICE didn't come back (journalctl -u $VM_SERVICE)")
     fi
-  else
-    SKIPPED+=("restart $VM_SERVICE on the VM so the WHOOP settings take effect")
   fi
 fi
 pause
@@ -408,37 +434,48 @@ else
     --data-urlencode "redirect_uri=$DEV_REDIRECT" || true)
   access=$(json_get access_token <<<"$tokens")
   refresh=$(json_get refresh_token <<<"$tokens")
+  granted=" $(json_get scope <<<"$tokens") "
   if [[ -z "$access" ]]; then
     warn "the token exchange failed: $(json_get error <<<"$tokens") $(json_get error_description <<<"$tokens")"
     note "a wrong secret, or a redirect URL that doesn't exactly match the app's list, causes this"
   else
-    printf '  %s✓ exchanged the code for tokens%s (scopes: %s)\n' "$GREEN" "$RESET" "$(json_get scope <<<"$tokens")"
-    [[ -n "$refresh" ]] || warn "no refresh token came back: tick the offline scope on the app"
+    ok "exchanged the code for tokens"
+    test_ok=true
+    if [[ -z "$refresh" ]]; then
+      warn "no refresh token came back: tick the offline scope on the app"; test_ok=false
+    fi
+    if [[ -n "${granted// /}" ]]; then
+      missing=""
+      for scope in $WHOOP_SCOPES; do [[ "$granted" == *" $scope "* ]] || missing+=" $scope"; done
+      if [[ -n "$missing" ]]; then warn "not granted:$missing (tick them on the app)"; test_ok=false
+      else ok "all five scopes granted"; fi
+    fi
     first_name=$(curl -sS -H "Authorization: Bearer $access" "$WHOOP_API/v2/user/profile/basic" | json_get first_name || true)
     if [[ -n "$first_name" ]]; then
-      printf '  %s✓ read your WHOOP profile%s (hello, %s)\n' "$GREEN" "$RESET" "$first_name"
-      [[ -n "$refresh" ]] && test_ok=true
+      ok "read your WHOOP profile (hello, $first_name)"
     else
-      warn "couldn't read your profile: tick the read:profile scope on the app"
+      warn "couldn't read your profile: tick the read:profile scope on the app"; test_ok=false
     fi
     curl -sS -o /dev/null -X DELETE -H "Authorization: Bearer $access" "$WHOOP_API/v2/user/access" || true
     note "revoked this test's access"
   fi
 fi
 $test_ok || SKIPPED+=("connect test failed: fix the app in the WHOOP dashboard, then re-run (saved values are kept)")
-if [[ "${WHOOP_PROD_ENABLED:-false}" == true ]]; then
+if [[ $WHOOP_LIVE == true ]]; then
   printf '\n'
-  say "WHOOP is on in production, so also connect through the app itself:"
+  say "WHOOP is on in production, so also connect through the app itself."
+  say "This is the check for the production redirect URL."
   open_url "https://$PROD_DOMAIN/profile/settings"
   step "Under Devices, click Connect on the WHOOP card and approve."
   if confirm "Does the WHOOP card now show it's connected?"; then
-    printf '  %s✓ connected in production%s\n' "$GREEN" "$RESET"
+    ok "connected in production"
   else
     SKIPPED+=("connecting WHOOP on https://$PROD_DOMAIN/profile/settings failed: check the VM logs")
   fi
 else
-  note "WHOOP is off in production. Once WHOOP sync ships, re-run this wizard, turn"
-  note "it on, and it finishes with a connect test through the app's Devices card."
+  note "The production redirect URL isn't tested yet: that needs WHOOP on and the"
+  note "app restarted. Once WHOOP sync ships, re-run this wizard, turn WHOOP on,"
+  note "and it finishes with a connect test through the app's Devices card."
 fi
 pause
 
