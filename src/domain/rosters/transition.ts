@@ -1,7 +1,12 @@
 /** Roster rules (ADR 0005): an admin offers a season place; the participant themself accepts, declines or leaves. */
 
+import type { SeasonState } from "./current-season";
+
 export const rosterStates = ["awaiting_reply", "competing", "declined", "left"] as const;
 export type RosterState = (typeof rosterStates)[number];
+
+/** How each roster state reads on screen. */
+export const rosterStateLabels: Record<RosterState, string> = { competing: "Competing", awaiting_reply: "Awaiting reply", declined: "Declined", left: "Left" };
 
 export type RosterActor = "admin" | "self";
 export type AdminRosterAction = "add" | "remove";
@@ -45,6 +50,6 @@ export function selfRosterReplies(current: RosterState | null, seasonEnded: bool
 }
 
 /** Rosters can change in draft, approved and active seasons; an ended or archived season's roster is final. */
-export function seasonEndedForRoster(state: "draft" | "approved" | "active" | "ended" | "archived"): boolean {
+export function seasonEndedForRoster(state: SeasonState): boolean {
   return state === "ended" || state === "archived";
 }

@@ -9,6 +9,7 @@ import { auth } from "@/server/auth/auth";
 import { categoryAwardsForRun } from "@/server/services/category-awards";
 import { seasonStartFor } from "@/server/services/season-start";
 import { currentStandings } from "@/server/services/standings";
+import { currentSeasonOf } from "@/server/services/season-roster";
 import { verifiedMeasurementIds } from "@/server/services/verification";
 import { db } from "@/server/db";
 import { competesIn } from "@/server/db/competing";
@@ -41,9 +42,9 @@ export default async function LeaderboardPage(props:{searchParams:Promise<{by?:s
   const [scope]=await db.select({groupId:groups.id,groupName:groups.name,viewerParticipantId:participants.id,viewerTimeZone:participants.timeZone}).from(memberships).innerJoin(groups,eq(groups.id,memberships.groupId)).leftJoin(participants,and(eq(participants.groupId,memberships.groupId),eq(participants.userId,memberships.userId))).where(and(eq(memberships.userId,session.user.id),eq(memberships.status,"active"))).limit(1);
   if(!scope)return <main className="auth-shell"><section className="auth-card"><h1>Active membership required</h1><p className="meta">Access restricted</p></section></main>;
   const published=await currentStandings(scope.groupId);
-  if(!published){const start=await seasonStartFor(scope.groupId,scope.viewerParticipantId);return <><AppBar active="board" title="Standings"/><main className="settings-shell leaderboard-shell"><header className="page-header"><p className="lead">{scope.groupName}</p><h1>{start?"Season starting":"No scores yet"}</h1></header>{start?<SeasonStarting start={start}/>:<section className="panel empty-state"><p>Scores appear here after the first update.</p></section>}</main></>;}
+  if(!published){const [start,season]=await Promise.all([seasonStartFor(scope.groupId,scope.viewerParticipantId),currentSeasonOf(scope.groupId,null)]);return <><AppBar active="board" title="Standings"/><main className="settings-shell leaderboard-shell"><header className="page-header"><p className="lead">{scope.groupName}</p><h1>{start?"Season starting":"No scores yet"}</h1>{season&&<p className="meta"><Link href={`/seasons/${season.id}/participants`}>See everyone in this season</Link></p>}</header>{start?<SeasonStarting start={start}/>:<section className="panel empty-state"><p>Scores appear here after the first update.</p></section>}</main></>;}
   const previous=published.previous;
-  // Only the season's competing players are on the board: someone who left or was removed drops off before the next update.
+  // Only the season's competing participants are on the board: someone who left or was removed drops off before the next update.
   const [people,currentRows,previousRows]=await Promise.all([
     db.select({id:participants.id,alias:participants.alias,privacyPreset:participants.privacyPreset,hasPhoto:participants.photoStorageKey}).from(participants).where(and(eq(participants.groupId,scope.groupId),competesIn(published.seasonId,participants.id))).orderBy(participants.alias).then(rows=>rows.map(row=>({...row,hasPhoto:Boolean(row.hasPhoto)}))),
     db.select({participantId:scoreSnapshots.participantId,eligibility:scoreSnapshots.eligibility,healthScore:scoreSnapshots.healthScore,improvementScore:scoreSnapshots.improvementScore,overallScore:scoreSnapshots.overallScore,healthRank:scoreSnapshots.healthRank,improvementRank:scoreSnapshots.improvementRank,overallRank:scoreSnapshots.overallRank,trace:scoreSnapshots.trace,reasonCodes:scoreSnapshots.reasonCodes}).from(scoreSnapshots).where(eq(scoreSnapshots.runId,published.runId)),

@@ -1,15 +1,15 @@
 import "server-only";
 
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { currentSeason, type SeasonState } from "@/domain/rosters/current-season";
 import { rosterTransition, seasonEndedForRoster, selfRosterReplies, type RosterRefusal, type RosterState, type SelfRosterAction } from "@/domain/rosters/transition";
 import { requireActorGroupAction } from "@/server/auth/group-access";
-import { db } from "@/server/db";
-import { competesIn } from "@/server/db/competing";
-import { auditEvents, memberships, participants, rosterPlaces, seasons } from "@/server/db/schema";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+import { db, type Tx } from "@/server/db";
+import { isActiveMember, membershipOf } from "@/server/db/active-member";
+import { recordAuditEvent } from "@/server/db/audit";
+import { memberships, participants, rosterPlaces, seasons } from "@/server/db/schema";
 
 export type RosterErrorCode = RosterRefusal | "season_not_found" | "not_a_member";
 
@@ -38,8 +38,8 @@ const addToRosterInput = z.object({
 /** Active participants of a competition whose membership is still active: the only people a roster can offer a place to. */
 function activeMembers(reader: Tx | typeof db, groupId: string) {
   return reader.select({ id: participants.id, alias: participants.alias }).from(participants)
-    .innerJoin(memberships, and(eq(memberships.groupId, participants.groupId), eq(memberships.userId, participants.userId)))
-    .where(and(eq(participants.groupId, groupId), eq(participants.participationStatus, "active"), eq(memberships.status, "active")));
+    .innerJoin(memberships, membershipOf())
+    .where(and(eq(participants.groupId, groupId), isActiveMember()));
 }
 
 async function lockSeason(tx: Tx, groupId: string, seasonId: string) {
@@ -62,7 +62,7 @@ export async function addToRoster(actorId: string, rawInput: z.input<typeof addT
     const memberIds = new Set(members.map((member) => member.id));
     const existing = new Map((await tx.select({ id: rosterPlaces.id, participantId: rosterPlaces.participantId, state: rosterPlaces.state })
       .from(rosterPlaces).where(eq(rosterPlaces.seasonId, season.id)).for("update"))
-      .map((place) => [place.participantId, { id: place.id, state: place.state as RosterState }]));
+      .map((place) => [place.participantId, { id: place.id, state: place.state }]));
     const everyone = input.participantIds === "everyone";
     const targets = everyone ? [...memberIds].filter((id) => !existing.has(id)) : [...new Set(input.participantIds)];
 
@@ -87,14 +87,9 @@ export async function addToRoster(actorId: string, rawInput: z.input<typeof addT
   });
 }
 
-async function recordRosterEvent(tx: Tx, event: { actorId: string; placeId: string; action: string; reason: string; correlationId: string; metadata: Record<string, unknown> }) {
-  const previous = await tx.select({ revision: auditEvents.revision }).from(auditEvents)
-    .where(and(eq(auditEvents.entityType, "roster_place"), eq(auditEvents.entityId, event.placeId)));
-  const revision = previous.reduce((highest, row) => Math.max(highest, row.revision), 0) + 1;
-  await tx.insert(auditEvents).values({
-    actorId: event.actorId, action: event.action, entityType: "roster_place", entityId: event.placeId, revision,
-    reason: event.reason, correlationId: event.correlationId, metadata: event.metadata,
-  });
+function recordRosterEvent(tx: Tx, event: { actorId: string; placeId: string; action: string; reason: string; correlationId: string; metadata: Record<string, unknown> }) {
+  const { placeId, ...rest } = event;
+  return recordAuditEvent(tx, { ...rest, entityType: "roster_place", entityId: placeId });
 }
 
 const removeFromRosterInput = z.object({
@@ -112,14 +107,14 @@ export async function removeFromRoster(actorId: string, rawInput: z.input<typeof
     const season = await lockSeason(tx, input.groupId, input.seasonId);
     const [place] = await tx.select({ id: rosterPlaces.id, state: rosterPlaces.state }).from(rosterPlaces)
       .where(and(eq(rosterPlaces.seasonId, season.id), eq(rosterPlaces.participantId, input.participantId))).for("update").limit(1);
-    const decision = rosterTransition({ current: (place?.state as RosterState | undefined) ?? null, actor: "admin", action: "remove", seasonEnded: season.ended });
+    const decision = rosterTransition({ current: place?.state ?? null, actor: "admin", action: "remove", seasonEnded: season.ended });
     if (!decision.ok || !place) throw new RosterError(decision.ok ? "not_on_roster" : decision.refusal);
     await tx.delete(rosterPlaces).where(eq(rosterPlaces.id, place.id));
     await recordRosterEvent(tx, {
       actorId, placeId: place.id, action: "roster_place.removed", reason: "admin_removed", correlationId: input.correlationId,
       metadata: { groupId: input.groupId, seasonId: season.id, participantId: input.participantId, from: place.state, to: null, at: now.toISOString() },
     });
-    return { seasonId: season.id, participantId: input.participantId, previousState: place.state as RosterState };
+    return { seasonId: season.id, participantId: input.participantId, previousState: place.state };
   });
 }
 
@@ -128,6 +123,8 @@ const replyToRosterInput = z.object({
   action: z.enum(["accept", "decline", "leave"]),
   correlationId: z.string().uuid(),
 });
+
+const replyAuditActions = { accept: "roster_place.accepted", decline: "roster_place.declined", leave: "roster_place.left" } as const satisfies Record<SelfRosterAction, string>;
 
 /**
  * The signed-in participant's own reply to their place on a season's roster: accept, decline or leave.
@@ -138,7 +135,7 @@ export async function replyToRoster(userId: string, rawInput: z.input<typeof rep
   return db.transaction(async (tx) => {
     const [self] = await tx.select({ participantId: participants.id, groupId: participants.groupId, participationStatus: participants.participationStatus, membershipStatus: memberships.status })
       .from(participants)
-      .innerJoin(memberships, and(eq(memberships.groupId, participants.groupId), eq(memberships.userId, participants.userId)))
+      .innerJoin(memberships, membershipOf())
       .innerJoin(seasons, eq(seasons.groupId, participants.groupId))
       .where(and(eq(participants.userId, userId), eq(seasons.id, input.seasonId))).limit(1);
     if (!self) throw new RosterError("season_not_found");
@@ -146,11 +143,11 @@ export async function replyToRoster(userId: string, rawInput: z.input<typeof rep
     const season = await lockSeason(tx, self.groupId, input.seasonId);
     const [place] = await tx.select({ id: rosterPlaces.id, state: rosterPlaces.state }).from(rosterPlaces)
       .where(and(eq(rosterPlaces.seasonId, season.id), eq(rosterPlaces.participantId, self.participantId))).for("update").limit(1);
-    const decision = rosterTransition({ current: (place?.state as RosterState | undefined) ?? null, actor: "self", action: input.action, seasonEnded: season.ended });
+    const decision = rosterTransition({ current: place?.state ?? null, actor: "self", action: input.action, seasonEnded: season.ended });
     if (!decision.ok || !place || !decision.next) throw new RosterError(decision.ok ? "not_on_roster" : decision.refusal);
     await tx.update(rosterPlaces).set({ state: decision.next, stateChangedAt: now }).where(eq(rosterPlaces.id, place.id));
     await recordRosterEvent(tx, {
-      actorId: userId, placeId: place.id, action: `roster_place.${input.action === "accept" ? "accepted" : input.action === "decline" ? "declined" : "left"}`,
+      actorId: userId, placeId: place.id, action: replyAuditActions[input.action],
       reason: "participant_self_service", correlationId: input.correlationId,
       metadata: { groupId: self.groupId, seasonId: season.id, participantId: self.participantId, from: place.state, to: decision.next },
     });
@@ -158,34 +155,33 @@ export async function replyToRoster(userId: string, rawInput: z.input<typeof rep
   });
 }
 
-export type RosterMember = { participantId: string; alias: string; hasPhoto: boolean; state: RosterState; addedAt: Date; stateChangedAt: Date };
+export type RosterMember = { participantId: string; alias: string; hasPhoto: boolean; state: RosterState; activeMember: boolean; addedAt: Date; stateChangedAt: Date };
 
-/** Everyone on a season's roster with their state, in alias order. Removed members keep their (anonymised) row. */
+/**
+ * Everyone on a season's roster with their state, in alias order. Removed members keep their row, flagged as no longer
+ * active members so views show them only under the anonymised alias.
+ */
 export async function seasonRoster(seasonId: string): Promise<RosterMember[]> {
-  const rows = await db.select({ participantId: rosterPlaces.participantId, alias: participants.alias, photoStorageKey: participants.photoStorageKey, state: rosterPlaces.state, addedAt: rosterPlaces.addedAt, stateChangedAt: rosterPlaces.stateChangedAt })
-    .from(rosterPlaces).innerJoin(participants, eq(participants.id, rosterPlaces.participantId))
+  const rows = await db.select({
+    participantId: rosterPlaces.participantId, alias: participants.alias, photoStorageKey: participants.photoStorageKey, state: rosterPlaces.state,
+    activeMember: sql<boolean>`coalesce(${isActiveMember()}, false)`, addedAt: rosterPlaces.addedAt, stateChangedAt: rosterPlaces.stateChangedAt,
+  }).from(rosterPlaces).innerJoin(participants, eq(participants.id, rosterPlaces.participantId)).leftJoin(memberships, membershipOf())
     .where(eq(rosterPlaces.seasonId, seasonId)).orderBy(asc(participants.alias));
-  return rows.map(({ photoStorageKey, ...row }) => ({ ...row, hasPhoto: Boolean(photoStorageKey), state: row.state as RosterState }));
+  return rows.map(({ photoStorageKey, ...row }) => ({ ...row, hasPhoto: Boolean(photoStorageKey) }));
 }
 
 /**
- * The participants who compete in a season: competing on its roster and still an active participant with an active membership.
- * Every place that scores or shows a season's boards selects these, not the whole competition.
+ * The competition's current season (the running one, else the next approved one, else the season of the latest
+ * publication): whose roster decides whether the viewer has standings, and where the Season Participants view opens.
  */
-export async function competingParticipantIds(seasonId: string): Promise<string[]> {
-  const rows = await db.select({ id: participants.id }).from(participants).where(competesIn(seasonId, participants.id)).orderBy(asc(participants.id));
-  return rows.map((row) => row.id);
-}
-
-/** The competition's running season (the newest active one), whose roster decides who sees standings before anything is published. */
-export async function activeSeason(groupId: string): Promise<{ id: string; name: string } | undefined> {
-  const [season] = await db.select({ id: seasons.id, name: seasons.name }).from(seasons)
-    .where(and(eq(seasons.groupId, groupId), eq(seasons.state, "active"))).orderBy(desc(seasons.startsOn)).limit(1);
-  return season;
+export async function currentSeasonOf(groupId: string, publishedSeasonId: string | null): Promise<{ id: string; name: string } | undefined> {
+  const rows = await db.select({ id: seasons.id, name: seasons.name, state: seasons.state, startsOn: seasons.startsOn }).from(seasons).where(eq(seasons.groupId, groupId));
+  const season = currentSeason(rows.map((row) => ({ ...row, startsOn: String(row.startsOn) })), { publishedSeasonId });
+  return season && { id: season.id, name: season.name };
 }
 
 export type RosterPlace = {
-  seasonId: string; seasonName: string; seasonState: "draft" | "approved" | "active" | "ended" | "archived"; mode: "simulation" | "official";
+  seasonId: string; seasonName: string; seasonState: SeasonState; mode: "simulation" | "official";
   startsOn: string; endsOn: string; state: RosterState; stateChangedAt: Date;
   /** The season is over, so the place can no longer change. */
   seasonEnded: boolean;
@@ -201,9 +197,8 @@ export async function participantRosterPlaces(participantId: string): Promise<Ro
   }).from(rosterPlaces).innerJoin(seasons, eq(seasons.id, rosterPlaces.seasonId))
     .where(eq(rosterPlaces.participantId, participantId)).orderBy(desc(seasons.startsOn));
   return rows.map((row) => {
-    const state = row.state as RosterState;
     const seasonEnded = seasonEndedForRoster(row.seasonState);
-    return { ...row, startsOn: String(row.startsOn), endsOn: String(row.endsOn), state, seasonEnded, replies: selfRosterReplies(state, seasonEnded) };
+    return { ...row, startsOn: String(row.startsOn), endsOn: String(row.endsOn), seasonEnded, replies: selfRosterReplies(row.state, seasonEnded) };
   });
 }
 

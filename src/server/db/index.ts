@@ -7,3 +7,6 @@ import * as schema from "./schema";
 
 const pool = new Pool({ connectionString: env.DATABASE_URL, max: 10 });
 export const db = drizzle(pool, { schema: { ...schema, ...authSchema } });
+
+/** A transaction handle, for helpers that run inside the caller's `db.transaction`. */
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];

@@ -17,7 +17,7 @@ import { seasonStartFor } from "@/server/services/season-start";
 import { currentStandings } from "@/server/services/standings";
 import { streakSubmissionTimes } from "@/server/services/streak";
 import { verifiedMeasurementIds } from "@/server/services/verification";
-import { activeSeason, participantRosterPlaces } from "@/server/services/season-roster";
+import { currentSeasonOf, participantRosterPlaces } from "@/server/services/season-roster";
 import { db } from "@/server/db";
 import { competesIn } from "@/server/db/competing";
 import { badgeAwards, consentEvents, groups, memberships, participants, scoreSnapshots, scoringProfiles } from "@/server/db/schema";
@@ -57,11 +57,12 @@ export default async function DashboardPage(){
   const [openNoticeList,replyNoticeList,submittedAt,published,rosterPlaces]=await Promise.all([openNotices(scope.participantId),openReplyNotices(scope.participantId),streakSubmissionTimes(scope.participantId),currentStandings(scope.groupId),participantRosterPlaces(scope.participantId)]);
   const notices=<><ReplyNotices notices={replyNoticeList}/><ExpiryNotices notices={openNoticeList}/></>;
   const streak=weeklyStreak({submittedAt,timeZone:scope.timeZone,asOf:now.toISOString()});
-  // Only competing players have standings: anyone else in the current season sees why, and can accept if their place allows it.
-  const currentSeason=published?{id:published.seasonId,name:published.seasonName}:await activeSeason(scope.groupId);
+  // Only competing participants have standings: anyone else in the current season sees why, and can accept if their place allows it.
+  // The current season can be a newer one than the standings on show (a season starting after the last one ended).
+  const currentSeason=await currentSeasonOf(scope.groupId,published?.seasonId??null);
   const place=currentSeason?rosterPlaces.find(candidate=>candidate.seasonId===currentSeason.id):undefined;
   if(currentSeason&&place?.state!=="competing")return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<NotCompeting seasonId={currentSeason.id} seasonName={currentSeason.name} canAccept={place?.replies.includes("accept")??false}/></main></>;
-  if(!published){const start=await seasonStartFor(scope.groupId,scope.participantId,now);return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<header className="page-header"><p className="lead">{scope.groupName}</p><h1>{start?`Hello, ${scope.alias}`:"No score yet"}</h1></header>{start?<SeasonStarting start={start}/>:<p className="lede">Keep adding readings. Your score appears here after the first update.</p>}<p className="home-note">{streakText(streak)}</p><div className="actions"><Link className="button primary" href="/measurements/new">Log a reading</Link><Link className="button outline" href="/history">Your readings</Link></div></main></>;}
+  if(!published){const start=await seasonStartFor(scope.groupId,scope.participantId,now);return <><AppBar active="home" right={me}/><main className="settings-shell dashboard-shell"><InstallCard/>{notices}<header className="page-header"><p className="lead">{scope.groupName}</p><h1>{start?`Hello, ${scope.alias}`:"No score yet"}</h1></header>{start?<SeasonStarting start={start}/>:<p className="lede">Keep adding readings. Your score appears here after the first update.</p>}<p className="home-note">{streakText(streak)}</p><div className="actions"><Link className="button primary" href="/measurements/new">Log a reading</Link><Link className="button outline" href="/history">Your readings</Link></div>{currentSeason&&<p className="meta"><Link href={`/seasons/${currentSeason.id}/participants`}>See everyone in this season</Link></p>}</main></>;}
   const updates=published.history;
   const previousPublication=published.previous;
   const [snapshot,awards,previousSnapshot,categoryAwards,board]=await Promise.all([

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
+import type { RosterState } from "@/domain/rosters/transition";
 
 export const lifecycleState = pgEnum("lifecycle_state", ["draft", "approved", "active", "ended", "archived"]);
 export const evidenceState = pgEnum("evidence_state", ["eligible", "provisional", "missing", "not_comparable", "outside_scope", "rejected", "superseded"]);
@@ -105,7 +106,7 @@ export const rosterPlaces = pgTable("roster_places", {
   id: uuid("id").primaryKey().defaultRandom(),
   seasonId: uuid("season_id").notNull().references(() => seasons.id),
   participantId: uuid("participant_id").notNull().references(() => participants.id),
-  state: text("state").notNull().default("awaiting_reply"),
+  state: text("state").$type<RosterState>().notNull().default("awaiting_reply"),
   addedBy: uuid("added_by").notNull().references(() => user.id),
   addedAt: timestamp("added_at", { withTimezone: true }).notNull(),
   stateChangedAt: timestamp("state_changed_at", { withTimezone: true }).notNull(),
