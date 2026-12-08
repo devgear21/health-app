@@ -4,12 +4,17 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { acceptedMethods, bodyFatConditions } from "@/domain/evidence/methods";
+import { manualEntryBreaksComparability, type ManualPrefill } from "@/domain/integrations/marker-source";
 
 import { guidance, nowLocal, submissions, type Marker, type Submission } from "./form-entries";
 
-/** The form for one marker. The page heading names the marker, so the form offers no way to switch it. */
-export function MeasurementForm({ initialTimeZone, marker }: { initialTimeZone: string; marker: Marker }) {
-  const [method, setMethod] = useState<string>(acceptedMethods[marker][0]);
+/**
+ * The form for one marker. The page heading names the marker, so the form offers no way to switch it. When a Device
+ * Connection is the marker's source, method and device are pre-filled to match it.
+ */
+export function MeasurementForm({ initialTimeZone, marker, source }: { initialTimeZone: string; marker: Marker; source?: ManualPrefill & { name: string } }) {
+  const [method, setMethod] = useState<string>(source?.method ?? acceptedMethods[marker][0]);
+  const [device, setDevice] = useState(source?.deviceModel ?? "");
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
   const [flagged, setFlagged] = useState(false);
@@ -45,9 +50,11 @@ export function MeasurementForm({ initialTimeZone, marker }: { initialTimeZone: 
   if (saved !== null) return <div className="success-panel" role="status"><h2>{saved === 1 ? "Reading saved" : `${saved} readings saved`}</h2><p>{flagged ? "One or more values looked unusual, so a reviewer will check them before they count." : marker === "body_weight" ? "It's on your profile. Weight doesn't affect your score." : "It counts towards your score from the next update."}</p><div className="actions"><button className="button primary" onClick={() => setSaved(null)} type="button">Add another</button><Link className="button outline" href="/measurements/new">Log something else</Link></div></div>;
 
   const methods: readonly string[] = acceptedMethods[marker];
+  const breaksComparability = source !== undefined && manualEntryBreaksComparability(source, { method, deviceModel: device });
   return (
     <form className="form-stack" onSubmit={submit}>
       <p className="submission-note"><span>{guidance[marker]}</span></p>
+      {source && <p className="quiet">Method and device match your {source.name} readings, so this one compares with them.</p>}
       {methods.length > 1 && <label>How was it measured?<select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>{methods.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>}
       {methods.length === 1 && <input type="hidden" name="method" value={methods[0]} />}
 
@@ -111,7 +118,8 @@ export function MeasurementForm({ initialTimeZone, marker }: { initialTimeZone: 
         <label>Total sleep in hours (optional)<input name="totalSleep" inputMode="decimal" pattern="\d+(\.\d+)?" placeholder="Leave blank to use the times above" /></label>
       </> : <label>When<input name="capturedAt" type="datetime-local" required defaultValue={nowLocal()} /></label>}
 
-      {(marker === "vo2_max" || marker === "body_fat" || marker === "resting_heart_rate" || marker === "sleep") && <label>Device (optional)<input name="deviceModel" maxLength={120} placeholder="e.g. Garmin Forerunner 265" /></label>}
+      {(source || marker === "vo2_max" || marker === "body_fat" || marker === "resting_heart_rate" || marker === "sleep") && <label>Device (optional)<input name="deviceModel" maxLength={120} placeholder="e.g. Garmin Forerunner 265" value={device} onChange={(event) => setDevice(event.target.value)} /></label>}
+      {breaksComparability && <p className="notice" role="status">This reading won&apos;t compare with your {source.name} readings, so this marker&apos;s baseline restarts.</p>}
 
       <button className="button primary large" disabled={pending} type="submit">{pending ? "Saving…" : "Save reading"}</button>
       <p className="form-message" aria-live="polite">{message}</p>

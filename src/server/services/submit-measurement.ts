@@ -30,7 +30,8 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function hashPayload(value: unknown): string {
+/** Stable hash of a payload whatever its key order; replays compare it to tell a no-op from a conflict. */
+export function hashPayload(value: unknown): string {
   return createHash("sha256").update(canonicalJson(value)).digest("hex");
 }
 

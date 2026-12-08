@@ -12,6 +12,8 @@ import { db } from "@/server/db";
 import { consentEvents, deletionRequests, evidenceFiles, evidenceReviews, groups, measurements, memberships, participants, publications, roleGrants, scoreSnapshots, scoringProfiles, seasons } from "@/server/db/schema";
 import { env } from "@/server/env";
 import { adminSectionsForRoles } from "@/server/services/admin-sections";
+import { ownDevices } from "@/server/services/device-connections";
+import type { Provider } from "@/domain/integrations/marker-source";
 import { AppBar } from "@/ui/app-bar";
 
 import { ProfileSettings } from "./profile-settings";
@@ -105,6 +107,9 @@ export default async function ProfileSettingsPage() {
     db.select({ role: roleGrants.role }).from(roleGrants)
       .where(and(eq(roleGrants.groupId, profile.groupId), eq(roleGrants.userId, session.user.id), isNull(roleGrants.revokedAt))),
   ]);
+  // A provider's card appears only while its env switch is on (ADR 0006).
+  const enabledProviders = ([env.WHOOP_ENABLED && "whoop", env.APPLE_INGEST_ENABLED && "apple_hae"] as const).filter((provider): provider is Provider => Boolean(provider));
+  const devices = enabledProviders.length ? await ownDevices(session.user.id, enabledProviders) : [];
   const roles = new Set<string>(roleRows.map(({ role }) => role));
   const adminLinks = adminSectionsForRoles(roles);
 
@@ -123,6 +128,7 @@ export default async function ProfileSettingsPage() {
   return <><AppBar active="you" title="You" /><ProfileSettings
     groupName={profile.groupName}
     adminLinks={adminLinks}
+    devices={devices.map((device) => ({ provider: device.provider, connected: device.connection !== null, lastSyncedAt: device.connection?.lastSyncedAt?.toISOString() ?? null, supplies: device.supplies }))}
     email={session.user.email}
     participantId={profile.id}
     initialHasPhoto={Boolean(profile.hasPhoto)}

@@ -8,6 +8,8 @@ import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { measurements, memberships, participants } from "@/server/db/schema";
 import { currentConsentDecisions } from "@/server/services/consent-state";
+import { markerSourcePrefill } from "@/server/services/device-connections";
+import { isSyncedMarker, providerLabels } from "@/domain/integrations/marker-source";
 import { AppBar } from "@/ui/app-bar";
 import { Icon } from "@/ui/icons";
 import { MarkerArt, type ArtName } from "@/ui/marker-art";
@@ -49,8 +51,9 @@ export default async function NewMeasurementPage(props: { searchParams: Promise<
   if (!profile || profile.status !== "active") redirect("/profile/settings");
   const requested = (await props.searchParams).marker;
   const chosen = isMarker(requested) ? requested : null;
-  const [decisions, recent] = await Promise.all([
+  const [decisions, source, recent] = await Promise.all([
     currentConsentDecisions(profile.id),
+    chosen && isSyncedMarker(chosen) ? markerSourcePrefill(profile.id, chosen) : Promise.resolve(null),
     // The latest current reading of each marker, however many readings of other markers came after it.
     chosen ? Promise.resolve([]) : db.selectDistinctOn([measurements.marker], { marker: measurements.marker, originalPayload: measurements.originalPayload, originalUnit: measurements.originalUnit })
       .from(measurements).where(and(eq(measurements.participantId, profile.id), notExists(db.select({ id: successor.id }).from(successor).where(eq(successor.supersedesId, measurements.id)))))
@@ -67,7 +70,7 @@ export default async function NewMeasurementPage(props: { searchParams: Promise<
         : chosen ? <>
           <Link className="back-link" href="/measurements/new"><Icon name="chevron-left" size={18} />All markers</Link>
           <header className="log-form-head"><div><h1>{label(chosen)}</h1><p className="meta">{hints[chosen]}</p></div><MarkerArt name={art(chosen)} size={64} /></header>
-          <section className="log-form"><MeasurementForm key={chosen} initialTimeZone={profile.timeZone} marker={chosen} /></section>
+          <section className="log-form"><MeasurementForm key={chosen} initialTimeZone={profile.timeZone} marker={chosen} source={source ? { name: providerLabels[source.provider], ...source.prefill } : undefined} /></section>
           <p className="quiet" style={{ marginTop: "1rem" }}>Readings count from the next update. Unusual values or big jumps are checked by a reviewer first.</p>
         </> : <>
           <header className="page-header"><p className="lead is-greeting">What are you</p><h1>logging today?</h1></header>

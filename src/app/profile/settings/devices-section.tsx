@@ -1,0 +1,61 @@
+"use client";
+
+import { useState } from "react";
+
+import { canSupply, providerLabels, providerMarkers, syncedMarkerLabels, syncedMarkers, type Provider, type SyncedMarker } from "@/domain/integrations/marker-source";
+import { usePostAndRefresh } from "@/ui/use-post-and-refresh";
+
+export type DeviceCard = { provider: Provider; connected: boolean; lastSyncedAt: string | null; supplies: SyncedMarker[] };
+
+const markerList = (markers: readonly SyncedMarker[]) => markers.map((marker) => syncedMarkerLabels[marker]).join(", ");
+
+/** The Devices section of the "You" tab: one card per enabled provider, and a source picker where two could supply a marker. */
+export function DevicesSection({ devices }: { devices: DeviceCard[] }) {
+  const { post, pending } = usePostAndRefresh();
+  const [message, setMessage] = useState("");
+  const connected = devices.filter((device) => device.connected);
+  const contested = syncedMarkers.filter((marker) => connected.filter((device) => canSupply(device.provider, marker)).length > 1);
+
+  async function disconnect(provider: Provider) {
+    if (!window.confirm(`Disconnect ${providerLabels[provider]}? New readings stop arriving; the ones already saved stay.`)) return;
+    const response = await post(`/api/profile/devices/${provider}/disconnect`, {});
+    setMessage(response?.ok ? `${providerLabels[provider]} disconnected. Your saved readings are kept.` : `${providerLabels[provider]} could not be disconnected. Try again.`);
+  }
+
+  async function chooseSource(marker: SyncedMarker, provider: Provider) {
+    if (!window.confirm(`Take ${syncedMarkerLabels[marker].toLowerCase()} from ${providerLabels[provider]}? Its baseline restarts, because readings from different devices can't be compared.`)) return;
+    const response = await post("/api/profile/devices/marker-source", { marker, provider });
+    setMessage(response?.ok ? `${syncedMarkerLabels[marker]} now comes from ${providerLabels[provider]}. Its baseline restarts from here.` : "That source could not be saved. Try again.");
+  }
+
+  return (
+    <section className="you-section" aria-labelledby="devices-heading">
+      <p className="section-lead">Wearables</p>
+      <h2 id="devices-heading">Devices</h2>
+      <p className="notice" aria-live="polite">{message}</p>
+      <div className="list-card">
+        {devices.map((device) => <article className="list-row" key={device.provider}>
+          <span>
+            <strong>{providerLabels[device.provider]} <span className={`status ${device.connected ? "active" : "expired"}`}>{device.connected ? "connected" : "not connected"}</span></strong>
+            <small>{device.connected
+              ? <>{device.supplies.length ? `Supplies ${markerList(device.supplies)}` : "Supplies nothing right now"} · {device.lastSyncedAt ? `Last synced ${new Date(device.lastSyncedAt).toLocaleString()}` : "Not synced yet"}</>
+              : `Can supply ${markerList(providerMarkers[device.provider])}`}</small>
+          </span>
+          {device.connected && <button className="text-button danger" disabled={pending} onClick={() => disconnect(device.provider)} type="button">Disconnect</button>}
+        </article>)}
+      </div>
+      {contested.length > 0 && <div className="panel" style={{ marginTop: ".75rem" }}>
+        <p className="quiet" style={{ marginTop: 0 }}>Each marker takes readings from one device. Switching restarts that marker&apos;s baseline.</p>
+        <div className="form-stack" style={{ marginTop: 0 }}>
+          {contested.map((marker) => {
+            const current = connected.find((device) => device.supplies.includes(marker))?.provider;
+            return <label key={marker}>{syncedMarkerLabels[marker]}<select value={current} disabled={pending} onChange={(event) => chooseSource(marker, event.target.value as Provider)}>
+              {connected.filter((device) => canSupply(device.provider, marker)).map((device) => <option key={device.provider} value={device.provider}>{providerLabels[device.provider]}</option>)}
+            </select></label>;
+          })}
+        </div>
+      </div>}
+      <p className="privacy-note">Manual entry stays open for every marker.</p>
+    </section>
+  );
+}

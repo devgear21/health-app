@@ -53,6 +53,10 @@ export const environmentSchema = z.object({
   CLINICAL_REVIEW_VERIFIED: booleanFlag,
   LIVE_PARITY_VERIFIED: booleanFlag,
   POLICY_APPROVALS_VERIFIED: booleanFlag,
+  // Base64 AES-256 key that seals wearable OAuth tokens at rest (ADR 0006).
+  WEARABLE_TOKEN_KEY: z.string().optional().transform((value) => value || undefined).refine((value) => value === undefined || Buffer.from(value, "base64").length === 32, "WEARABLE_TOKEN_KEY must be 32 bytes, base64-encoded"),
+  WHOOP_ENABLED: booleanFlag,
+  APPLE_INGEST_ENABLED: booleanFlag,
 }).superRefine((value, context) => {
   if (Boolean(value.SMTP_USER) !== Boolean(value.SMTP_PASSWORD)) context.addIssue({ code: "custom", message: "SMTP_USER and SMTP_PASSWORD must be provided together" });
   if (value.DEPLOYMENT_ENVIRONMENT === "production") {
@@ -74,6 +78,7 @@ export const environmentSchema = z.object({
       if (!value[key]) context.addIssue({ code: "custom", path: [key], message: `${key} is required before official activation` });
     }
   }
+  if (value.WHOOP_ENABLED && !value.WEARABLE_TOKEN_KEY) context.addIssue({ code: "custom", path: ["WEARABLE_TOKEN_KEY"], message: "WHOOP_ENABLED needs WEARABLE_TOKEN_KEY to seal its tokens" });
   if (value.RETENTION_POLICY_VERIFIED && !value.RETENTION_POLICY_VERSION) context.addIssue({ code: "custom", path: ["RETENTION_POLICY_VERSION"], message: "A verified retention policy requires an exact version" });
 });
 

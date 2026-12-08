@@ -28,6 +28,16 @@ describe("deployment environment gates", () => {
     expect(() => parseEnvironment({ ...base, TRUSTED_ORIGINS: "not a url" })).toThrowError(/TRUSTED_ORIGINS entry is not a URL/);
   });
 
+  it("keeps wearable providers off by default and needs a 32-byte token key before WHOOP is switched on", () => {
+    expect(parseEnvironment(base)).toMatchObject({ WHOOP_ENABLED: false, APPLE_INGEST_ENABLED: false });
+    expect(parseEnvironment({ ...base, WEARABLE_TOKEN_KEY: "" }).WEARABLE_TOKEN_KEY).toBeUndefined();
+    expect(() => parseEnvironment({ ...base, WHOOP_ENABLED: "true" })).toThrowError(/WEARABLE_TOKEN_KEY/);
+    expect(() => parseEnvironment({ ...base, WEARABLE_TOKEN_KEY: Buffer.alloc(16).toString("base64") })).toThrowError(/WEARABLE_TOKEN_KEY/);
+    const key = Buffer.alloc(32, 7).toString("base64");
+    expect(parseEnvironment({ ...base, WHOOP_ENABLED: "true", WEARABLE_TOKEN_KEY: key })).toMatchObject({ WHOOP_ENABLED: true, WEARABLE_TOKEN_KEY: key });
+    expect(parseEnvironment({ ...base, APPLE_INGEST_ENABLED: "true" }).APPLE_INGEST_ENABLED).toBe(true);
+  });
+
   it("fails closed when production transport, proxy, storage or backup verification is absent", () => {
     expect(() => parseEnvironment({ ...base, NODE_ENV: "production", DEPLOYMENT_ENVIRONMENT: "production", BETTER_AUTH_URL: "http://health.example", PRIVATE_STORAGE_ROOT: "/tmp/evidence" }))
       .toThrowError(/Production authentication URL must use HTTPS|must be verified in production/);

@@ -10,6 +10,8 @@ import { displayScore } from "@/domain/leaderboard/projection";
 import { Avatar } from "@/ui/avatar";
 import { Icon } from "@/ui/icons";
 
+import { DevicesSection, type DeviceCard } from "./devices-section";
+
 const dayMonth = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 type PrivacyPreset = "score_rank" | "marker_scores" | "approved_measurements";
@@ -34,6 +36,7 @@ const consentCopy: Record<ConsentPurpose, { title: string; description: string }
 export function ProfileSettings(props: {
   groupName: string;
   adminLinks: Array<{ href: string; label: string }>;
+  devices: DeviceCard[];
   email: string;
   participantId: string;
   initialHasPhoto: boolean;
@@ -266,6 +269,8 @@ export function ProfileSettings(props: {
           </div>
         </details>
       </section>
+
+      {props.devices.length > 0 && <DevicesSection devices={props.devices} />}
 
       <section className="you-section" aria-labelledby="data-heading">
         <p className="section-lead">Readings and files</p>

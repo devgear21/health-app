@@ -239,6 +239,13 @@
       "when": 1796708464863,
       "tag": "0033_friends",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796724850709,
+      "tag": "0034_wearable_device_connections",
+      "breakpoints": true
     }
   ]
 }

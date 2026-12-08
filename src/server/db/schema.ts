@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
+import type { Provider } from "@/domain/integrations/marker-source";
 import type { RosterState } from "@/domain/rosters/transition";
 
 export const lifecycleState = pgEnum("lifecycle_state", ["draft", "approved", "active", "ended", "archived"]);
@@ -164,6 +165,67 @@ export const measurements = pgTable("measurements", {
   index("measurement_participant_marker_time").on(t.participantId, t.marker, t.capturedAt),
   check("measurement_not_self_superseding", sql`${t.supersedesId} is null or ${t.supersedesId} <> ${t.id}`),
   check("measurement_actor_attribution", sql`(${t.createdBy} is not null)::int + (${t.createdByService} is not null)::int = 1`),
+]);
+
+/**
+ * A participant's Device Connection to one wearable provider (ADR 0006). Disconnecting sets `revokedAt` and clears the
+ * credentials; the row stays so earlier Synced Measurements keep their history. At most one live connection per provider.
+ */
+export const deviceConnections = pgTable("device_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  participantId: uuid("participant_id").notNull().references(() => participants.id),
+  provider: text("provider").$type<Provider>().notNull(),
+  externalUserId: text("external_user_id"),
+  // AES-256-GCM sealed with WEARABLE_TOKEN_KEY (src/server/integrations/token-crypto.ts); never stored in the clear.
+  accessTokenCiphertext: text("access_token_ciphertext"),
+  refreshTokenCiphertext: text("refresh_token_ciphertext"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  scopes: text("scopes"),
+  // SHA-256 of the Apple ingest bearer token; the token itself is shown once and never stored.
+  appleIngestTokenHash: text("apple_ingest_token_hash").unique(),
+  bodyFatCondition: text("body_fat_condition").notNull().default("other_time"),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  unique("device_connection_participant_id").on(t.participantId, t.id),
+  uniqueIndex("device_connection_live_provider").on(t.participantId, t.provider).where(sql`${t.revokedAt} is null`),
+  uniqueIndex("device_connection_live_external_user").on(t.provider, t.externalUserId).where(sql`${t.revokedAt} is null and ${t.externalUserId} is not null`),
+  check("device_connection_provider", sql`${t.provider} in ('whoop','apple_hae')`),
+  check("device_connection_body_fat_condition", sql`${t.bodyFatCondition} in ('morning_fasted','other_time')`),
+]);
+
+/** A participant's chosen Marker Source. Without a row the default applies (src/domain/integrations/marker-source.ts). */
+export const markerSources = pgTable("marker_sources", {
+  participantId: uuid("participant_id").notNull(),
+  marker: text("marker").notNull(),
+  connectionId: uuid("connection_id").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.participantId, t.marker] }),
+  check("marker_source_marker", sql`${t.marker} in ('vo2_max','resting_heart_rate','sleep','body_fat','body_weight')`),
+  // The connection must be the same participant's.
+  foreignKey({ name: "marker_source_connection_fk", columns: [t.participantId, t.connectionId], foreignColumns: [deviceConnections.participantId, deviceConnections.id] }),
+]);
+
+/** Raw per-night wearable values (resting heart rate) that feed a computed measurement. Not scored evidence. */
+export const wearableDailyValues = pgTable("wearable_daily_values", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  participantId: uuid("participant_id").notNull(),
+  connectionId: uuid("connection_id").notNull(),
+  metric: text("metric").notNull(),
+  localDate: date("local_date").notNull(),
+  value: numeric("value").notNull(),
+  sourceRecordId: text("source_record_id").notNull(),
+  sourcePayload: jsonb("source_payload").notNull().default({}),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  unique("wearable_daily_value_night").on(t.connectionId, t.metric, t.localDate),
+  index("wearable_daily_value_participant_idx").on(t.participantId, t.metric, t.localDate),
+  check("wearable_daily_value_metric", sql`${t.metric} in ('resting_heart_rate')`),
+  foreignKey({ name: "wearable_daily_value_connection_fk", columns: [t.participantId, t.connectionId], foreignColumns: [deviceConnections.participantId, deviceConnections.id] }),
 ]);
 
 export const importBatches = pgTable("import_batches", {
