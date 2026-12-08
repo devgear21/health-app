@@ -87,7 +87,7 @@ run.sequential("Simulation run: full season end to end", () => {
   it("leaves missing recent evidence provisional, never zero", () => {
     const row = byKey("missing-recent");
     expect(row).toMatchObject({ eligibility: "provisional", overall_score: null, overall_rank: null });
-    expect(row.reason_codes).toContain("sleep:sleep_evidence_missing");
+    expect(row.reason_codes).toContain("sleep:sleep_evidence_expired");
   });
 
   it("leaves a rejected reading out and the marker provisional", () => {
