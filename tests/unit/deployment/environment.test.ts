@@ -28,13 +28,18 @@ describe("deployment environment gates", () => {
     expect(() => parseEnvironment({ ...base, TRUSTED_ORIGINS: "not a url" })).toThrowError(/TRUSTED_ORIGINS entry is not a URL/);
   });
 
-  it("keeps wearable providers off by default and needs a 32-byte token key before WHOOP is switched on", () => {
+  it("keeps wearable providers off by default and needs a 32-byte token key and the WHOOP app settings before WHOOP is switched on", () => {
     expect(parseEnvironment(base)).toMatchObject({ WHOOP_ENABLED: false, APPLE_INGEST_ENABLED: false });
     expect(parseEnvironment({ ...base, WEARABLE_TOKEN_KEY: "" }).WEARABLE_TOKEN_KEY).toBeUndefined();
     expect(() => parseEnvironment({ ...base, WHOOP_ENABLED: "true" })).toThrowError(/WEARABLE_TOKEN_KEY/);
     expect(() => parseEnvironment({ ...base, WEARABLE_TOKEN_KEY: Buffer.alloc(16).toString("base64") })).toThrowError(/WEARABLE_TOKEN_KEY/);
     const key = Buffer.alloc(32, 7).toString("base64");
-    expect(parseEnvironment({ ...base, WHOOP_ENABLED: "true", WEARABLE_TOKEN_KEY: key })).toMatchObject({ WHOOP_ENABLED: true, WEARABLE_TOKEN_KEY: key });
+    const whoopApp = { WHOOP_CLIENT_ID: "client", WHOOP_CLIENT_SECRET: "secret", WHOOP_REDIRECT_URI: "https://health.example/api/integrations/whoop/callback" };
+    expect(parseEnvironment({ ...base, ...whoopApp, WHOOP_ENABLED: "true", WEARABLE_TOKEN_KEY: key })).toMatchObject({ WHOOP_ENABLED: true, WEARABLE_TOKEN_KEY: key, ...whoopApp });
+    for (const missing of Object.keys(whoopApp)) {
+      expect(() => parseEnvironment({ ...base, ...whoopApp, [missing]: "", WHOOP_ENABLED: "true", WEARABLE_TOKEN_KEY: key })).toThrowError(new RegExp(missing));
+    }
+    expect(() => parseEnvironment({ ...base, ...whoopApp, WHOOP_REDIRECT_URI: "not a url" })).toThrowError(/WHOOP_REDIRECT_URI/);
     expect(parseEnvironment({ ...base, APPLE_INGEST_ENABLED: "true" }).APPLE_INGEST_ENABLED).toBe(true);
   });
 

@@ -1,0 +1,2 @@
+ALTER TABLE "device_connections" ADD COLUMN "last_poll_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "device_connections" ADD COLUMN "backfill_requested_at" timestamp with time zone;

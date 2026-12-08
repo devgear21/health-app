@@ -68,6 +68,8 @@ export async function setOwnMarkerSource(userId: string, rawInput: z.input<typeo
     await tx.insert(markerSources).values({ participantId, marker: input.marker, connectionId: target!.id })
       .onConflictDoUpdate({ target: [markerSources.participantId, markerSources.marker], set: { connectionId: target!.id, updatedAt: new Date() } });
     if (decision.baselineRestarts) {
+      // The new source's last 30 days come in: WHOOP's via the worker's backfill, Apple's when the participant re-exports.
+      if (input.provider === "whoop") await tx.update(deviceConnections).set({ backfillRequestedAt: new Date() }).where(eq(deviceConnections.id, target!.id));
       await recordAuditEvent(tx, {
         actorId: userId, action: "marker_source.changed", entityType: "device_connection", entityId: target!.id, reason: "participant_choice", correlationId: randomUUID(),
         metadata: { participantId, marker: input.marker, provider: input.provider },

@@ -4,17 +4,26 @@ import { runOutboxOnce } from "./outbox-worker";
 import { runCalculationOnce } from "./calculation-worker";
 import { DAILY_UPDATE_CHECK_MS, runDailyUpdateOnce } from "./daily-update";
 import { keepRunning } from "./keep-running";
+import { runWhoopPollOnce, WHOOP_POLL_CHECK_MS } from "./whoop-poll";
+import { whoopDepsFromEnv } from "../integrations/whoop/connection";
 import { deliverSmtpMessage } from "../notifications/smtp";
 
 const pollMs = 1_000;
 
 async function main() {
   let lastDailyCheck = 0;
+  let lastWhoopCheck = 0;
+  const whoop = whoopDepsFromEnv();
   for (;;) {
     if (Date.now() - lastDailyCheck >= DAILY_UPDATE_CHECK_MS) {
       lastDailyCheck = Date.now();
       // A failed check is retried at the next interval; deduplication keys make the retry safe.
       await keepRunning("daily_update", () => runDailyUpdateOnce(), "crashed");
+    }
+    if (whoop && Date.now() - lastWhoopCheck >= WHOOP_POLL_CHECK_MS) {
+      lastWhoopCheck = Date.now();
+      // Connections are polled one at a time; a failed connection waits for its next turn (see whoopPollPlan).
+      await keepRunning("whoop_poll", () => runWhoopPollOnce(whoop), "crashed");
     }
     const calculationResult = await keepRunning("calculation", () => runCalculationOnce(), "crashed" as const);
     const outboxResult = await keepRunning("outbox", () => runOutboxOnce({ deliver: deliverSmtpMessage }), "crashed" as const);

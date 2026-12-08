@@ -37,6 +37,8 @@ export function ProfileSettings(props: {
   groupName: string;
   adminLinks: Array<{ href: string; label: string }>;
   devices: DeviceCard[];
+  /** `?whoop=` from the WHOOP connect round trip, shown once on the Devices card. */
+  whoopOutcome?: string;
   email: string;
   participantId: string;
   initialHasPhoto: boolean;
@@ -270,7 +272,7 @@ export function ProfileSettings(props: {
         </details>
       </section>
 
-      {props.devices.length > 0 && <DevicesSection devices={props.devices} />}
+      {props.devices.length > 0 && <DevicesSection devices={props.devices} whoopOutcome={props.whoopOutcome} />}
 
       <section className="you-section" aria-labelledby="data-heading">
         <p className="section-lead">Readings and files</p>

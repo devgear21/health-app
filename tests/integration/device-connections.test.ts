@@ -55,6 +55,20 @@ run.sequential("device connections and Marker Source", () => {
     expect(devices.find((device) => device.provider === "apple_hae")!.supplies).toEqual(["vo2_max", "sleep", "body_fat", "body_weight"]);
   });
 
+  it("asks for a 30-day WHOOP pull when a marker moves to WHOOP, and not when it stays put", async () => {
+    const { setOwnMarkerSource } = await import("@/server/services/device-connections");
+    const backfill = async () => (await pool.query(`select backfill_requested_at from device_connections where id = $1`, [whoopId])).rows[0].backfill_requested_at;
+    await pool.query(`update device_connections set backfill_requested_at = null where id = $1`, [whoopId]);
+    expect(await setOwnMarkerSource(userId, { marker: "sleep", provider: "apple_hae" })).toEqual({ baselineRestarts: false });
+    expect(await backfill()).toBeNull();
+    expect(await setOwnMarkerSource(userId, { marker: "sleep", provider: "whoop" })).toEqual({ baselineRestarts: true });
+    expect(await backfill()).toEqual(expect.any(Date));
+    await pool.query(`update device_connections set backfill_requested_at = null where id = $1`, [whoopId]);
+    expect(await setOwnMarkerSource(userId, { marker: "sleep", provider: "whoop" })).toEqual({ baselineRestarts: false });
+    expect(await backfill()).toBeNull();
+    await setOwnMarkerSource(userId, { marker: "sleep", provider: "apple_hae" });
+  });
+
   it("refuses a provider that cannot supply the marker or is not connected", async () => {
     const { setOwnMarkerSource } = await import("@/server/services/device-connections");
     await expect(setOwnMarkerSource(userId, { marker: "vo2_max", provider: "whoop" })).rejects.toEqual(expect.objectContaining({ code: "cannot_supply" }));

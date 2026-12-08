@@ -187,6 +187,9 @@ export const deviceConnections = pgTable("device_connections", {
   connectedAt: timestamp("connected_at", { withTimezone: true }).notNull(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  // WHOOP poll bookkeeping (src/domain/integrations/whoop-poll.ts): the last attempt, and an outstanding 30-day pull.
+  lastPollAt: timestamp("last_poll_at", { withTimezone: true }),
+  backfillRequestedAt: timestamp("backfill_requested_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
   unique("device_connection_participant_id").on(t.participantId, t.id),

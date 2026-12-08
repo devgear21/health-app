@@ -20,7 +20,7 @@ import { ProfileSettings } from "./profile-settings";
 
 const successor = alias(measurements, "successor");
 
-export default async function ProfileSettingsPage() {
+export default async function ProfileSettingsPage(props: { searchParams: Promise<{ whoop?: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/sign-in");
 
@@ -127,6 +127,7 @@ export default async function ProfileSettingsPage() {
   return <><AppBar active="you" title="You" /><ProfileSettings
     groupName={profile.groupName}
     adminLinks={adminLinks}
+    whoopOutcome={(await props.searchParams).whoop}
     devices={devices.map((device) => ({ provider: device.provider, connected: device.connection !== null, lastSyncedAt: device.connection?.lastSyncedAt?.toISOString() ?? null, supplies: device.supplies }))}
     email={session.user.email}
     participantId={profile.id}

@@ -7,12 +7,21 @@ import { usePostAndRefresh } from "@/ui/use-post-and-refresh";
 
 export type DeviceCard = { provider: Provider; connected: boolean; lastSyncedAt: string | null; supplies: SyncedMarker[] };
 
+/** What the Devices card says after the WHOOP connect round trip (`?whoop=` from the callback route). */
+const whoopOutcomeMessages: Record<string, string> = {
+  connected: "WHOOP connected. Your last 30 days of sleep and resting heart rate will arrive within a few minutes.",
+  denied: "WHOOP wasn't connected: access wasn't approved.",
+  expired: "That WHOOP connection attempt expired. Press Connect to try again.",
+  in_use: "That WHOOP account is already connected to another member.",
+  failed: "WHOOP couldn't be connected just now. Try again in a few minutes.",
+};
+
 const markerList = (markers: readonly SyncedMarker[]) => markers.map((marker) => syncedMarkerLabels[marker]).join(", ");
 
 /** The Devices section of the "You" tab: one card per enabled provider, and a source picker where two could supply a marker. */
-export function DevicesSection({ devices }: { devices: DeviceCard[] }) {
+export function DevicesSection({ devices, whoopOutcome }: { devices: DeviceCard[]; whoopOutcome?: string }) {
   const { post, pending } = usePostAndRefresh();
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(whoopOutcomeMessages[whoopOutcome ?? ""] ?? "");
   const connected = devices.filter((device) => device.connected);
   const contested = syncedMarkers.filter((marker) => connected.filter((device) => canSupply(device.provider, marker)).length > 1);
 
@@ -27,7 +36,7 @@ export function DevicesSection({ devices }: { devices: DeviceCard[] }) {
     const response = await post("/api/profile/devices/marker-source", { marker, provider });
     if (!response?.ok) { setMessage("That source could not be saved. Try again."); return; }
     // Apple can't be pulled from the server: the participant re-sends the last 30 days from their phone.
-    const backfill = provider === "apple_hae" ? " In Health Auto Export, run “Export now” for the last 30 days." : "";
+    const backfill = provider === "apple_hae" ? " In Health Auto Export, run “Export now” for the last 30 days." : " Its last 30 days from WHOOP will arrive within a few minutes.";
     setMessage(`${syncedMarkerLabels[marker]} now comes from ${providerLabels[provider]}. Its baseline restarts from here.${backfill}`);
   }
 
@@ -45,6 +54,7 @@ export function DevicesSection({ devices }: { devices: DeviceCard[] }) {
               : `Can supply ${markerList(providerMarkers[device.provider])}`}</small>
           </span>
           {device.connected && <button className="text-button danger" disabled={pending} onClick={() => disconnect(device.provider)} type="button">Disconnect</button>}
+          {!device.connected && device.provider === "whoop" && <a className="button ghost" href="/api/integrations/whoop/connect">Connect</a>}
         </article>)}
       </div>
       {contested.length > 0 && <div className="panel" style={{ marginTop: ".75rem" }}>

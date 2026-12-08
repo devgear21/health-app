@@ -2,41 +2,34 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { measurement as measurementSchema, type MeasurementPayload } from "@/contracts/measurements";
 import { normalizeManualMeasurement, type NormalizedManualMeasurement } from "@/domain/evidence/manual-normalization";
 import { checkSyncedMethod, isSyncedMarker, type Provider } from "@/domain/integrations/marker-source";
 import { db, type Tx } from "@/server/db";
-import { auditEvents, deviceConnections, measurements, memberships, participants } from "@/server/db/schema";
+import { auditEvents, deviceConnections, measurements, memberships, participants, wearableDailyValues } from "@/server/db/schema";
 import { liveMarkerSourceState, lockParticipant } from "@/server/integrations/marker-source-state";
+import type { SyncedDailyValue, SyncedMeasurement } from "@/server/integrations/synced-types";
 import { currentConsentDecisions } from "@/server/services/consent-state";
 import { largeChangeFlags } from "@/server/services/previous-reading";
 import { hashPayload } from "@/server/services/submit-measurement";
 
-/** One provider-neutral measurement from a provider adapter. `sourceRecordId` must be stable per provider record. */
-export type SyncedMeasurement = {
-  sourceRecordId: string;
-  measurement: MeasurementPayload;
-  capturedAt: string;
-  method: string;
-  deviceModel: string;
-  /** Raw provider details worth keeping, such as the Apple source name. Stored, never scored. */
-  sourcePayload?: Record<string, unknown>;
-};
+export type { SyncedDailyValue, SyncedMeasurement } from "@/server/integrations/synced-types";
 
 export type IngestOutcome = "stored" | "corrected" | "replay" | "not_marker_source" | "method_rejected" | "invalid";
 export type IngestItemResult = { sourceRecordId: string; outcome: IngestOutcome; measurementId?: string };
 /** `paused`: health-data consent is not granted. `inactive`: the membership has ended. Nothing is stored for either. */
-export type IngestResult = { status: "ok"; results: IngestItemResult[] } | { status: "paused" | "inactive" | "disconnected" };
+export type IngestHaltStatus = "paused" | "inactive" | "disconnected";
+export type IngestResult = { status: "ok"; results: IngestItemResult[] } | { status: IngestHaltStatus };
 
 const provenanceFor: Record<Provider, "verified_import" | "self_reported"> = { whoop: "verified_import", apple_hae: "self_reported" };
 const isoDateTime = z.string().datetime({ offset: true });
 
 /** Stops a whole batch: the connection, membership or consent no longer allows syncing. */
 class IngestHalt extends Error {
-  constructor(readonly status: "paused" | "inactive" | "disconnected") { super(status); }
+  constructor(readonly status: IngestHaltStatus) { super(status); }
 }
 
 /**
@@ -56,6 +49,49 @@ export async function ingestSyncedMeasurements(connectionId: string, items: read
   }
   await db.update(deviceConnections).set({ lastSyncedAt: new Date() }).where(eq(deviceConnections.id, connectionId));
   return { status: "ok", results };
+}
+
+/** Whether a connection may sync now. Checked before calling a provider, so a paused or ended sync spends no API calls. */
+export async function syncingStatus(connectionId: string): Promise<"ok" | IngestHaltStatus> {
+  try {
+    await db.transaction((tx) => syncingAllowed(tx, connectionId));
+    return "ok";
+  } catch (error) {
+    if (error instanceof IngestHalt) return error.status;
+    throw error;
+  }
+}
+
+export type DailyIngestResult = { status: "ok"; written: number; dropped: "not_marker_source" | null; invalid: number } | { status: IngestHaltStatus };
+const dailyValueShape = z.object({ localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), value: z.string().regex(/^\d+(?:\.\d+)?$/) });
+
+/**
+ * Stores raw per-night values (resting heart rate) under the same connection, membership, consent and Marker Source
+ * checks as Synced Measurements: a connection that is not the metric's Marker Source stores nothing. A night already
+ * stored is overwritten only when its value or record changed, so a rescore replaces the old value.
+ */
+export async function ingestDailyValues(connectionId: string, values: readonly SyncedDailyValue[]): Promise<DailyIngestResult> {
+  try {
+    return await db.transaction(async (tx) => {
+      const { connection, profile } = await syncingAllowed(tx, connectionId);
+      const valid = values.filter((value) => dailyValueShape.safeParse(value).success);
+      const invalid = values.length - valid.length;
+      const { sources } = await liveMarkerSourceState(tx, profile.id);
+      const eligible = valid.filter((value) => sources[value.metric] === connection.id);
+      if (!valid.length || !eligible.length) return { status: "ok" as const, written: 0, dropped: valid.length ? "not_marker_source" as const : null, invalid };
+      const written = await tx.insert(wearableDailyValues).values(eligible.map((value) => ({
+        participantId: profile.id, connectionId: connection.id, metric: value.metric, localDate: value.localDate, value: value.value, sourceRecordId: value.sourceRecordId, sourcePayload: value.sourcePayload,
+      }))).onConflictDoUpdate({
+        target: [wearableDailyValues.connectionId, wearableDailyValues.metric, wearableDailyValues.localDate],
+        set: { value: sql`excluded.value`, sourceRecordId: sql`excluded.source_record_id`, sourcePayload: sql`excluded.source_payload`, updatedAt: new Date() },
+        setWhere: sql`(${wearableDailyValues.value}, ${wearableDailyValues.sourceRecordId}) is distinct from (excluded.value, excluded.source_record_id)`,
+      }).returning({ id: wearableDailyValues.id });
+      return { status: "ok" as const, written: written.length, dropped: eligible.length < valid.length ? "not_marker_source" as const : null, invalid };
+    });
+  } catch (error) {
+    if (error instanceof IngestHalt) return { status: error.status };
+    throw error;
+  }
 }
 
 /** Locks the participant and throws IngestHalt unless the connection is live, the membership active and consent granted. */
