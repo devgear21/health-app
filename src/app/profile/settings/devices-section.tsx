@@ -3,12 +3,13 @@
 import { useState } from "react";
 
 import { canSupply, providerLabels, providerMarkers, syncedMarkerLabels, syncedMarkers, type Provider, type SyncedMarker } from "@/domain/integrations/marker-source";
+import type { WhoopConnectOutcome } from "@/contracts/devices";
 import { usePostAndRefresh } from "@/ui/use-post-and-refresh";
 
 export type DeviceCard = { provider: Provider; connected: boolean; lastSyncedAt: string | null; supplies: SyncedMarker[] };
 
 /** What the Devices card says after the WHOOP connect round trip (`?whoop=` from the callback route). */
-const whoopOutcomeMessages: Record<string, string> = {
+const whoopOutcomeMessages: Record<WhoopConnectOutcome, string> = {
   connected: "WHOOP connected. Your last 30 days of sleep and resting heart rate will arrive within a few minutes.",
   denied: "WHOOP wasn't connected: access wasn't approved.",
   expired: "That WHOOP connection attempt expired. Press Connect to try again.",
@@ -19,9 +20,9 @@ const whoopOutcomeMessages: Record<string, string> = {
 const markerList = (markers: readonly SyncedMarker[]) => markers.map((marker) => syncedMarkerLabels[marker]).join(", ");
 
 /** The Devices section of the "You" tab: one card per enabled provider, and a source picker where two could supply a marker. */
-export function DevicesSection({ devices, whoopOutcome }: { devices: DeviceCard[]; whoopOutcome?: string }) {
+export function DevicesSection({ devices, whoopOutcome }: { devices: DeviceCard[]; whoopOutcome?: WhoopConnectOutcome }) {
   const { post, pending } = usePostAndRefresh();
-  const [message, setMessage] = useState(whoopOutcomeMessages[whoopOutcome ?? ""] ?? "");
+  const [message, setMessage] = useState(whoopOutcome ? whoopOutcomeMessages[whoopOutcome] : "");
   const connected = devices.filter((device) => device.connected);
   const contested = syncedMarkers.filter((marker) => connected.filter((device) => canSupply(device.provider, marker)).length > 1);
 

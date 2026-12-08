@@ -31,7 +31,7 @@ export async function runWhoopPollOnce(deps: WhoopDeps, now = new Date()): Promi
     polled += 1;
     try {
       const result = await syncWhoopConnection(connection.id, plan.days, { ...deps, now: () => now });
-      if (result.status === "ok" && connection.backfillRequestedAt && plan.days === 30) {
+      if (result.status === "ok" && plan.backfill && connection.backfillRequestedAt) {
         await db.update(deviceConnections).set({ backfillRequestedAt: null })
           .where(and(eq(deviceConnections.id, connection.id), eq(deviceConnections.backfillRequestedAt, connection.backfillRequestedAt)));
       }

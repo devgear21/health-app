@@ -10,6 +10,8 @@ import { displayScore } from "@/domain/leaderboard/projection";
 import { Avatar } from "@/ui/avatar";
 import { Icon } from "@/ui/icons";
 
+import type { WhoopConnectOutcome } from "@/contracts/devices";
+
 import { DevicesSection, type DeviceCard } from "./devices-section";
 
 const dayMonth = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -38,7 +40,7 @@ export function ProfileSettings(props: {
   adminLinks: Array<{ href: string; label: string }>;
   devices: DeviceCard[];
   /** `?whoop=` from the WHOOP connect round trip, shown once on the Devices card. */
-  whoopOutcome?: string;
+  whoopOutcome?: WhoopConnectOutcome;
   email: string;
   participantId: string;
   initialHasPhoto: boolean;

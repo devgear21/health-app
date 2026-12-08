@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { whoopConnectOutcome } from "@/contracts/devices";
 import { latestConsentDecisions } from "@/domain/profiles/consent";
 import { canSelfDeclareScoringProfile } from "@/domain/profiles/scoring-attributes";
 import { reviewState } from "@/domain/evidence/review-policy";
@@ -127,7 +128,7 @@ export default async function ProfileSettingsPage(props: { searchParams: Promise
   return <><AppBar active="you" title="You" /><ProfileSettings
     groupName={profile.groupName}
     adminLinks={adminLinks}
-    whoopOutcome={(await props.searchParams).whoop}
+    whoopOutcome={whoopConnectOutcome.safeParse((await props.searchParams).whoop).data}
     devices={devices.map((device) => ({ provider: device.provider, connected: device.connection !== null, lastSyncedAt: device.connection?.lastSyncedAt?.toISOString() ?? null, supplies: device.supplies }))}
     email={session.user.email}
     participantId={profile.id}

@@ -101,7 +101,8 @@ export async function syncWhoopConnection(connectionId: string, days: number, de
 
   const api = whoopApi(tokens.accessToken, { fetch: deps.fetch, wait: deps.wait });
   const window = { start: new Date(now.getTime() - days * 86_400_000), end: now };
-  const sleeps = await api.sleeps(window);
+  // Sleeps start a day earlier, so a recovery at the window's start still finds the sleep that dates it.
+  const sleeps = await api.sleeps({ start: new Date(window.start.getTime() - 86_400_000), end: now });
   const recoveries = await api.recoveries(window);
 
   const measured = await ingestSyncedMeasurements(connectionId, mapWhoopSleeps(sleeps));

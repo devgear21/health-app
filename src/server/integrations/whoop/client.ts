@@ -1,3 +1,5 @@
+import "server-only";
+
 import { setTimeout as delay } from "node:timers/promises";
 
 import type { WhoopRecovery, WhoopSleep } from "@/server/integrations/whoop/map";

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /** WHOOP OAuth 2 (guide §3.2). Tokens are returned to the caller, which seals them before they reach the database. */

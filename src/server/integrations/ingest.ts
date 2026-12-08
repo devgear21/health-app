@@ -27,6 +27,16 @@ export type IngestResult = { status: "ok"; results: IngestItemResult[] } | { sta
 const provenanceFor: Record<Provider, "verified_import" | "self_reported"> = { whoop: "verified_import", apple_hae: "self_reported" };
 const isoDateTime = z.string().datetime({ offset: true });
 
+/** Runs `work`, answering an IngestHalt with its status instead of throwing. */
+async function haltsAsStatus<T>(work: () => Promise<T>): Promise<T | { status: IngestHaltStatus }> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof IngestHalt) return { status: error.status };
+    throw error;
+  }
+}
+
 /** Stops a whole batch: the connection, membership or consent no longer allows syncing. */
 class IngestHalt extends Error {
   constructor(readonly status: IngestHaltStatus) { super(status); }
@@ -38,28 +48,22 @@ class IngestHalt extends Error {
  * A rescore of a record already received becomes a Correction of the latest measurement in its chain.
  */
 export async function ingestSyncedMeasurements(connectionId: string, items: readonly SyncedMeasurement[]): Promise<IngestResult> {
-  const results: IngestItemResult[] = [];
-  try {
+  return haltsAsStatus(async () => {
+    const results: IngestItemResult[] = [];
     // Checked up front too, so an empty batch cannot report a sync that consent or a disconnect forbids.
     await db.transaction((tx) => syncingAllowed(tx, connectionId));
     for (const item of items) results.push(await db.transaction((tx) => ingestOne(tx, connectionId, item)));
-  } catch (error) {
-    if (error instanceof IngestHalt) return { status: error.status };
-    throw error;
-  }
-  await db.update(deviceConnections).set({ lastSyncedAt: new Date() }).where(eq(deviceConnections.id, connectionId));
-  return { status: "ok", results };
+    await db.update(deviceConnections).set({ lastSyncedAt: new Date() }).where(eq(deviceConnections.id, connectionId));
+    return { status: "ok" as const, results };
+  });
 }
 
 /** Whether a connection may sync now. Checked before calling a provider, so a paused or ended sync spends no API calls. */
 export async function syncingStatus(connectionId: string): Promise<"ok" | IngestHaltStatus> {
-  try {
+  return (await haltsAsStatus(async () => {
     await db.transaction((tx) => syncingAllowed(tx, connectionId));
-    return "ok";
-  } catch (error) {
-    if (error instanceof IngestHalt) return error.status;
-    throw error;
-  }
+    return { status: "ok" as const };
+  })).status;
 }
 
 export type DailyIngestResult = { status: "ok"; written: number; dropped: "not_marker_source" | null; invalid: number } | { status: IngestHaltStatus };
@@ -71,8 +75,7 @@ const dailyValueShape = z.object({ localDate: z.string().regex(/^\d{4}-\d{2}-\d{
  * stored is overwritten only when its value or record changed, so a rescore replaces the old value.
  */
 export async function ingestDailyValues(connectionId: string, values: readonly SyncedDailyValue[]): Promise<DailyIngestResult> {
-  try {
-    return await db.transaction(async (tx) => {
+  return haltsAsStatus(() => db.transaction(async (tx) => {
       const { connection, profile } = await syncingAllowed(tx, connectionId);
       const valid = values.filter((value) => dailyValueShape.safeParse(value).success);
       const invalid = values.length - valid.length;
@@ -87,11 +90,7 @@ export async function ingestDailyValues(connectionId: string, values: readonly S
         setWhere: sql`(${wearableDailyValues.value}, ${wearableDailyValues.sourceRecordId}) is distinct from (excluded.value, excluded.source_record_id)`,
       }).returning({ id: wearableDailyValues.id });
       return { status: "ok" as const, written: written.length, dropped: eligible.length < valid.length ? "not_marker_source" as const : null, invalid };
-    });
-  } catch (error) {
-    if (error instanceof IngestHalt) return { status: error.status };
-    throw error;
-  }
+  }));
 }
 
 /** Locks the participant and throws IngestHalt unless the connection is live, the membership active and consent granted. */
