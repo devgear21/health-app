@@ -35,4 +35,9 @@ describe("resting heart rate 30-day average", () => {
     // 21 nights: 20 at 50 and one at 53 → 50.142… → 50.1
     expect(restingHeartRateAverage([...nights(range(1, 20), "50"), ...nights([21], "53")], today)).toBe("50.1");
   });
+
+  it("averages decimal nights exactly", () => {
+    // 19 nights at 40.3 and one at 31.3 sum to exactly 797, a mean of 39.85 → 39.9 (float sums land just under the half).
+    expect(restingHeartRateAverage([...nights(range(1, 19), "40.3"), ...nights([20], "31.3")], today)).toBe("39.9");
+  });
 });

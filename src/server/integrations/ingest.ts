@@ -23,6 +23,7 @@ export type IngestItemResult = { sourceRecordId: string; outcome: IngestOutcome;
 /** `paused`: health-data consent is not granted. `inactive`: the membership has ended. Nothing is stored for either. */
 export type IngestHaltStatus = "paused" | "inactive" | "disconnected";
 export type IngestResult = { status: "ok"; results: IngestItemResult[] } | { status: IngestHaltStatus };
+export type ComputedIngestResult = IngestItemResult | { status: IngestHaltStatus };
 
 const provenanceFor: Record<Provider, "verified_import" | "self_reported"> = { whoop: "verified_import", apple_hae: "self_reported" };
 const isoDateTime = z.string().datetime({ offset: true });
@@ -62,7 +63,7 @@ export async function ingestSyncedMeasurements(connectionId: string, items: read
  * One measurement we computed from a connection's stored values (the resting heart rate 30-day average), through the
  * same intake. Unlike a sync it leaves `lastSyncedAt` alone: nothing new arrived from the provider.
  */
-export async function ingestComputedMeasurement(connectionId: string, item: SyncedMeasurement): Promise<IngestItemResult | { status: IngestHaltStatus }> {
+export async function ingestComputedMeasurement(connectionId: string, item: SyncedMeasurement): Promise<ComputedIngestResult> {
   return haltsAsStatus(() => db.transaction((tx) => ingestOne(tx, connectionId, item)));
 }
 

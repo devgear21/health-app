@@ -64,7 +64,7 @@ export const syncedMethods: Record<SyncedMarker, string> = {
 };
 
 /** The device a provider records for a marker; null where it is the scale's own source name. */
-function fixedDevice(provider: Provider, marker: SyncedMarker): string | null {
+export function fixedDevice(provider: Provider, marker: SyncedMarker): string | null {
   if (marker === "body_fat" || marker === "body_weight") return null;
   return provider === "whoop" ? "WHOOP" : "Apple Watch";
 }
