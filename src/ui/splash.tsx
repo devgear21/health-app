@@ -6,16 +6,16 @@ const NAME = "Health Leaderboard";
  */
 export const splashBootScript = `try{var d=document.documentElement;if(sessionStorage.getItem("splash")||matchMedia("(prefers-reduced-motion: reduce)").matches)d.dataset.splash="done";else sessionStorage.setItem("splash","1")}catch(e){document.documentElement.dataset.splash="done"}`;
 
-/** The product mark: two arcs (the ink colour) under three yellow rays. The rays drop in on the splash. */
+/** The product mark: two arcs (the ink colour) under three copper rays. The rays drop in on the splash. */
 function SplashMark({ still = false }: { still?: boolean }) {
   return <svg className="splash-mark" viewBox="0 0 24 24" fill="none" strokeLinecap="round" aria-hidden="true">
     <g stroke="currentColor" strokeWidth="2"><path d="M3.5 19.5a8.5 8.5 0 0 1 17 0" /><path d="M7.4 19.5a4.6 4.6 0 0 1 9.2 0" /></g>
-    <g className={still ? undefined : "splash-rays"} stroke="#f9d828" strokeWidth="2.4"><path d="M12 3.5v4.2" /><path d="m5.4 6.2 2.3 3" /><path d="m18.6 6.2-2.3 3" /></g>
+    <g className={still ? undefined : "splash-rays"} stroke="#e39a5b" strokeWidth="2.4"><path d="M12 3.5v4.2" /><path d="m5.4 6.2 2.3 3" /><path d="m18.6 6.2-2.3 3" /></g>
   </svg>;
 }
 
 /**
- * The opening animation, all in CSS (see "Splash" in globals.css): a yellow dot pulses on black, the name's letters
+ * The opening animation, all in CSS (see "Splash" in globals.css): a copper dot pulses on graphite, the name's letters
  * fly in alternately from above and below, the mark's rays drop in, then a circle floods the screen and an ink copy of
  * the wordmark is revealed before the whole layer fades away to the page underneath.
  */

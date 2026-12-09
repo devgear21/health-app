@@ -311,7 +311,7 @@ export function ProfileSettings(props: {
           <Link className="list-row" href="/evidence-files/new"><span><strong>Attach a report</strong><small>Lab or medical reports mark a reading verified</small></span><Icon name="chevron-right" size={18} /></Link>
           <Link className="list-row" href="/disputes"><span><strong>Correction requests</strong><small>Spotted a mistake? Ask your group admin</small></span><Icon name="chevron-right" size={18} /></Link>
         </nav>
-        {props.adminLinks.length > 0 && <><p className="section-lead" style={{ marginTop: "1.75rem" }}>You run this group</p><nav className="list-card" aria-label="Group admin">{props.adminLinks.map((link) => <Link key={link.href} className="list-row" href={link.href}><span><strong>{link.label}</strong></span><Icon name="chevron-right" size={18} /></Link>)}</nav></>}
+        {props.adminLinks.length > 0 && <><h2>You run this group</h2><nav className="list-card" aria-label="Group admin">{props.adminLinks.map((link) => <Link key={link.href} className="list-row" href={link.href}><span><strong>{link.label}</strong></span><Icon name="chevron-right" size={18} /></Link>)}</nav></>}
 
         <details className="panel evidence-panel" style={{ marginTop: ".75rem" }}>
           <summary><span id="evidence-heading">Recent readings and reports</span></summary>

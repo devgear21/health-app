@@ -12,7 +12,7 @@ const initials = (alias: string) => alias.split(/\s+/).filter(Boolean).map((word
 
 /**
  * A participant's photo, or their initials on a soft tint that stays the same for them everywhere (the tints follow
- * the theme; see --avatar-0…7 in globals.css). `me` marks the viewer's own avatar, which is always the yellow accent.
+ * the theme; see --avatar-0…7 in globals.css). `me` marks the viewer's own avatar, which is always the copper accent.
  */
 export function Avatar({ participantId, alias, hasPhoto, size = 40, revision, me = false }: { participantId: string; alias: string; hasPhoto: boolean; size?: number; revision?: number; me?: boolean }) {
   return <span className={`avatar${me ? " is-me" : ` tone-${toneFor(participantId)}`}`} style={{ width: size, height: size, fontSize: Math.max(11, size * 0.36) }} aria-hidden="true">

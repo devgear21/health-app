@@ -31,7 +31,7 @@ const hop = (p0: Point, p1: Point, peak: number): Segment => {
 };
 
 /**
- * The sign-in illustration: three soft colour glows, a turning spiral, a breathing grid and a triangle, with a yellow
+ * The sign-in illustration: three soft colour glows, a turning spiral, a breathing grid and a triangle, with a copper
  * ball that rides the spiral, hops across the grid lighting a cell at each landing, climbs the triangle and rolls home.
  * Decorative. A device that asks for reduced motion sees the ball resting on the spiral.
  */
@@ -118,10 +118,10 @@ export function GrowthStage() {
       {art("pillar-demand-spiral", 281, 275, 150, 150, 0, "stage-spiral")}
       {art("pillar-capacity-grid", 27.96, 288.28, 96, 96, 11, "stage-breathe")}
       {art("pillar-systems-triangle", 165.66, 391.07, 112, 97.82, 9)}
-      <rect ref={lit} width="6.076" height="6.076" fill="#f9d828" opacity="0" />
-      <circle ref={ripple} r="6" fill="none" stroke="#f9d828" strokeWidth="1.4" opacity="0" />
-      <circle ref={halo} r="9" fill="#f9d828" opacity="0" filter="url(#stage-bg)" />
-      <circle ref={ball} r="6" fill="#f9d828" opacity="0" />
+      <rect ref={lit} width="6.076" height="6.076" fill="#e39a5b" opacity="0" />
+      <circle ref={ripple} r="6" fill="none" stroke="#e39a5b" strokeWidth="1.4" opacity="0" />
+      <circle ref={halo} r="9" fill="#e39a5b" opacity="0" filter="url(#stage-bg)" />
+      <circle ref={ball} r="6" fill="#e39a5b" opacity="0" />
     </svg>
   </div>;
 }

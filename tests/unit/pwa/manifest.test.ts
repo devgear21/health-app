@@ -19,8 +19,8 @@ describe("web app manifest", () => {
   });
 
   it("uses the graphite page ground for its colours and does not lock orientation", () => {
-    expect(appManifest.theme_color).toBe("#0f0f11");
-    expect(appManifest.background_color).toBe("#0f0f11");
+    expect(appManifest.theme_color).toBe("#0c0b0a");
+    expect(appManifest.background_color).toBe("#0c0b0a");
     expect(appManifest.orientation).toBeUndefined();
   });
 
