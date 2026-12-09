@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { formatDateTime } from "@/domain/dates";
 
 type Decision = "eligible" | "rejected" | "not_comparable" | "outside_scope";
 type Review = { decision: string; reason: string; flags: string[]; reviewerId: string; createdAt: string };
@@ -65,7 +66,7 @@ export function EvidenceQueue(props: { groupId: string; groupName: string; initi
     <div className="review-list">
       {visible.map((item) => <article className="panel review-card" key={item.id}>
         <div className="review-summary"><div><h2>{item.marker.replaceAll("_", " ")}</h2><p className="meta">{item.participantAlias}</p><p><strong>Original:</strong> {item.originalPayload} {item.originalUnit}</p><p><strong>Canonical:</strong> {item.normalizedPayload}</p></div><span className={`status ${item.currentDecision}`}>{item.currentDecision.replaceAll("_", " ")}</span></div>
-        <dl className="review-meta"><div><dt>Captured</dt><dd>{new Date(item.capturedAt).toLocaleString()} ({item.sourceTimeZone ?? "zone unavailable"})</dd></div><div><dt>Source</dt><dd>{item.source} · {item.provenance.replaceAll("_", " ")}</dd></div><div><dt>Method</dt><dd>{item.method}{item.deviceModel ? ` · ${item.deviceModel}` : ""}</dd></div><div><dt>Intake flags</dt><dd>{item.intakeFlags.join(", ") || "None"}</dd></div></dl>
+        <dl className="review-meta"><div><dt>Captured</dt><dd>{formatDateTime(item.capturedAt)} ({item.sourceTimeZone ?? "zone unavailable"})</dd></div><div><dt>Source</dt><dd>{item.source} · {item.provenance.replaceAll("_", " ")}</dd></div><div><dt>Method</dt><dd>{item.method}{item.deviceModel ? ` · ${item.deviceModel}` : ""}</dd></div><div><dt>Intake flags</dt><dd>{item.intakeFlags.join(", ") || "None"}</dd></div></dl>
         {item.files.length > 0 && <div className="review-files"><strong>Linked private evidence</strong>{item.files.map((file) => <a href={`/api/evidence-files/${file.id}`} key={file.id}>{file.fileName} <small>({file.mediaType}, {Math.ceil(file.byteSize / 1024)} KB)</small></a>)}</div>}
         <form className="review-form" onSubmit={(event) => review(event, item.id)}>
           <label>Decision<select name="decision" defaultValue="eligible"><option value="eligible">Eligible</option><option value="not_comparable">Not comparable</option><option value="outside_scope">Outside scope</option><option value="rejected">Rejected</option></select></label>
@@ -73,7 +74,7 @@ export function EvidenceQueue(props: { groupId: string; groupName: string; initi
           <label className="reason-field">Reason<textarea name="reason" minLength={1} maxLength={1000} required /></label>
           <button className="button primary" disabled={pendingId === item.id} type="submit">{pendingId === item.id ? "Recording…" : "Record decision"}</button>
         </form>
-        {item.history.length > 0 && <details className="review-history"><summary>{item.history.length} prior decision{item.history.length === 1 ? "" : "s"}</summary>{item.history.map((review, index) => <div key={`${review.createdAt}-${index}`}><strong>{review.decision.replaceAll("_", " ")}</strong><span>{review.reason}</span><small>{new Date(review.createdAt).toLocaleString()}</small></div>)}</details>}
+        {item.history.length > 0 && <details className="review-history"><summary>{item.history.length} prior decision{item.history.length === 1 ? "" : "s"}</summary>{item.history.map((review, index) => <div key={`${review.createdAt}-${index}`}><strong>{review.decision.replaceAll("_", " ")}</strong><span>{review.reason}</span><small>{formatDateTime(review.createdAt)}</small></div>)}</details>}
       </article>)}
       {visible.length === 0 && <section className="panel empty-state"><strong>No measurements in this view</strong><p>Pending self-reported evidence will appear here after submission.</p></section>}
     </div>

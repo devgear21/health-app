@@ -2,6 +2,8 @@ import { and, desc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { formatDate } from "@/domain/dates";
+import { readingKindLabel } from "@/domain/policies/markers";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { disputeEvents, disputes, measurements, memberships, participants } from "@/server/db/schema";
@@ -26,7 +28,7 @@ export default async function DisputesPage() {
   ]);
   return <><AppBar active="you" parent={{ href: "/profile/settings", label: "You" }} /><ParticipantDisputes
     userId={session.user.id}
-    measurements={measurementRows.map((row) => ({ id: row.id, label: `${row.marker.replaceAll("_", " ")} · ${row.capturedAt.toLocaleDateString()}` }))}
+    measurements={measurementRows.map((row) => ({ id: row.id, label: `${readingKindLabel(row.marker)} · ${formatDate(row.capturedAt)}` }))}
     initialDisputes={disputeRows.map((row) => ({
       id: row.id, kind: row.kind, subject: row.subject, description: row.description, state: row.state,
       measurementId: row.measurementId, createdAt: row.createdAt.toISOString(), resolvedAt: row.resolvedAt?.toISOString() ?? null,

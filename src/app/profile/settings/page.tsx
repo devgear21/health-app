@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { whoopConnectOutcome } from "@/contracts/devices";
 import { latestConsentDecisions } from "@/domain/profiles/consent";
 import { canSelfDeclareScoringProfile } from "@/domain/profiles/scoring-attributes";
+import { currentSeason } from "@/domain/rosters/current-season";
 import { reviewState } from "@/domain/evidence/review-policy";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
@@ -100,9 +101,9 @@ export default async function ProfileSettingsPage(props: { searchParams: Promise
     }).from(evidenceFiles).where(and(
       eq(evidenceFiles.participantId, profile.id), eq(evidenceFiles.state, "available"),
     )).orderBy(desc(evidenceFiles.createdAt)).limit(10),
-    db.select({ name: seasons.name, mode: seasons.mode, state: seasons.state, startsOn: seasons.startsOn, endsOn: seasons.endsOn, publicationId: publications.id, publishedAt: publications.publishedAt, eligibility: scoreSnapshots.eligibility, overallRank: scoreSnapshots.overallRank, overallScore: scoreSnapshots.overallScore, healthScore: scoreSnapshots.healthScore, improvementScore: scoreSnapshots.improvementScore })
+    db.select({ id: seasons.id, name: seasons.name, mode: seasons.mode, state: seasons.state, startsOn: seasons.startsOn, endsOn: seasons.endsOn, publicationId: publications.id, publishedAt: publications.publishedAt, eligibility: scoreSnapshots.eligibility, overallRank: scoreSnapshots.overallRank, overallScore: scoreSnapshots.overallScore, healthScore: scoreSnapshots.healthScore, improvementScore: scoreSnapshots.improvementScore })
       .from(seasons).leftJoin(publications, eq(publications.id, seasons.currentPublicationId)).leftJoin(scoreSnapshots, and(eq(scoreSnapshots.runId, publications.runId), eq(scoreSnapshots.participantId, profile.id)))
-      .where(eq(seasons.groupId, profile.groupId)).orderBy(desc(seasons.createdAt)).limit(1),
+      .where(eq(seasons.groupId, profile.groupId)).orderBy(desc(seasons.createdAt)),
     db.select({ id: deletionRequests.id, state: deletionRequests.state, outcome: deletionRequests.outcome, createdAt: deletionRequests.createdAt, resolvedAt: deletionRequests.resolvedAt })
       .from(deletionRequests).where(eq(deletionRequests.participantId, profile.id)).orderBy(desc(deletionRequests.createdAt)).limit(1),
     db.select({ role: roleGrants.role }).from(roleGrants)
@@ -115,7 +116,11 @@ export default async function ProfileSettingsPage(props: { searchParams: Promise
 
   const decisions = latestConsentDecisions(events);
   const scoring = currentScoringProfile[0];
-  const canEditScoring = canSelfDeclareScoringProfile({ hasProfile: Boolean(scoring), seasonActive: seasonRows[0]?.state === "active" });
+  // The same "current season" as the dashboard and rosters: never a draft, so drafting next season doesn't hide the live one.
+  const latestPublished = seasonRows.filter((row) => row.publishedAt).sort((a, b) => b.publishedAt!.getTime() - a.publishedAt!.getTime())[0];
+  const season = currentSeason(seasonRows.map((row) => ({ ...row, startsOn: String(row.startsOn) })), { publishedSeasonId: latestPublished?.id ?? null });
+  // Matches the server's lock (scoring-profiles.ts): no self-edits while any season of the group is running.
+  const canEditScoring = canSelfDeclareScoringProfile({ hasProfile: Boolean(scoring), seasonActive: seasonRows.some((row) => row.state === "active") });
   const latestReviews = new Map<string, string>();
   for (const review of reviewRows) if (!latestReviews.has(review.measurementId)) latestReviews.set(review.measurementId, review.decision);
   const superseded = new Set(correctionRows.flatMap(({ supersedesId }) => supersedesId ? [supersedesId] : []));
@@ -142,7 +147,7 @@ export default async function ProfileSettingsPage(props: { searchParams: Promise
       ...scoring,
       effectiveFrom: scoring.effectiveFrom.toISOString(),
     } : null}
-    seasonStatus={seasonRows[0] ? { ...seasonRows[0], publishedAt: seasonRows[0].publishedAt?.toISOString() ?? null } : null}
+    seasonStatus={season ? { ...season, publishedAt: season.publishedAt?.toISOString() ?? null } : null}
     recentEvidence={measurementRows.map((row) => ({
       id: row.id,
       marker: row.marker,

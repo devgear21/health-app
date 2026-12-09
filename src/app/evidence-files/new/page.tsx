@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { formatDate } from "@/domain/dates";
+import { readingKindLabel } from "@/domain/policies/markers";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { measurements, memberships, participants } from "@/server/db/schema";
@@ -35,7 +37,7 @@ export default async function NewEvidenceFilePage() {
       <p>Attach a lab or medical report to a reading and that reading shows as Verified on the leaderboard.</p>
       {allowed ? <EvidenceFileForm
         maxBytes={env.UPLOAD_MAX_BYTES}
-        measurements={measurementRows.map((row) => ({ id: row.id, label: `${row.marker.replaceAll("_", " ")} · ${row.capturedAt.toLocaleDateString()}` }))}
+        measurements={measurementRows.map((row) => ({ id: row.id, label: `${readingKindLabel(row.marker)} · ${formatDate(row.capturedAt)}` }))}
       /> : <div className="empty-state"><strong>Two privacy choices needed first</strong><p>Turn on health data and report files in privacy settings, then come back to upload.</p><Link className="button primary" href="/profile/settings">Review privacy settings</Link></div>}
       <Link className="form-link" href="/profile/settings">Return to privacy & profile</Link>
     </section>

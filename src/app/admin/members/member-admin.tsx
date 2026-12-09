@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import { formatDateTime } from "@/domain/dates";
 import { authClient } from "@/lib/auth-client";
 import { Avatar } from "@/ui/avatar";
 
@@ -89,7 +90,7 @@ export function MemberAdmin(props: {
             <button className="button primary" disabled={pending} type="submit">{pending ? "Issuing…" : "Issue invite"}</button>
           </form>
           <div className="table-wrap"><table><thead><tr><th>Recipient</th><th>Expires</th><th>Status</th><th><span className="sr-only">Action</span></th></tr></thead><tbody>
-            {invitations.map((row) => <tr key={row.id}><td>{row.email}</td><td>{new Date(row.expiresAt).toLocaleString()}</td><td><span className={`status ${row.status}`}>{row.status}</span></td><td>{row.status === "active" && <button className="text-button danger" onClick={() => revoke(row.id)} type="button">Revoke</button>}</td></tr>)}
+            {invitations.map((row) => <tr key={row.id}><td>{row.email}</td><td>{formatDateTime(row.expiresAt)}</td><td><span className={`status ${row.status}`}>{row.status}</span></td><td>{row.status === "active" && <button className="text-button danger" onClick={() => revoke(row.id)} type="button">Revoke</button>}</td></tr>)}
             {invitations.length === 0 && <tr><td colSpan={4} className="empty">No invitations yet.</td></tr>}
           </tbody></table></div>
         </section>

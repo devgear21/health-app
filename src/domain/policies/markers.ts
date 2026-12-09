@@ -20,6 +20,15 @@ export function scoredMarkerFor(source: string): MarkerKey | null {
   return markerOrder.find((marker) => sourceMarkers[marker] === source) ?? null;
 }
 
+/** A stored measurement kind as a person reads it, e.g. "vo2_max" → "VO₂ max", "waist_circumference" → "Waist". */
+export function readingKindLabel(source: string): string {
+  const marker = scoredMarkerFor(source);
+  if (marker) return graphLabels[marker];
+  if (source === "body_weight") return "Weight";
+  const words = source.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** Where to log a new reading of a scored marker. */
 export const logReadingHref = (marker: MarkerKey) => `/measurements/new?marker=${sourceMarkers[marker]}`;
 

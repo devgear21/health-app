@@ -13,6 +13,7 @@ const height = 150;
 const pad = { top: 14, right: 14, bottom: 24, left: 30 };
 const time = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const shortDate = (date: string) => new Date(time(date)).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
 const tidy = (value: number) => (Math.round(value * 10) / 10).toString();
 
 type Point = { date: string; value: number; counted: boolean; key: string };
@@ -33,8 +34,11 @@ export function Plot({ from, to, points, baseline, label, color }: { from: strin
   const area = counted.length > 1 ? `${line(counted)} L${x(counted.at(-1)!.date).toFixed(1)},${floor} L${x(counted[0]!.date).toFixed(1)},${floor} Z` : null;
   const last = counted.at(-1);
   const gridValues = high === low ? [high] : [high, (high + low) / 2, low];
+  // Enough decimals that neighbouring gridlines read differently (5.3 / 5.25 / 5.2, not 5.3 / 5.3 / 5.2), and no more.
+  const decimals = high === low ? 1 : Math.min(3, Math.max(0, Math.ceil(-Math.log10((high - low) / 2))));
+  const tick = (value: number) => Number(value.toFixed(decimals)).toString();
   return <svg className="line-graph" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} style={color ? { "--line-color": color } as CSSProperties : undefined}>
-    {gridValues.map((value) => <g key={value}><line className="axis" x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} /><text className="tick" x={pad.left - 6} y={y(value) + 3.5} textAnchor="end">{tidy(value)}</text></g>)}
+    {gridValues.map((value) => <g key={value}><line className="axis" x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} /><text className="tick" x={pad.left - 6} y={y(value) + 3.5} textAnchor="end">{tick(value)}</text></g>)}
     <text className="tick" x={pad.left} y={height - 6}>{shortDate(from)}</text>
     <text className="tick" x={width - pad.right} y={height - 6} textAnchor="end">{shortDate(to)}</text>
     {baseline !== null && <><line className="baseline" x1={pad.left} x2={width - pad.right} y1={y(baseline)} y2={y(baseline)} /><text className="tick baseline-label" x={width - pad.right} y={y(baseline) - 4} textAnchor="end">baseline</text></>}

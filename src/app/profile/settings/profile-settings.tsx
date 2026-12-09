@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { formatDate, formatDateTime } from "@/domain/dates";
 import { authClient } from "@/lib/auth-client";
 import { displayScore } from "@/domain/leaderboard/projection";
+import { preparePhoto } from "@/ui/prepare-photo";
 import { Avatar } from "@/ui/avatar";
 import { Icon } from "@/ui/icons";
 
@@ -151,9 +152,28 @@ export function ProfileSettings(props: {
   }
 
   async function uploadPhoto(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setPending("photo"); const form=event.currentTarget; const response=await fetch("/api/profile/photo",{method:"POST",body:new FormData(form)}); setPending(null);
-    if(!response.ok){const body=await response.json().catch(()=>({error:"invalid_file"})) as {error?:string};setMessage(`Photo could not be saved: ${body.error?.replaceAll("_"," ")}.`);return;}
-    setHasPhoto(true);setPhotoRevision(value=>value+1);setMessage("Profile photo saved without changing your participant or score history.");form.reset();
+    event.preventDefault();
+    const form = event.currentTarget;
+    const chosen = new FormData(form).get("file");
+    if (!(chosen instanceof File) || chosen.size === 0) { setMessage("Choose a photo first."); return; }
+    setPending("photo");
+    try {
+      const body = new FormData();
+      body.set("file", await preparePhoto(chosen));
+      const response = await fetch("/api/profile/photo", { method: "POST", body });
+      if (!response.ok) {
+        const { error } = await response.json().catch(() => ({ error: "invalid_file" })) as { error?: string };
+        setMessage(error === "file_too_large" ? "That photo is too large. Choose one under 2 MB."
+          : error === "invalid_file" ? "That photo couldn't be read. Choose a JPEG or PNG image."
+          : "Your photo couldn't be saved. Try again.");
+        return;
+      }
+      setHasPhoto(true); setPhotoRevision((value) => value + 1); setMessage("Profile photo saved without changing your participant or score history."); form.reset();
+    } catch {
+      setMessage("Your photo couldn't be saved. Check your connection and try again.");
+    } finally {
+      setPending(null);
+    }
   }
   async function removePhoto(){setPending("photo");const response=await fetch("/api/profile/photo",{method:"DELETE"});setPending(null);if(!response.ok){setMessage("Photo could not be removed.");return;}setHasPhoto(false);setMessage("Profile photo removed. Your score history is unchanged.");}
 
@@ -234,13 +254,13 @@ export function ProfileSettings(props: {
         <h2 id="profile-heading">Your profile</h2>
         <div className="panel" id="photo">
           <p className="quiet" style={{ marginTop: 0 }}>Signed in as {props.email}</p>
-          <div className="photo-setting"><div className="profile-photo">{hasPhoto ? <Image key={photoRevision} src={`/api/participants/${props.participantId}/photo?v=${photoRevision}`} alt={`${profile.alias}'s profile`} width={80} height={80} unoptimized /> : <span aria-hidden="true">{profile.alias.slice(0, 2).toUpperCase()}</span>}</div><form onSubmit={uploadPhoto}><label>Profile photo<input name="file" type="file" accept="image/jpeg,image/png" required /></label><div className="evidence-actions"><button className="button outline" disabled={pending === "photo"} type="submit">{pending === "photo" ? "Saving…" : "Save photo"}</button>{hasPhoto && <button className="text-button danger" disabled={pending === "photo"} onClick={removePhoto} type="button">Remove</button>}</div><small>JPEG or PNG, up to 2 MB. Only people in your group can see it.</small></form></div>
+          <div className="photo-setting"><div className="profile-photo"><Avatar participantId={props.participantId} alias={profile.alias} hasPhoto={hasPhoto} size={68} revision={photoRevision} me /></div><form onSubmit={uploadPhoto}><label>Profile photo<input name="file" type="file" accept="image/*" required /></label><div className="evidence-actions"><button className="button outline" disabled={pending === "photo"} type="submit">{pending === "photo" ? "Saving…" : "Save photo"}</button>{hasPhoto && <button className="text-button danger" disabled={pending === "photo"} onClick={removePhoto} type="button">Remove</button>}</div><small>Any photo from your phone or computer; it is resized before upload. Only people in your group can see it.</small></form></div>
           <form className="form-stack" onSubmit={(event) => saveProfile(event, "identity")}>
             <label>Display name<input value={profile.alias} maxLength={80} required onChange={(event) => setProfile({ ...profile, alias: event.target.value })} /></label>
             <label>Time zone<input value={profile.timeZone} required placeholder="Europe/London" onChange={(event) => setProfile({ ...profile, timeZone: event.target.value })} /></label>
             <button className="button primary" disabled={pending === "identity"} type="submit">{pending === "identity" ? "Saving…" : "Save profile"}</button>
           </form>
-          <p className="privacy-note">Current weight: {props.currentWeight ? <><strong>{props.currentWeight.value}</strong> · {new Date(props.currentWeight.capturedAt).toLocaleDateString()}</> : <Link href="/measurements/new?marker=body_weight">not recorded yet</Link>}. Shown on your profile, never part of your score.</p>
+          <p className="privacy-note">Current weight: {props.currentWeight ? <><strong>{props.currentWeight.value}</strong> · {formatDate(props.currentWeight.capturedAt)}</> : <Link href="/measurements/new?marker=body_weight">not recorded yet</Link>}. Shown on your profile, never part of your score.</p>
         </div>
 
         <details className="panel" style={{ marginTop: ".75rem" }}>
@@ -250,7 +270,7 @@ export function ProfileSettings(props: {
             <div><dt>Date of birth</dt><dd>{props.scoringProfile.dateOfBirth ?? `Age band ${props.scoringProfile.ageBand}`}</dd></div>
             <div><dt>Sex</dt><dd>{props.scoringProfile.referenceCategory}</dd></div>
             <div><dt>Height</dt><dd>{Number(props.scoringProfile.verifiedHeightCm)} cm</dd></div>
-            <div><dt>Since</dt><dd>{new Date(props.scoringProfile.effectiveFrom).toLocaleDateString()}</dd></div>
+            <div><dt>Since</dt><dd>{formatDate(props.scoringProfile.effectiveFrom)}</dd></div>
           </dl> : <div className="empty-state"><strong>Not set yet</strong><p>Add your date of birth, sex and height so your targets can be worked out.</p></div>}
           {props.canEditScoring ? <form className="form-stack" onSubmit={saveScoringProfile}>
             <label>Date of birth<input name="dateOfBirth" type="date" required defaultValue={props.scoringProfile?.dateOfBirth ?? ""} /></label>
@@ -298,13 +318,13 @@ export function ProfileSettings(props: {
           <div className="evidence-list">
             {props.recentEvidence.map((row) => <article className="evidence-row" key={row.id}>
               <div><strong>{row.marker.replaceAll("_", " ")}</strong><span>{row.value}</span></div>
-              <div><span className={`status ${row.status}`}>{row.status.replaceAll("_", " ")}</span><small>{new Date(row.capturedAt).toLocaleString()} · {row.source}</small></div>
+              <div><span className={`status ${row.status}`}>{row.status.replaceAll("_", " ")}</span><small>{formatDateTime(row.capturedAt)} · {row.source}</small></div>
             </article>)}
             {props.recentEvidence.length === 0 && <div className="empty-state"><strong>No readings yet</strong><p>Log a reading after granting health-data consent.</p></div>}
           </div>
           <h3>Private files</h3>
           <div className="file-list">
-            {props.evidenceFiles.map((file) => <a className="file-row" href={`/api/evidence-files/${file.id}`} key={file.id}><span><strong>{file.fileName}</strong><small>{file.mediaType} · {Math.ceil(file.byteSize / 1024)} KB · {new Date(file.createdAt).toLocaleDateString()}</small></span><span aria-hidden="true">Download <Icon name="arrow-down" size={14} /></span></a>)}
+            {props.evidenceFiles.map((file) => <a className="file-row" href={`/api/evidence-files/${file.id}`} key={file.id}><span><strong>{file.fileName}</strong><small>{file.mediaType} · {Math.ceil(file.byteSize / 1024)} KB · {formatDate(file.createdAt)}</small></span><span aria-hidden="true">Download <Icon name="arrow-down" size={14} /></span></a>)}
             {props.evidenceFiles.length === 0 && <p className="quiet">No reports uploaded yet.</p>}
           </div>
         </details>
@@ -315,8 +335,8 @@ export function ProfileSettings(props: {
       <details className="panel" style={{ marginTop: "1rem" }}>
         <summary><span id="deletion-heading" className="danger">Delete my account</span></summary>
         <p className="quiet">A request starts a review by your group admin against the retention policy. Audit, dispute, published-result, or legally required records may need to be kept, with the reason written down.</p>
-        {deletionRequest?.state === "pending" ? <p className="notice"><strong>Pending since {new Date(deletionRequest.createdAt).toLocaleDateString()}.</strong> Your group admin must record an outcome.</p> : <>
-          {deletionRequest?.state === "resolved" && <p className="quiet">Most recent outcome: {deletionRequest.outcome?.replaceAll("_", " ")} · {deletionRequest.resolvedAt ? new Date(deletionRequest.resolvedAt).toLocaleDateString() : "date unavailable"}</p>}
+        {deletionRequest?.state === "pending" ? <p className="notice"><strong>Pending since {formatDate(deletionRequest.createdAt)}.</strong> Your group admin must record an outcome.</p> : <>
+          {deletionRequest?.state === "resolved" && <p className="quiet">Most recent outcome: {deletionRequest.outcome?.replaceAll("_", " ")} · {deletionRequest.resolvedAt ? formatDate(deletionRequest.resolvedAt) : "date unavailable"}</p>}
           <form className="form-stack" onSubmit={requestDeletion}><label>Why are you requesting deletion?<textarea name="reason" minLength={1} maxLength={1000} required /></label><button className="button outline danger" disabled={pending === "deletion"} type="submit">{pending === "deletion" ? "Submitting…" : "Submit deletion request"}</button></form>
         </>}
       </details>

@@ -11,6 +11,7 @@ import { AccessError } from "@/server/auth/session-authorization";
 import { db } from "@/server/db";
 import { auditEvents, evidenceFiles, measurements, memberships, participants, roleGrants } from "@/server/db/schema";
 import { env } from "@/server/env";
+import { looksLikeImage } from "@/server/storage/file-signatures";
 import { readPrivateFile, removePrivateFile, writePrivateFile } from "@/server/storage/private-files";
 
 import { currentConsentDecisions } from "./consent-state";
@@ -31,8 +32,7 @@ function sanitizeFileName(value: string): string {
 
 function hasExpectedSignature(mediaType: string, bytes: Uint8Array): boolean {
   if (mediaType === "application/pdf") return Buffer.from(bytes.subarray(0, 5)).toString("ascii") === "%PDF-";
-  if (mediaType === "image/jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9;
-  if (mediaType === "image/png") return Buffer.from(bytes.subarray(0, 8)).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (mediaType === "image/jpeg" || mediaType === "image/png") return looksLikeImage(mediaType, bytes);
   if (mediaType === "text/csv") return !bytes.includes(0) && new TextDecoder("utf-8", { fatal: true }).decode(bytes).length > 0;
   return false;
 }

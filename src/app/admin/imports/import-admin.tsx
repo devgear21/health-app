@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { formatDateTime } from "@/domain/dates";
 import { structuredImportColumns } from "@/contracts/imports";
 
 type Batch = {
@@ -74,7 +75,7 @@ export function ImportAdmin(props: {
       <section className="panel" aria-labelledby="batch-heading">
         <div className="section-heading"><div><h2 id="batch-heading">Recent batches</h2><p className="meta">Operations</p></div><span className="count">{props.batches.length}</span></div>
         <div className="import-batches">{props.batches.map((batch) => <article key={batch.id}>
-          <div><strong>{batch.schemaVersion}</strong><small>{new Date(batch.createdAt).toLocaleString()} · hash {batch.fileHash}…</small></div>
+          <div><strong>{batch.schemaVersion}</strong><small>{formatDateTime(batch.createdAt)} · hash {batch.fileHash}…</small></div>
           <span className={`status ${batch.state}`}>{batch.state.replaceAll("_", " ")}</span>
           <dl><div><dt>Added</dt><dd>{batch.importedRows}</dd></div><div><dt>Replayed</dt><dd>{batch.replayedRows}</dd></div><div><dt>Failed</dt><dd>{batch.failedRows}</dd></div><div><dt>Total</dt><dd>{batch.totalRows}</dd></div></dl>
           {props.failures.filter((failure) => failure.batchId === batch.id).length > 0 && <details><summary>Failed rows</summary><ul>{props.failures.filter((failure) => failure.batchId === batch.id).map((failure) => <li key={failure.line}>Line {failure.line}: {failureCopy[failure.errorCode] ?? "Import validation failed"}</li>)}</ul></details>}

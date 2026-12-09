@@ -38,6 +38,16 @@ export function localDate(instant: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
 }
 
+/** An instant as the app writes dates for people: "8 Dec 2026". In the runtime's time zone unless one is given. */
+export function formatDate(instant: Date | string, timeZone?: string): string {
+  return new Date(instant).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone });
+}
+
+/** An instant with its 24-hour time: "8 Dec 2026, 21:27". In the runtime's time zone unless one is given. */
+export function formatDateTime(instant: Date | string, timeZone?: string): string {
+  return new Date(instant).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
+}
+
 /** The calendar date and 24-hour wall-clock time (HH:MM) of an instant in a time zone. */
 export function zonedDateTime(instant: Date, timeZone: string): { day: string; time: string } {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(instant).map((part) => [part.type, part.value]));

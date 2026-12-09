@@ -18,14 +18,23 @@ export function EvidenceFileForm(props: { maxBytes: number; measurements: Array<
       setMessage(`Choose a file no larger than ${Math.floor(props.maxBytes / 1024 / 1024)} MB.`);
       return;
     }
-    const response = await fetch("/api/evidence-files", { method: "POST", body: form });
-    setPending(false);
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({})) as { error?: string };
-      setMessage(body.error === "consent_required" ? "Both file and health-data consent are required." : body.error === "file_too_large" ? "The file exceeds the upload limit." : "The file was rejected. Use a genuine PDF, JPEG, PNG, or UTF-8 CSV file.");
-      return;
+    try {
+      const response = await fetch("/api/evidence-files", { method: "POST", body: form });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { error?: string };
+        setMessage(body.error === "consent_required" ? "Turn on report uploads under Consent choices on your profile first."
+          : body.error === "file_too_large" ? `That file is over ${Math.floor(props.maxBytes / 1024 / 1024)} MB.`
+          : body.error === "invalid_measurement" ? "That reading can't be linked. Choose another or leave it unlinked."
+          : body.error === "invalid_file" ? "That file couldn't be read as a PDF, JPEG, PNG or CSV."
+          : "The report couldn't be saved. Try again.");
+        return;
+      }
+      setComplete(true);
+    } catch {
+      setMessage("The report couldn't be uploaded. Check your connection and try again.");
+    } finally {
+      setPending(false);
     }
-    setComplete(true);
   }
 
   if (complete) return <div className="success-panel" role="status"><h2>Report saved</h2><p>Only you and the group&apos;s reviewers can open it.</p><button className="button primary" onClick={() => setComplete(false)} type="button">Upload another</button></div>;

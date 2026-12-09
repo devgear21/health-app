@@ -340,6 +340,9 @@ nav, .admin-header { align-items: center; display: flex; justify-content: space-
 .expiry-notice strong { color: var(--warn-ink); }
 .expiry-notice .button { flex: none; }
 .reply-notice-actions { display: flex; flex: none; gap: .5rem; }
+/* On a phone the two buttons would squeeze the question into a narrow column; let them drop below the text instead. */
+.reply-notice { flex-wrap: wrap; }
+.reply-notice > span:first-child { flex: 1 1 14rem; }
 .home-note.expiring-soon ul { display: grid; gap: .4rem; list-style: none; margin: .5rem 0 0; padding: 0; }
 .home-note.expiring-soon a { color: var(--link); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .season-starting h2 { font-size: 1.0625rem; }
@@ -762,8 +765,7 @@ a.board-row:hover { background: rgb(var(--tint) / .07); }
 .data-actions { display: grid; gap: .6rem; }
 .settings-grid { display: grid; gap: .6rem; }
 .photo-setting { align-items: center; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: auto 1fr; gap: 1rem; padding: .25rem 0 1.1rem; }
-.profile-photo { align-items: center; background: var(--accent); border-radius: 50%; color: var(--on-accent); display: flex; font-weight: 600; height: 4.25rem; justify-content: center; overflow: hidden; width: 4.25rem; }
-.profile-photo img { height: 100%; object-fit: cover; width: 100%; }
+.profile-photo { display: flex; flex: none; }
 .photo-setting form { display: grid; gap: .5rem; }
 .photo-setting form small { color: var(--muted); font-size: .75rem; }
 .consent-list, .evidence-list { display: grid; }

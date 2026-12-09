@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { formatDateTime } from "@/domain/dates";
 import { canSupply, providerLabels, providerMarkers, syncedMarkerLabels, syncedMarkers, type Provider, type SyncedMarker } from "@/domain/integrations/marker-source";
 import type { WhoopConnectOutcome } from "@/contracts/devices";
 import { usePostAndRefresh } from "@/ui/use-post-and-refresh";
@@ -56,7 +57,7 @@ export function DevicesSection({ devices, whoopOutcome, syncPaused }: { devices:
           <span>
             <strong>{providerLabels[device.provider]} <span className={`status ${device.connected ? "active" : "expired"}`}>{device.connected ? "connected" : "not connected"}</span></strong>
             <small>{device.connected
-              ? <>{device.supplies.length ? `Supplies ${markerList(device.supplies)}` : "Supplies nothing right now"} · {device.lastSyncedAt ? `Last synced ${new Date(device.lastSyncedAt).toLocaleString()}` : "Not synced yet"}</>
+              ? <>{device.supplies.length ? `Supplies ${markerList(device.supplies)}` : "Supplies nothing right now"} · {device.lastSyncedAt ? `Last synced ${formatDateTime(device.lastSyncedAt)}` : "Not synced yet"}</>
               : `Can supply ${markerList(providerMarkers[device.provider])}`}</small>
           </span>
           {device.connected && <button className="text-button danger" disabled={pending} onClick={() => disconnect(device.provider)} type="button">Disconnect</button>}
